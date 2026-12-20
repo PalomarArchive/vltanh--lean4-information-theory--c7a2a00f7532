@@ -1,0 +1,130 @@
+module
+
+public import Mathlib.Algebra.BigOperators.Fin
+public import Mathlib.Algebra.Order.BigOperators.Group.Finset
+public import Mathlib.Basic.Real.Basic
+
+/-! # Discrete noisy channels
+
+A discrete channel with a finite number of states has a finite set of states `Q`, an input alphabet
+`X` and an output alphabet `Y`. When it is in the state `α` and the symbol `i` is sent, the symbol
+`j` is received and the channel is left in the state `β` with probability `p_{α,i}(β, j)`. The
+noise acts on successive symbols independently when there is one state only: the channel is then
+memoryless, and it is described by the probabilities `p_i(j)` that the symbol `i` is received as
+`j`, a row-stochastic matrix.
+
+Blocks of `N` symbols are maps `Fin N → X`. The probability that the channel, started in the
+state `α`, receives the block `x` as the block `y` is the sum over the sequences of states
+`α = α₀, α₁, …, α_N` of `∏ₖ p_{αₖ, xₖ}(αₖ₊₁, yₖ)`.
+
+A finite-state channel is indecomposable when the influence of its initial state on its present
+state dies out, uniformly in the inputs: for every `ε > 0` there is `N₀` such that for every block
+`x` of `N ≥ N₀` inputs, the probabilities of the state reached after `x` from two initial states
+differ by at most `ε` (Blackwell, Breiman and Thomasian 1958; Gallager, *Information Theory and
+Reliable Communication*, 1968, Section 4.6).
+
+## Main definitions
+
+* `InformationTheory.FiniteStateChannel Q X Y`
+* `FiniteStateChannel.outputProbFrom`, `FiniteStateChannel.blockProb`: the probability of a
+  received block given a sent block and the initial state.
+* `FiniteStateChannel.stateProbFrom`: the law of the state reached after a block of inputs.
+* `FiniteStateChannel.IsIndecomposable`
+* `FiniteStateChannel.IsNoiseless`: the received symbol is the sent symbol.
+* `InformationTheory.MemorylessChannel X Y`, `MemorylessChannel.toFiniteStateChannel`,
+  `MemorylessChannel.blockProb`.
+
+## Main results
+
+* `MemorylessChannel.blockProb_toFiniteStateChannel`: a memoryless channel acts on blocks by the
+  product of the probabilities of its symbols.
+-/
+
+@[expose] public section
+
+open Finset
+
+namespace InformationTheory
+
+/-- A discrete channel with a finite number of states: in the state `α`, the input symbol `i` is
+received as the output symbol `j`, and leaves the channel in the state `β`, with probability
+`prob α i β j`. -/
+structure FiniteStateChannel (Q X Y : Type*) [Fintype Q] [Fintype Y] where
+  /-- The probability `p_{α,i}(β, j)`: in the state `α`, the input `i` is received as `j` and the
+  channel moves to the state `β`. -/
+  prob : Q → X → Q → Y → ℝ
+  prob_nonneg : ∀ α i β j, 0 ≤ prob α i β j
+  sum_prob : ∀ α i, ∑ β, ∑ j, prob α i β j = 1
+
+/-- A memoryless channel: the input symbol `i` is received as the output symbol `j` with
+probability `prob i j`, independently of the other symbols. -/
+structure MemorylessChannel (X Y : Type*) [Fintype Y] where
+  /-- The probability `p_i(j)` that the input `i` is received as `j`. -/
+  prob : X → Y → ℝ
+  prob_nonneg : ∀ i j, 0 ≤ prob i j
+  sum_prob : ∀ i, ∑ j, prob i j = 1
+
+namespace FiniteStateChannel
+
+variable {Q X Y : Type*} [Fintype Q] [Fintype Y]
+
+/-- The probability that the channel, started in the state `α`, receives the inputs `x` as the
+outputs `y`; zero if the lengths differ. -/
+noncomputable def outputProbFrom (ch : FiniteStateChannel Q X Y) : Q → List X → List Y → ℝ
+  | _, [], [] => 1
+  | α, i :: x, j :: y => ∑ β, ch.prob α i β j * ch.outputProbFrom β x y
+  | _, [], _ :: _ => 0
+  | _, _ :: _, [] => 0
+
+/-- The probability that the channel, started in the state `α`, receives the block `x` of `N`
+inputs as the block `y` of `N` outputs. -/
+noncomputable def blockProb (ch : FiniteStateChannel Q X Y) (α : Q) {N : ℕ} (x : Fin N → X)
+    (y : Fin N → Y) : ℝ :=
+  ch.outputProbFrom α (List.ofFn x) (List.ofFn y)
+
+variable [DecidableEq Q]
+
+/-- The probability that the channel, started in the state `α`, is in the state `β` after the
+inputs `x`, whatever the outputs. -/
+noncomputable def stateProbFrom (ch : FiniteStateChannel Q X Y) : Q → List X → Q → ℝ
+  | α, [], β => if α = β then 1 else 0
+  | α, i :: x, β => ∑ α', (∑ j, ch.prob α i α' j) * ch.stateProbFrom α' x β
+
+/-- The channel is indecomposable: for every `ε > 0` there is `N₀` such that, for every block `x`
+of `N ≥ N₀` inputs and all states `α, α', β`, the probabilities of being in `β` after `x` from the
+initial states `α` and `α'` differ by at most `ε` (Gallager 1968, (4.6.26)). -/
+def IsIndecomposable (ch : FiniteStateChannel Q X Y) : Prop :=
+  ∀ ε > 0, ∃ N₀ : ℕ, ∀ N ≥ N₀, ∀ (x : Fin N → X) (α α' β : Q),
+    |ch.stateProbFrom α (List.ofFn x) β - ch.stateProbFrom α' (List.ofFn x) β| ≤ ε
+
+end FiniteStateChannel
+
+/-- A channel whose output alphabet is its input alphabet is noiseless if every symbol is received
+as it is sent, in every state. -/
+def FiniteStateChannel.IsNoiseless {Q X : Type*} [Fintype Q] [Fintype X]
+    (ch : FiniteStateChannel Q X X) : Prop :=
+  ∀ α i β j, j ≠ i → ch.prob α i β j = 0
+
+namespace MemorylessChannel
+
+variable {X Y : Type*} [Fintype Y]
+
+/-- A memoryless channel as a finite-state channel with one state. -/
+def toFiniteStateChannel (ch : MemorylessChannel X Y) : FiniteStateChannel Unit X Y where
+  prob _ i _ j := ch.prob i j
+  prob_nonneg _ i _ j := ch.prob_nonneg i j
+  sum_prob _ i := by simpa using ch.sum_prob i
+
+/-- The probability that the block `x` is received as the block `y`: `∏ₖ p_{xₖ}(yₖ)`. -/
+def blockProb (ch : MemorylessChannel X Y) {N : ℕ} (x : Fin N → X) (y : Fin N → Y) : ℝ :=
+  ∏ k, ch.prob (x k) (y k)
+
+/-- The memoryless channel, seen as a finite-state channel, acts on blocks by the product of the
+probabilities of its symbols. -/
+theorem blockProb_toFiniteStateChannel (ch : MemorylessChannel X Y) {N : ℕ} (x : Fin N → X)
+    (y : Fin N → Y) : ch.toFiniteStateChannel.blockProb () x y = ch.blockProb x y := by
+  sorry
+
+end MemorylessChannel
+
+end InformationTheory
