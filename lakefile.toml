@@ -1,0 +1,22 @@
+name = "InformationTheory"
+version = "0.1.0"
+keywords = ["math", "probability", "information-theory"]
+description = "Information theory in Lean 4: entropy, sources and channels, typical sequences, differential entropy, the entropy power inequality and the sampling theorem"
+defaultTargets = ["InformationTheory"]
+
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+
+[[require]]
+name = "MarkovChains"
+path = "../lean4-markov-chains"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.37.0-rc1"
+
+[[lean_lib]]
+name = "InformationTheory"
+globs = ["InformationTheory.*"]
