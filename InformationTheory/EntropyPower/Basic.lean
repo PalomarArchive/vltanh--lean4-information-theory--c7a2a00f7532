@@ -30,8 +30,12 @@ proportional covariances give equality in the entropy power inequality.
 * `InformationTheory.entropyPower_add_entropyPower_le`: the entropy power inequality (stated by
   Shannon 1948, proved by Stam 1959 and Blachman 1965).
 * `InformationTheory.entropyPower_convDensity_le`
-* `InformationTheory.entropyPower_add_entropyPower_gaussianDensity`: equality for Gaussian
-  densities with proportional covariances.
+* `InformationTheory.entropyPower_gaussianDensity`: the entropy power of a Gaussian density is
+  `(det Σ)^{1/n}` for its covariance `Σ`.
+* `InformationTheory.entropyPower_add_entropyPower_gaussianDensity`,
+  `InformationTheory.entropyPower_add_entropyPower_gaussianDensity_eq_iff`: Gaussian densities give
+  equality in the entropy power inequality exactly when their covariances are proportional
+  (Minkowski's determinant inequality).
 -/
 
 @[expose] public section
@@ -107,6 +111,21 @@ theorem entropyPower_add_entropyPower_gaussianDensity (hn : 0 < n)
     {B : Matrix (Fin n) (Fin n) ℝ} (hB : B.PosDef) {K : ℝ} (hK : 0 < K) :
     entropyPower (gaussianDensity (K • B)) + entropyPower (gaussianDensity B) =
       entropyPower (convDensity (gaussianDensity (K • B)) (gaussianDensity B)) := by
+  sorry
+
+/-- The entropy power of the Gaussian density of quadratic form `a` (covariance `a⁻¹`) is
+`(det a⁻¹)^{1/n}`. -/
+theorem entropyPower_gaussianDensity (hn : 0 < n) {a : Matrix (Fin n) (Fin n) ℝ} (ha : a.PosDef) :
+    entropyPower (gaussianDensity a) = a⁻¹.det ^ (1 / n : ℝ) := by
+  sorry
+
+/-- Two Gaussian densities give equality in the entropy power inequality exactly when their
+quadratic forms are proportional. -/
+theorem entropyPower_add_entropyPower_gaussianDensity_eq_iff (hn : 0 < n)
+    {A B : Matrix (Fin n) (Fin n) ℝ} (hA : A.PosDef) (hB : B.PosDef) :
+    entropyPower (gaussianDensity A) + entropyPower (gaussianDensity B) =
+        entropyPower (convDensity (gaussianDensity A) (gaussianDensity B)) ↔
+      ∃ K : ℝ, 0 < K ∧ A = K • B := by
   sorry
 
 end InformationTheory

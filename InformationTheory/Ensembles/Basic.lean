@@ -1,9 +1,12 @@
 module
 
+public import Mathlib.Analysis.Convolution
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.ContinuousMap
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 public import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
+public import Mathlib.MeasureTheory.Measure.Lebesgue.EqHaar
+public import Mathlib.MeasureTheory.Measure.Haar.Unique
 
 /-! # Ensembles of functions of time
 
@@ -22,23 +25,36 @@ Invariance of a set is required up to a null set, for each shift: in the product
 `ℝ → α`, a measurable set depends on countably many coordinates, so the only measurable sets that
 are invariant under every shift are `∅` and the whole space.
 
+An ensemble `ν` of continuous functions gives the ensemble `ν.map (⇑)` of functions `ℝ → ℝ`; the
+Borel σ-algebra of `C(ℝ, ℝ)` is the trace of the product σ-algebra, so `ν` is stationary, or
+ergodic, exactly when `ν.map (⇑)` is.
+
 An operator `T` on functions of time is invariant if shifting the input shifts the output by the
 same amount. A measurable invariant operator maps stationary ensembles to stationary ensembles
 and ergodic ensembles to ergodic ensembles. Filters (convolutions) and rectifiers are invariant;
-modulation by a carrier is invariant only under shifts by multiples of the carrier's period.
+modulation by a carrier is invariant only under shifts by multiples of the carrier's period. On
+`ℝ → ℝ` with the product σ-algebra a filter is not measurable unless its impulse response vanishes
+almost everywhere (a measurable map depends on countably many coordinates), while the rectifier is;
+on `C(ℝ, ℝ)` the filter of a continuous impulse response of compact support is continuous, hence
+measurable (`continuousConvolutionFilter`).
 
 ## Main definitions
 
 * `InformationTheory.IsStationaryUnder`, `InformationTheory.IsErgodicUnder`
 * `InformationTheory.timeShift`, `InformationTheory.continuousTimeShift`
 * `InformationTheory.IsStationaryEnsemble`, `InformationTheory.IsErgodicEnsemble`
-* `InformationTheory.IsTimeInvariant`
+* `InformationTheory.IsTimeInvariant`, `InformationTheory.IsContinuousTimeInvariant`
+* `InformationTheory.convolutionFilter`, `InformationTheory.continuousConvolutionFilter`
 
 ## Main statements
 
 * `InformationTheory.IsStationaryUnder.map`, `InformationTheory.IsErgodicUnder.map`: an
   equivariant measurable map preserves stationarity and ergodicity.
 * `InformationTheory.IsStationaryEnsemble.map`, `InformationTheory.IsErgodicEnsemble.map`
+* `InformationTheory.isStationaryEnsemble_map_coe_iff`,
+  `InformationTheory.isErgodicEnsemble_map_coe_iff`: ensembles of continuous functions.
+* `InformationTheory.measurable_continuousConvolutionFilter`,
+  `InformationTheory.isContinuousTimeInvariant_continuousConvolutionFilter`
 -/
 
 @[expose] public section
@@ -124,6 +140,47 @@ section Continuous
 def continuousTimeShift (s : ℝ) (f : C(ℝ, ℝ)) : C(ℝ, ℝ) :=
   f.comp (ContinuousMap.addRight s)
 
+theorem measurable_continuousTimeShift (s : ℝ) : Measurable (continuousTimeShift s) :=
+  (ContinuousMap.continuous_precomp _).measurable
+
+theorem measurable_coe_continuousMap : Measurable ((⇑) : C(ℝ, ℝ) → ℝ → ℝ) :=
+  Measurable.of_eval fun t ↦ ContinuousMap.measurable_eval t
+
+/-- An ensemble of continuous functions is stationary exactly when the ensemble of the same
+functions in `ℝ → ℝ` is. -/
+theorem isStationaryEnsemble_map_coe_iff {ν : Measure C(ℝ, ℝ)} :
+    IsStationaryEnsemble (ν.map ((⇑) : C(ℝ, ℝ) → ℝ → ℝ)) ↔
+      IsStationaryUnder continuousTimeShift ν := by
+  sorry
+
+/-- An ensemble of continuous functions is ergodic exactly when the ensemble of the same functions
+in `ℝ → ℝ` is. -/
+theorem isErgodicEnsemble_map_coe_iff {ν : Measure C(ℝ, ℝ)} :
+    IsErgodicEnsemble (ν.map ((⇑) : C(ℝ, ℝ) → ℝ → ℝ)) ↔
+      IsErgodicUnder continuousTimeShift ν := by
+  sorry
+
+/-- An operator on continuous functions of time is invariant if shifting the input shifts the
+output: `T (continuousTimeShift s f) = continuousTimeShift s (T f)`. -/
+def IsContinuousTimeInvariant (T : C(ℝ, ℝ) → C(ℝ, ℝ)) : Prop :=
+  ∀ s f, T (continuousTimeShift s f) = continuousTimeShift s (T f)
+
+/-- A measurable invariant operator maps a stationary ensemble of continuous functions to a
+stationary ensemble. -/
+theorem IsStationaryUnder.map_of_isContinuousTimeInvariant {ν : Measure C(ℝ, ℝ)}
+    {T : C(ℝ, ℝ) → C(ℝ, ℝ)} (hT : Measurable T) (hTI : IsContinuousTimeInvariant T)
+    (hν : IsStationaryUnder continuousTimeShift ν) :
+    IsStationaryUnder continuousTimeShift (ν.map T) :=
+  hν.map hT measurable_continuousTimeShift measurable_continuousTimeShift hTI
+
+/-- A measurable invariant operator maps an ergodic ensemble of continuous functions to an ergodic
+ensemble. -/
+theorem IsErgodicUnder.map_of_isContinuousTimeInvariant {ν : Measure C(ℝ, ℝ)}
+    {T : C(ℝ, ℝ) → C(ℝ, ℝ)} (hT : Measurable T) (hTI : IsContinuousTimeInvariant T)
+    (hν : IsErgodicUnder continuousTimeShift ν) :
+    IsErgodicUnder continuousTimeShift (ν.map T) :=
+  hν.map hT measurable_continuousTimeShift measurable_continuousTimeShift hTI
+
 end Continuous
 
 section Operators
@@ -136,6 +193,34 @@ noncomputable def convolutionFilter (h : ℝ → ℝ) (f : ℝ → ℝ) : ℝ �
 theorem isTimeInvariant_convolutionFilter (h : ℝ → ℝ) :
     IsTimeInvariant (convolutionFilter h) := by
   sorry
+
+/-- The filter with a continuous impulse response `h` of compact support, acting on continuous
+functions of time: `(T f) t = ∫ h(u) f(t - u) du`. -/
+noncomputable def continuousConvolutionFilter (h : ℝ → ℝ) (hc : HasCompactSupport h)
+    (hh : Continuous h) (f : C(ℝ, ℝ)) : C(ℝ, ℝ) :=
+  ⟨convolution h f (ContinuousLinearMap.lsmul ℝ ℝ),
+    hc.continuous_convolution_left _ hh f.continuous.locallyIntegrable⟩
+
+theorem continuousConvolutionFilter_apply (h : ℝ → ℝ) (hc : HasCompactSupport h)
+    (hh : Continuous h) (f : C(ℝ, ℝ)) (t : ℝ) :
+    continuousConvolutionFilter h hc hh f t = convolutionFilter h f t := by
+  rfl
+
+/-- The filter of a continuous impulse response of compact support is a measurable operator on
+continuous functions (it is continuous for the compact-open topology). -/
+theorem measurable_continuousConvolutionFilter (h : ℝ → ℝ) (hc : HasCompactSupport h)
+    (hh : Continuous h) : Measurable (continuousConvolutionFilter h hc hh) := by
+  sorry
+
+/-- The filter of a continuous impulse response of compact support is invariant. -/
+theorem isContinuousTimeInvariant_continuousConvolutionFilter (h : ℝ → ℝ)
+    (hc : HasCompactSupport h) (hh : Continuous h) :
+    IsContinuousTimeInvariant (continuousConvolutionFilter h hc hh) := by
+  sorry
+
+/-- A rectifier is a measurable operator on functions `ℝ → ℝ`. -/
+theorem measurable_rectifier : Measurable fun (f : ℝ → ℝ) t ↦ |f t| :=
+  Measurable.of_eval fun t ↦ continuous_abs.measurable.comp (measurable_pi_apply t)
 
 /-- A rectifier, `(T f) t = |f t|`, is invariant. -/
 theorem isTimeInvariant_rectifier : IsTimeInvariant fun (f : ℝ → ℝ) t ↦ |f t| := by
