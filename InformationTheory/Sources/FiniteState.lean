@@ -1,6 +1,7 @@
 module
 
 public import InformationTheory.Entropy.Properties
+public import InformationTheory.Sources.Unifilar
 public import MarkovChains.Basic
 public import Mathlib.Topology.Instances.Real.Lemmas
 
@@ -25,6 +26,9 @@ entropy rate, the limit of `G_N`, the entropy of the first `N` letters divided b
 
 * `FiniteStateSource.exists_tendsto_blockEntropy`: for a stationary law of the states, `G_N`
   converges.
+* `UnifilarSource.toFiniteStateSource`, `UnifilarSource.toFiniteStateSource_letterLaw`,
+  `UnifilarSource.tendsto_toFiniteStateSource_blockEntropy`: a unifilar source is a finite-state
+  source with the same law of letters, and its entropy is the entropy rate.
 -/
 
 @[expose] public section
@@ -87,5 +91,40 @@ theorem exists_tendsto_blockEntropy (F : FiniteStateSource S E L) {μ : S → �
   sorry
 
 end FiniteStateSource
+
+namespace UnifilarSource
+
+variable {S A : Type*} [Fintype S] [Fintype A] [DecidableEq S]
+
+/-- A unifilar source as a finite-state source: its lines are the pairs `(s, a)` of a state and a
+letter, from `s` to `next s a`, labelled `a`, with probability `pₛ(a)`. -/
+noncomputable def toFiniteStateSource (src : UnifilarSource S A) :
+    FiniteStateSource S (S × A) A where
+  fromState e := e.1
+  toState e := src.next e.1 e.2
+  label e := e.2
+  prob e := src.prob e.1 e.2
+  prob_nonneg e := src.prob_nonneg e.1 e.2
+  sum_prob s := by
+    rw [Finset.sum_filter, Fintype.sum_prod_type]
+    simp [Finset.sum_ite_eq', src.sum_prob]
+
+theorem toFiniteStateSource_stateMatrix (src : UnifilarSource S A) :
+    src.toFiniteStateSource.stateMatrix = src.stateMatrix := by
+  sorry
+
+/-- The law of the letters of a unifilar source, seen as a finite-state source, is `wordProb`. -/
+theorem toFiniteStateSource_letterLaw [DecidableEq A] (src : UnifilarSource S A) (μ : S → ℝ)
+    {N : ℕ} (w : Fin N → A) : src.toFiniteStateSource.letterLaw μ w = src.wordProb μ w := by
+  sorry
+
+/-- The entropy rate of a unifilar source with a stationary law `π`, seen as a finite-state source,
+is its entropy `∑ πₛ H(pₛ)`. -/
+theorem tendsto_toFiniteStateSource_blockEntropy [DecidableEq A] (src : UnifilarSource S A)
+    {π : S → ℝ} (hπ : MarkovChain.IsStationary src.stateMatrix π) :
+    Tendsto (src.toFiniteStateSource.blockEntropy π) atTop (𝓝 (src.entropy π)) := by
+  sorry
+
+end UnifilarSource
 
 end InformationTheory

@@ -31,6 +31,8 @@ entropy of the input, and equal to it when the transducer is non-singular (Shann
 ## Main results
 
 * `Transducer.outputFrom_comp`
+* `Transducer.outputSource`, `Transducer.outputSource_letterLaw`,
+  `Transducer.outputEntropy_eq_mul_blockEntropy`: the output source and its entropy.
 * `Transducer.exists_finiteStateSource_letterLaw_eq_outputLaw`
 * `Transducer.exists_tendsto_outputEntropy`
 -/
@@ -108,6 +110,38 @@ noncomputable def outputEntropy (T : Transducer X Y Q) (src : UnifilarSource S X
     (ν : S × Q → ℝ) (N : ℕ) : ℝ :=
   entropyMap (fun z : (S × Q) × (Fin N → X) ↦ ν z.1 * src.probFrom z.1.1 (List.ofFn z.2))
     (fun z ↦ T.blocksFrom z.1.2 (List.ofFn z.2))
+
+/-- The finite-state source of the output of `T` driven by `src`: its states are the pairs
+`(s, σ)` of a state of the source and a state of the transducer, its lines are the triples
+`(s, σ, x)` of such a pair and an input symbol, from `(s, σ)` to `(next s x, next x σ)`, with the
+probability `pₛ(x)` and labelled by the block `out x σ`. -/
+noncomputable def outputSource (T : Transducer X Y Q) (src : UnifilarSource S X) :
+    FiniteStateSource (S × Q) (S × Q × X) (List Y) where
+  fromState e := (e.1, e.2.1)
+  toState e := (src.next e.1 e.2.2, T.next e.2.2 e.2.1)
+  label e := T.out e.2.2 e.2.1
+  prob e := src.prob e.1 e.2.2
+  prob_nonneg e := src.prob_nonneg e.1 e.2.2
+  sum_prob z := by
+    rw [Finset.sum_filter, Fintype.sum_prod_type]
+    simp only [Fintype.sum_prod_type, Prod.ext_iff, ite_and]
+    simp [Finset.sum_ite_eq', src.sum_prob]
+
+theorem outputSource_stateMatrix (T : Transducer X Y Q) (src : UnifilarSource S X) :
+    (T.outputSource src).stateMatrix = jointMatrix src T := by
+  sorry
+
+/-- The law of the letters of `outputSource` is the law of the blocks produced by `T`. -/
+theorem outputSource_letterLaw (T : Transducer X Y Q) (src : UnifilarSource S X) (ν : S × Q → ℝ)
+    {N : ℕ} (y : Fin N → List Y) : (T.outputSource src).letterLaw ν y = T.outputLaw src ν y := by
+  sorry
+
+/-- The entropy of the blocks produced on the first `N` input symbols is `N G_N` for
+`outputSource`. -/
+theorem outputEntropy_eq_mul_blockEntropy (T : Transducer X Y Q) (src : UnifilarSource S X)
+    (ν : S × Q → ℝ) {N : ℕ} (hN : 1 ≤ N) :
+    T.outputEntropy src ν N = N * (T.outputSource src).blockEntropy ν N := by
+  sorry
 
 /-- **The output of a transducer driven by a source is a finite-state source**, with the pairs of
 states as states and the blocks of output symbols as letters. -/

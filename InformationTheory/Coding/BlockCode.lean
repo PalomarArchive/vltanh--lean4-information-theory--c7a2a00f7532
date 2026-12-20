@@ -1,6 +1,7 @@
 module
 
 public import InformationTheory.Constrained.Basic
+public import InformationTheory.Entropy.Properties
 public import InformationTheory.Sources.Unifilar
 
 /-! # Block codes into a channel with constraints
@@ -25,6 +26,7 @@ fundamental theorem for a noiseless channel, 1948). The converse rests on the in
 
 ## Main results
 
+* `BlockCode.entropyMap_enc`: the signal of a block has the entropy of the block.
 * `BlockCode.sum_exp_neg_mul_duration_le_one`: the Kraft-McMillan inequality for the channel.
 * `BlockCode.entropy_le_mul_meanDuration`: the entropy of the blocks is at most `C` times the mean
   duration.
@@ -65,6 +67,12 @@ noncomputable def meanDuration (c : ch.BlockCode α N) (p : (Fin N → α) → �
 codeword, in letters per unit of time. -/
 noncomputable def rate (c : ch.BlockCode α N) (p : (Fin N → α) → ℝ) : ℝ :=
   N / c.meanDuration p
+
+/-- The codewords of a block code are distinct, so the signal of a block has the entropy of the
+block, for every law `p` of the blocks. -/
+theorem entropyMap_enc [DecidableEq A] (c : ch.BlockCode α N) (p : (Fin N → α) → ℝ) :
+    entropyMap p c.enc = entropy p := by
+  sorry
 
 variable [Fintype Q] [Fintype A] [DecidableEq Q]
 

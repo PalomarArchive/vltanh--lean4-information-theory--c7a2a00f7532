@@ -121,7 +121,8 @@ theorem stateMatrix_mem_rowStochastic : src.stateMatrix ∈ Matrix.rowStochastic
   sorry
 
 /-- The source is ergodic exactly when its state matrix is primitive. -/
-theorem isErgodic_iff_isPrimitive : src.IsErgodic ↔ src.stateMatrix.IsPrimitive := by
+theorem isErgodic_iff_isPrimitive [Nonempty S] :
+    src.IsErgodic ↔ src.stateMatrix.IsPrimitive := by
   sorry
 
 /-- **The asymptotic equipartition property.** For an irreducible source with stationary law `π`

@@ -27,15 +27,18 @@ can be reached.
   from `q`.
 * `ConstrainedChannel.numSignals T`, `ConstrainedChannel.numSignalsFrom q T`: the number of allowed
   signals (from `q`) of duration at most `T`.
-* `ConstrainedChannel.numSignalsExact T`: the number of allowed signals of duration exactly `T`.
+* `ConstrainedChannel.numSignalsExact T`, `ConstrainedChannel.numSignalsExactFrom q T`: the number
+  of allowed signals (from `q`) of duration exactly `T`.
 * `ConstrainedChannel.numBlocksEndingIn j L`: the number of pairs (starting state, signal) of
   duration exactly `L` that end in the state `j`.
 * `ConstrainedChannel.HasCapacity C`: `log N(T) / T` tends to `C`.
-* `ConstrainedChannel.HasCycle`, `ConstrainedChannel.durationMatrix`.
+* `ConstrainedChannel.HasCycle`, `ConstrainedChannel.IsStronglyConnected`,
+  `ConstrainedChannel.durationMatrix`.
 * `ConstrainedChannel.unconstrained`: the channel in which every sequence is allowed.
 
 ## Main results
 
+* `ConstrainedChannel.isStronglyConnected_iff_isIrreducible`
 * `ConstrainedChannel.exists_hasCapacity`: the capacity exists.
 * `ConstrainedChannel.exists_isGreatest_det`: when there is a cycle, the determinant equation has a
   largest positive root.
@@ -94,6 +97,10 @@ noncomputable def numSignalsFrom (ch : ConstrainedChannel Q A) (q : Q) (T : ℝ)
 noncomputable def numSignalsExact (ch : ConstrainedChannel Q A) (T : ℝ) : ℕ :=
   {w : List A | ch.IsAllowed w ∧ ch.duration w = T}.ncard
 
+/-- The number of signals of duration exactly `T` that may be sent from the state `q`. -/
+noncomputable def numSignalsExactFrom (ch : ConstrainedChannel Q A) (q : Q) (T : ℝ) : ℕ :=
+  {w : List A | ch.IsAllowedFrom q w ∧ ch.duration w = T}.ncard
+
 /-- The number of blocks of symbols of duration exactly `L` ending in the state `j`: the pairs
 `(q, w)` of a starting state and a signal sent from it that leads to `j`. -/
 noncomputable def numBlocksEndingIn (ch : ConstrainedChannel Q A) (j : Q) (L : ℝ) : ℕ :=
@@ -106,6 +113,11 @@ def HasCapacity (ch : ConstrainedChannel Q A) (C : ℝ) : Prop :=
 /-- The graph of the constraints has a cycle: some nonempty signal leads from a state back to it. -/
 def HasCycle (ch : ConstrainedChannel Q A) : Prop :=
   ∃ (q : Q) (w : List A), w ≠ [] ∧ ch.runFrom q w = some q
+
+/-- The graph of the constraints is strongly connected: from every state a nonempty signal leads to
+every state. -/
+def IsStronglyConnected (ch : ConstrainedChannel Q A) : Prop :=
+  ∀ q q' : Q, ∃ w : List A, w ≠ [] ∧ ch.runFrom q w = some q'
 
 /-- The channel in which every sequence of symbols is allowed: one state, every symbol allowed. -/
 def unconstrained (dur : A → ℝ) (hdur : ∀ a, 0 < dur a) : ConstrainedChannel Unit A where
@@ -121,6 +133,12 @@ noncomputable def durationMatrix (ch : ConstrainedChannel Q A) (x : ℝ) : Matri
   fun i j ↦ ∑ a with ch.next i a = some j, x ^ (-ch.dur a)
 
 variable (ch : ConstrainedChannel Q A)
+
+/-- The graph of the constraints is strongly connected exactly when `durationMatrix x` is
+irreducible, for any `x > 0`. -/
+theorem isStronglyConnected_iff_isIrreducible {x : ℝ} (hx : 0 < x) :
+    ch.IsStronglyConnected ↔ (ch.durationMatrix x).IsIrreducible := by
+  sorry
 
 /-- The capacity of a channel with finite-state constraints exists. -/
 theorem exists_hasCapacity : ∃ C, ch.HasCapacity C := by
