@@ -84,11 +84,72 @@ noncomputable def letterLaw (F : FiniteStateSource S E L) (μ : S → ℝ) {N : 
 noncomputable def blockEntropy (F : FiniteStateSource S E L) (μ : S → ℝ) (N : ℕ) : ℝ :=
   entropyMap (fun l : Fin N → E ↦ F.lineLaw μ l) (fun l ↦ F.label ∘ l) / N
 
-/-- For a stationary law of the states, `G_N` converges: the entropy rate of the source. -/
+omit [Fintype S] [DecidableEq L] in
+theorem pathProbFrom_nonneg (F : FiniteStateSource S E L) (s : S) (l : List E) :
+    0 ≤ F.pathProbFrom s l := by
+  induction l generalizing s with
+  | nil => exact zero_le_one
+  | cons e l ih =>
+    rw [pathProbFrom]
+    split_ifs
+    exacts [mul_nonneg (F.prob_nonneg e) (ih _), le_rfl]
+
+omit [Fintype S] [DecidableEq L] in
+theorem sum_pathProbFrom_append (F : FiniteStateSource S E L) (s : S) (l : List E) :
+    ∑ e, F.pathProbFrom s (l ++ [e]) = F.pathProbFrom s l := by
+  induction l generalizing s with
+  | nil =>
+    simp only [List.nil_append, pathProbFrom, mul_one]
+    rw [← sum_filter, F.sum_prob]
+  | cons e l ih =>
+    simp only [List.cons_append, pathProbFrom]
+    split_ifs
+    · rw [← mul_sum, ih]
+    · simp
+
+omit [DecidableEq L] in
+/-- With a stationary law of the states, the lines have a stationary family of laws. -/
+theorem isStationaryLaw_lineLaw (F : FiniteStateSource S E L) {μ : S → ℝ}
+    (hμ : MarkovChain.IsStationary F.stateMatrix μ) :
+    IsStationaryLaw fun N (l : Fin N → E) ↦ F.lineLaw μ l where
+  nonneg N l := sum_nonneg fun s _ ↦ mul_nonneg (hμ.1 s) (F.pathProbFrom_nonneg s _)
+  zero l := by simp [lineLaw, pathProbFrom, hμ.2.1]
+  sum_snoc N l := by
+    simp only [lineLaw]
+    rw [sum_comm]
+    simp only [← mul_sum, UnifilarSource.ofFn_block_snoc, sum_pathProbFrom_append]
+  sum_cons N l := by
+    simp only [lineLaw, UnifilarSource.ofFn_block_cons, pathProbFrom, mul_ite, mul_zero,
+      sum_ite_eq, mem_univ, ite_true]
+    rw [← sum_fiberwise univ F.toState]
+    refine sum_congr rfl fun t _ ↦ ?_
+    have h : μ t = ∑ e with F.toState e = t, μ (F.fromState e) * F.prob e := by
+      rw [← congrFun hμ.2.2 t]
+      simp only [Matrix.vecMul, dotProduct, stateMatrix, mul_sum]
+      rw [← sum_fiberwise (univ.filter fun e ↦ F.toState e = t) F.fromState]
+      refine sum_congr rfl fun s _ ↦ ?_
+      rw [filter_filter]
+      refine sum_congr (by ext e; simp [and_comm]) fun e he ↦ ?_
+      rw [(mem_filter.1 he).2.2]
+    rw [h, sum_mul]
+    refine sum_congr rfl fun e he ↦ ?_
+    rw [(mem_filter.1 he).2, mul_assoc]
+
+/-- For a stationary law of the states, `G_N` converges: the entropy rate of the source. Proof: the
+letters have a stationary family of laws, for which the entropy of a letter given the letters before
+it does not increase with their number. -/
 theorem exists_tendsto_blockEntropy (F : FiniteStateSource S E L) {μ : S → ℝ}
     (hμ : MarkovChain.IsStationary F.stateMatrix μ) :
     ∃ H : ℝ, Tendsto (F.blockEntropy μ) atTop (𝓝 H) := by
-  sorry
+  set f : E → {x // x ∈ univ.image F.label} := fun e ↦
+    ⟨F.label e, mem_image_of_mem _ (mem_univ e)⟩ with hf
+  obtain ⟨H, -, hH⟩ := ((F.isStationaryLaw_lineLaw hμ).map f).exists_tendsto
+  refine ⟨H, hH.congr fun N ↦ ?_⟩
+  have hinj : Function.Injective fun (w : Fin N → {x // x ∈ univ.image F.label}) k ↦ (w k : L) :=
+    fun w v h ↦ funext fun k ↦ Subtype.ext (congrFun h k)
+  rw [lawBlockEntropy, ← entropyMap_eq_entropy, blockEntropy,
+    ← entropyMap_comp_injective _ _ hinj]
+  rfl
 
 end FiniteStateSource
 
@@ -111,19 +172,55 @@ noncomputable def toFiniteStateSource (src : UnifilarSource S A) :
 
 theorem toFiniteStateSource_stateMatrix (src : UnifilarSource S A) :
     src.toFiniteStateSource.stateMatrix = src.stateMatrix := by
-  sorry
+  ext s t
+  rw [FiniteStateSource.stateMatrix, stateMatrix, sum_filter, sum_filter, Fintype.sum_prod_type,
+    sum_eq_single s (fun u _ hu ↦ by simp [toFiniteStateSource, hu]) (by simp)]
+  simp [toFiniteStateSource]
 
 /-- The law of the letters of a unifilar source, seen as a finite-state source, is `wordProb`. -/
 theorem toFiniteStateSource_letterLaw [DecidableEq A] (src : UnifilarSource S A) (μ : S → ℝ)
     {N : ℕ} (w : Fin N → A) : src.toFiniteStateSource.letterLaw μ w = src.wordProb μ w := by
-  sorry
+  have key : ∀ (N : ℕ) (w : Fin N → A) (s : S),
+      ∑ l : Fin N → S × A, (if (fun k ↦ (l k).2) = w then
+        src.toFiniteStateSource.pathProbFrom s (List.ofFn l) else 0) =
+        src.probFrom s (List.ofFn w) := by
+    intro N
+    induction N with
+    | zero =>
+      intro w s
+      simp [FiniteStateSource.pathProbFrom, probFrom, Subsingleton.elim _ w]
+    | succ N ih =>
+      intro w s
+      obtain ⟨a, v, rfl⟩ : ∃ a v, w = (Fin.cons a v : Fin (N + 1) → A) :=
+        ⟨w 0, Fin.tail w, (Fin.cons_self_tail w).symm⟩
+      have h : ∀ (e : S × A) (l : Fin N → S × A),
+          ((fun k ↦ ((Fin.cons e l : Fin (N + 1) → S × A) k).2) = Fin.cons a v) ↔
+            e.2 = a ∧ (fun k ↦ (l k).2) = v := by
+        intro e l
+        simp only [funext_iff, Fin.forall_fin_succ, Fin.cons_zero, Fin.cons_succ]
+      rw [sum_block_cons]
+      simp only [h, ofFn_block_cons, FiniteStateSource.pathProbFrom, probFrom,
+        Fintype.sum_prod_type]
+      rw [sum_eq_single s (fun u _ hu ↦ by simp [toFiniteStateSource, hu]) (by simp),
+        sum_eq_single a (fun b _ hb ↦ by simp [hb]) (by simp), ← ih, mul_sum]
+      refine sum_congr rfl fun l _ ↦ ?_
+      simp [toFiniteStateSource]
+  simp only [FiniteStateSource.letterLaw, FiniteStateSource.lineLaw, wordProb, sum_filter, ← key,
+    mul_sum]
+  rw [sum_comm]
+  refine sum_congr rfl fun l _ ↦ ?_
+  have : (src.toFiniteStateSource.label ∘ l = w) ↔ (fun k ↦ (l k).2) = w := Iff.rfl
+  by_cases h : (fun k ↦ (l k).2) = w <;> simp [this, h]
 
 /-- The entropy rate of a unifilar source with a stationary law `π`, seen as a finite-state source,
 is its entropy `∑ πₛ H(pₛ)`. -/
 theorem tendsto_toFiniteStateSource_blockEntropy [DecidableEq A] (src : UnifilarSource S A)
     {π : S → ℝ} (hπ : MarkovChain.IsStationary src.stateMatrix π) :
     Tendsto (src.toFiniteStateSource.blockEntropy π) atTop (𝓝 (src.entropy π)) := by
-  sorry
+  refine (src.tendsto_blockEntropy hπ).congr fun N ↦ ?_
+  rw [FiniteStateSource.blockEntropy, entropyMap_eq_entropy, blockEntropy]
+  congr 2
+  exact funext fun w ↦ (src.toFiniteStateSource_letterLaw π w).symm
 
 end UnifilarSource
 
