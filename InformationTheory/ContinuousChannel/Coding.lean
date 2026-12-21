@@ -6,6 +6,7 @@ public import InformationTheory.ContinuousChannel.CodingConverse
 public import InformationTheory.ContinuousChannel.CodingFeinstein
 public import InformationTheory.ContinuousChannel.CodingMemoryless
 public import InformationTheory.ContinuousChannel.CodingRandom
+public import InformationTheory.ContinuousChannel.CodingRandomAssociation
 public import InformationTheory.ContinuousChannel.CodingSpectral
 public import Mathlib.MeasureTheory.Measure.LogLikelihoodRatio
 public import Mathlib.Probability.HasLaw
@@ -20,22 +21,25 @@ of the complements of the decoding sets; the frequency of errors for equally lik
 their average.
 
 For any family of channels on the blocks of `n = ⌊2WT⌋` samples whose capacity per unit of time
-under an average cost is `C`, a rate `R > C` keeps the frequency of errors above a positive
-constant: a code of `M` equally likely messages whose codewords satisfy the cost on average gives
-an input law of the constraint, so the information between the message and its decoding is at
-most the capacity of the block, and Fano's inequality bounds the frequency of errors below by
-`1 - (C_n + log 2) / log M`.
+under the constraints `S n` on the input laws is `C`, a rate `R > C` keeps the frequency of errors
+above a positive constant: when the uniform law on the codewords of a code of `M` equally likely
+messages satisfies the constraint, the information between the message and the received signal is at
+most the capacity of the block by data processing, and Fano's inequality bounds the frequency of
+errors below by `1 - (C_n + log 2) / log M`. The constraint may be on the average cost of the
+codewords, or on each codeword, as for a peak power.
 
-Rates below `C` are attainable when the channel is information stable from below: for every
-`R < C` there are input laws `μ n`, concentrated on the signals `A n` allowed as codewords, for
-which the information density `log d(μ ⊗ₘ κ) / d(μ × (κ ∘ₘ μ))` exceeds `(R / 2W) n` with
-probability tending to `1`. Feinstein's lemma (Feinstein 1954; in this form Verdú and Han 1994,
-after Dobrushin 1959) then gives codes of `exp (RT)` codewords in `A n` with maximal error
-probability tending to `0`. Memoryless channels with an additive cost on the codewords (Shannon
-1948; Gallager 1968, Chapter 7) and channels adding a stationary Gaussian noise with a spectral
-density, under the power `∑ᵢ xᵢ² ≤ n P`, are information stable at their capacity. For memoryless
-channels the codes are obtained from those of a discrete channel, by the division of the samples
-into cells (Shannon 1948).
+Rates below `C` are attainable when the channel is information stable from below: for every `R < C`
+there are input laws `μ n`, concentrated on the signals `A n` allowed as codewords, for which the
+information density `log d(μ ⊗ₘ κ) / d(μ × (κ ∘ₘ μ))` exceeds `(R / 2W) n` with probability tending
+to `1`. The codewords are associated at random with the messages, drawn independently from `μ n`,
+and a received signal is decoded as the only message whose information density with it exceeds a
+threshold (Shannon 1948, 1957). This gives codes of `exp (RT)` codewords in `A n` with maximal error
+probability tending to `0`. Feinstein's lemma (Feinstein 1954), which chooses the codewords one
+after the other, is `InformationTheory.exists_codewords_of_testSet`. Memoryless channels with an
+additive cost on the codewords (Shannon 1948; Gallager 1968, Chapter 7) and channels adding a
+stationary Gaussian noise with a spectral density, under the power `∑ᵢ xᵢ² ≤ n P`, are information
+stable at their capacity. For memoryless channels the codes are obtained from those of a discrete
+channel, by the division of the samples into cells (Shannon 1948).
 
 The minimum distance decoder chooses the codeword nearest to the received signal in Euclidean
 distance; for white Gaussian noise it chooses the most probable codeword a posteriori, the
@@ -55,7 +59,9 @@ the frequency of errors at most `ε`, then `lim_{ε → 0} lim_{T → ∞} log M
 ## Main statements
 
 * `InformationTheory.exists_pos_le_avgErrorProb_of_hasCapacityPerTime`: the converse for any
-  family of channels.
+  family of channels and any constraint; `InformationTheory.exists_pos_le_avgErrorProb_of_cost` and
+  `InformationTheory.exists_pos_le_avgErrorProb_of_mem` for an average cost and for a set of
+  signals.
 * `InformationTheory.eventually_exists_channelCode_of_informationStable`: reliable codes below
   the capacity under information stability.
 * `InformationTheory.eventually_exists_channelCode_of_lt`,
@@ -111,12 +117,26 @@ variable {κ : (n : ℕ) → Kernel (Fin n → ℝ) (Fin n → ℝ)} [∀ n, IsM
 
 /-- **The converse of the coding theorem for any channel** (Fano's inequality and data
 processing). For a family of channels on the blocks of `n = ⌊2WT⌋` samples with capacity `C` per
-unit of time under the average cost `∑ᵢ b(xᵢ) ≤ n β`, at a rate `R > C` the frequency of errors
-stays above a positive constant: for all large `T`, every code with at least `exp (RT)` codewords,
-measurable decoding sets and average cost of the codewords at most `n β` has a frequency of errors
-at least `δ`. -/
-theorem exists_pos_le_avgErrorProb_of_hasCapacityPerTime {b : ℝ → ℝ} (hb : Measurable b)
-    {β : ℝ} (hW : 0 < W)
+unit of time under the constraints `S n` on the input laws, at a rate `R > C` the frequency of
+errors stays above a positive constant: for all large `T`, every code with at least `exp (RT)`
+codewords, measurable decoding sets and a uniform law on the codewords that satisfies the constraint
+has a frequency of errors at least `δ`. -/
+theorem exists_pos_le_avgErrorProb_of_hasCapacityPerTime
+    {S : (n : ℕ) → Set (Measure (Fin n → ℝ))} (hC : HasCapacityPerTime κ S W C) {R : ℝ}
+    (hR : C < R) :
+    ∃ δ > 0, ∀ᶠ T in atTop, ∀ (M : ℕ)
+      (code : ChannelCode (Fin ⌊2 * W * T⌋₊ → ℝ) (Fin ⌊2 * W * T⌋₊ → ℝ) M),
+      exp (R * T) ≤ M → (∀ m, MeasurableSet (code.decodingSet m)) →
+      (uniformMessage M).map code.codeword ∈ S ⌊2 * W * T⌋₊ →
+      ENNReal.ofReal δ ≤ code.avgErrorProb (κ ⌊2 * W * T⌋₊) := by
+  obtain ⟨δ, hδ, h⟩ := exists_pos_le_error_of_hasCapacityPerTime hC hR
+  refine ⟨δ, hδ, ?_⟩
+  filter_upwards [h] with T hT M code hM hD hS
+  exact hT M code.codeword code.decodingSet hM hD code.pairwise_disjoint hS
+
+/-- The converse of the coding theorem for any channel under the average cost `∑ᵢ b(xᵢ) ≤ n β`, for
+codes whose codewords have an average cost at most `n β`. -/
+theorem exists_pos_le_avgErrorProb_of_cost {b : ℝ → ℝ} (hb : Measurable b) {β : ℝ}
     (hC : HasCapacityPerTime κ (fun n ↦ costConstraint (fun x ↦ ∑ i, b (x i)) (n * β)) W C)
     {R : ℝ} (hR : C < R) :
     ∃ δ > 0, ∀ᶠ T in atTop, ∀ (M : ℕ)
@@ -124,7 +144,7 @@ theorem exists_pos_le_avgErrorProb_of_hasCapacityPerTime {b : ℝ → ℝ} (hb :
       exp (R * T) ≤ M → (∀ m, MeasurableSet (code.decodingSet m)) →
       ∑ m, ∑ i, b (code.codeword m i) ≤ M * (⌊2 * W * T⌋₊ * β) →
       ENNReal.ofReal δ ≤ code.avgErrorProb (κ ⌊2 * W * T⌋₊) := by
-  obtain ⟨δ, hδ, h⟩ := exists_pos_le_error_of_hasCapacityPerTime hC hR
+  obtain ⟨δ, hδ, h⟩ := exists_pos_le_avgErrorProb_of_hasCapacityPerTime hC hR
   refine ⟨δ, hδ, ?_⟩
   filter_upwards [h] with T hT M code hM hD hcost
   have hM0 : 0 < M := by exact_mod_cast (exp_pos _).trans_le hM
@@ -132,22 +152,50 @@ theorem exists_pos_le_avgErrorProb_of_hasCapacityPerTime {b : ℝ → ℝ} (hb :
   have hc : Measurable code.codeword := measurable_of_countable _
   have hb' : Measurable fun x : Fin ⌊2 * W * T⌋₊ → ℝ ↦ ∑ i, b (x i) :=
     Finset.measurable_sum _ fun i _ ↦ hb.comp (measurable_pi_apply i)
-  refine hT M code.codeword code.decodingSet hM hD code.pairwise_disjoint
-    ⟨inferInstance, ?_, ?_⟩
+  refine hT M code hM hD ⟨inferInstance, ?_, ?_⟩
   · rw [integrable_map_measure hb'.aestronglyMeasurable hc.aemeasurable]
     exact .of_finite
   · rw [integral_map hc.aemeasurable hb'.aestronglyMeasurable, integral_uniformMessage,
       div_le_iff₀ (by exact_mod_cast hM0)]
     exact hcost.trans_eq (mul_comm _ _)
 
-/-- **The coding theorem under information stability** (Feinstein's lemma, Feinstein 1954; in the
-form of Verdú and Han 1994). Let the signals `A n` be allowed as codewords, and let the channels be
-information stable from below up to `C`: for every `R < C` there are input laws `μ n`, with
-`μ n (A n)ᶜ → 0`, under which the information density
-`log d(μ n ⊗ₘ κ n) / d(μ n × (κ n ∘ₘ μ n))` is at most `(R / 2W) n` with probability tending to
-`0`. Then for every `R < C` and `ε > 0`, for all large `T`, there is a code of the `⌊2WT⌋` samples
-of the time `T` with at least `exp (RT)` codewords in `A ⌊2WT⌋`, measurable decoding sets and
-maximal error probability at most `ε`. -/
+/-- The converse of the coding theorem for any channel whose input laws are those carried by the
+sets `A n` of signals, for codes whose codewords are in `A n`. -/
+theorem exists_pos_le_avgErrorProb_of_mem {A : (n : ℕ) → Set (Fin n → ℝ)}
+    (hC : HasCapacityPerTime κ (fun n ↦ {μ | IsProbabilityMeasure μ ∧ μ (A n)ᶜ = 0}) W C) {R : ℝ}
+    (hR : C < R) :
+    ∃ δ > 0, ∀ᶠ T in atTop, ∀ (M : ℕ)
+      (code : ChannelCode (Fin ⌊2 * W * T⌋₊ → ℝ) (Fin ⌊2 * W * T⌋₊ → ℝ) M),
+      exp (R * T) ≤ M → (∀ m, MeasurableSet (code.decodingSet m)) →
+      (∀ m, code.codeword m ∈ A ⌊2 * W * T⌋₊) →
+      ENNReal.ofReal δ ≤ code.avgErrorProb (κ ⌊2 * W * T⌋₊) := by
+  obtain ⟨δ, hδ, h⟩ := exists_pos_le_avgErrorProb_of_hasCapacityPerTime hC hR
+  refine ⟨δ, hδ, ?_⟩
+  filter_upwards [h] with T hT M code hM hD hA
+  have hu := isProbabilityMeasure_uniformMessage (M := M) (by
+    exact_mod_cast (exp_pos _).trans_le hM)
+  have hc : Measurable code.codeword := measurable_of_countable _
+  refine hT M code hM hD ⟨inferInstance, measure_mono_null
+    (Set.compl_subset_compl.2 (Set.range_subset_iff.2 hA)) ?_⟩
+  rw [Measure.map_apply hc (Set.finite_range _).measurableSet.compl]
+  have : code.codeword ⁻¹' (Set.range code.codeword)ᶜ = ∅ := by ext m; simp
+  rw [this, measure_empty]
+
+/-- **The coding theorem under information stability** (Shannon 1948; for channels with memory
+Dobrushin 1959, Verdú and Han 1994). Let the signals `A n` be allowed as codewords, and let the
+channels be information stable from below up to `C`: for every `R < C` there are input laws `μ n`,
+with `μ n (A n)ᶜ → 0`, under which the information density
+`log d(μ n ⊗ₘ κ n) / d(μ n × (κ n ∘ₘ μ n))` is at most `(R / 2W) n` with probability tending to `0`.
+Then for every `R < C` and `ε > 0`, for all large `T`, there is a code of the `⌊2WT⌋` samples of the
+time `T` with at least `exp (RT)` codewords in `A ⌊2WT⌋`, measurable decoding sets and maximal error
+probability at most `ε`.
+
+Proof by random association (Shannon 1948, 1957). For `R < R' < C` and `γ = (R' / 2W) n`, the
+codewords of `M = 2 ⌈exp (RT)⌉` messages are drawn independently from `μ n`, and a received signal
+`y` is decoded as the only message whose information density with `y` exceeds `γ`. The mean over the
+codes of the frequency of errors plus the proportion of codewords outside `A n` is at most
+`P(density ≤ γ) + μ n (A n)ᶜ + M exp (-γ)`, which tends to `0`; some code does as well as the mean,
+and the better half of its messages is kept. -/
 theorem eventually_exists_channelCode_of_informationStable {A : (n : ℕ) → Set (Fin n → ℝ)}
     (hW : 0 < W)
     (hstab : ∀ R < C, ∃ μ : (n : ℕ) → Measure (Fin n → ℝ), (∀ n, IsProbabilityMeasure (μ n)) ∧
@@ -248,7 +296,7 @@ theorem exists_pos_le_avgErrorProb_of_lt (hκ : ∀ n, IsMemorylessKernel κ₁ 
       ENNReal.ofReal δ ≤ code.avgErrorProb (κ ⌊2 * W * T⌋₊) := by
   have hmk : ∀ n, IsMarkovKernel (κ n) := fun n ↦ ⟨fun x ↦ by rw [hκ n x]; infer_instance⟩
   by_cases hβ : ∃ x, b x ≤ β
-  · exact exists_pos_le_avgErrorProb_of_hasCapacityPerTime hb hW
+  · exact exists_pos_le_avgErrorProb_of_cost hb
       (hasCapacityPerTime_of_isMemorylessKernel hκ hb hβ hc hc₀ hW) hR
   · push Not at hβ
     refine ⟨1, one_pos, ?_⟩
@@ -277,7 +325,8 @@ samples of the time `T` with at least `exp (RT)` codewords, each of mean squared
 with the water-filling spectrum for a power `P' < P` are information stable, the information
 density being, in the coordinates of the eigenvectors of the covariance of the noise, a sum of `n`
 independent terms of bounded variance; its mean is within `n (P - P') / 2P'` of the capacity of the
-block for the power `P`. -/
+block for the power `P`. The codewords are drawn from these inputs by random association
+(`InformationTheory.eventually_exists_codewords_of_testSet`). -/
 theorem eventually_exists_channelCode_spectralGaussian {Z : ℤ → Ω → ℝ} {S : ℝ → ℝ}
     (hS₀ : ∀ ν, 0 ≤ S ν) (hSpos : ∀ᵐ ν ∂(volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))), 0 < S ν)
     (hS : IntervalIntegrable S volume (-1 / 2) (1 / 2))
@@ -422,12 +471,16 @@ theorem sum_sq_lt_iff_prod_gaussianPDFReal_lt {N : ℝ} (hN : 0 < N) (y c c' : F
   rw [h, h, mul_lt_mul_iff_right₀ hK, exp_lt_exp, neg_mul, neg_mul, neg_lt_neg_iff,
     mul_lt_mul_iff_right₀ (by positivity)]
 
-/-- **The strong converse for white Gaussian noise** (Shannon 1959): at a rate `R` above
-`W log ((P + N) / N)` the frequency of errors tends to `1`, uniformly over the codes of `⌊2WT⌋`
-samples with at least `exp (RT)` codewords, each of mean squared sample at most `P`. Proof: the
-probabilities of correct decoding are compared with those under white Gaussian noise of power
-`P + N`, whose sum is at most `1`; the likelihood ratio at the codeword sent is bounded by
-Chebyshev's inequality. -/
+/-- **The strong converse for white Gaussian noise**, a theorem of Shannon (1959): at a rate `R`
+above `W log ((P + N) / N)` the frequency of errors tends to `1`, uniformly over the codes of
+`⌊2WT⌋` samples with at least `exp (RT)` codewords, each of mean squared sample at most `P`.
+
+Shannon bounds the error probability by the solid angles of the decoding sets, compared with
+circular cones. The proof here is by comparison of likelihoods. The probabilities of correct
+decoding are compared with those of the same decoding sets under white Gaussian noise of power
+`P + N`, whose sum is at most `1`. The logarithm of the likelihood ratio at the codeword sent has a
+mean at most `(n/2) log ((P + N) / N)` and a variance `O(n)`, so by Chebyshev's inequality it
+exceeds this value by a multiple of `n` with a probability `O(1 / n)`. -/
 theorem eventually_le_avgErrorProb_whiteNoise {P N W : ℝ} (hP : 0 ≤ P) (hN : 0 < N) (hW : 0 < W)
     {R : ℝ} (hR : W * log ((P + N) / N) < R) {η : ℝ} (hη : 0 < η) :
     ∀ᶠ T in atTop, ∀ (M : ℕ)

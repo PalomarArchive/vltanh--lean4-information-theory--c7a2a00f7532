@@ -304,8 +304,8 @@ section Block
 `n > 0` samples and powers `0 < P' < P`, there are an input law, a rate `L` and test sets such that:
 the capacity under the power `P` is at most `L + n (P - P') / 2P'`; the input signal has a power
 above `P` with probability `O(1 / n)`; and the test sets at the level `γ` have sections of
-probability at most `exp (-γ)` under the received law, and a joint probability at least `1 - K n / t²`
-if `γ ≤ L - t`. -/
+probability at most `exp (-γ)` under the received law, and a joint probability at least
+`1 - K n / t²` if `γ ≤ L - t`. -/
 theorem exists_testSet_gaussian (hn : 0 < n) {A : Matrix (Fin n) (Fin n) ℝ} (hA : A.PosDef)
     {ν : Measure (Fin n → ℝ)}
     (hν : ν = volume.withDensity fun x ↦ ENNReal.ofReal (gaussianDensity A⁻¹ x))

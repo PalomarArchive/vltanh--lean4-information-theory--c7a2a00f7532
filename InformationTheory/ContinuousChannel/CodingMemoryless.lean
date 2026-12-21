@@ -1,8 +1,8 @@
 module
 
 public import InformationTheory.ContinuousChannel.Basic
-public import InformationTheory.ContinuousChannel.CodingFeinstein
 public import InformationTheory.ContinuousChannel.CodingProduct
+public import InformationTheory.ContinuousChannel.CodingRandomAssociation
 public import InformationTheory.MutualInfo.InputLaw
 
 /-! # Memoryless channels are information stable
@@ -79,8 +79,9 @@ end Input
 
 /-- **Information stability of memoryless channels**: for a memoryless channel of finite capacity
 `c` per sample under the cost `b(x) ≤ β` and `0 ≤ r < c`, input laws with independent samples of the
-same law and sets of pairs of samples that meet the hypotheses of Feinstein's lemma at the rate
-`r` per sample. -/
+same law, and sets of pairs of blocks, of joint probability tending to `1`, whose sections have
+probability at most `exp (-r n)` under the output law, as in
+`InformationTheory.eventually_exists_codewords_of_testSet`. -/
 theorem exists_testSet_of_isMemorylessKernel {κ₁ : Kernel ℝ ℝ} [IsMarkovKernel κ₁]
     {κ : (n : ℕ) → Kernel (Fin n → ℝ) (Fin n → ℝ)} [∀ n, IsMarkovKernel (κ n)]
     (hκ : ∀ n, IsMemorylessKernel κ₁ (κ n)) {b : ℝ → ℝ} (hb : Measurable b) {β : ℝ}

@@ -432,38 +432,22 @@ theorem exists_codewords_of_average_le (ν : Measure X) [IsProbabilityMeasure ν
     simp only [ht, Finset.sum_add_distrib]
     exact hx
   -- at least half of the messages have less than twice the average
-  set S := Finset.univ.filter fun m ↦ t m ≤ ENNReal.ofReal (4 * η) with hS
-  have hcard : (M : ℝ) / 2 ≤ S.card := by
-    have h1 : ((Finset.univ.filter fun m ↦ ¬ t m ≤ ENNReal.ofReal (4 * η)).card : ℝ≥0∞) *
-        ENNReal.ofReal (4 * η) ≤ ENNReal.ofReal (2 * η * M) := by
-      refine le_trans ?_ hsum
-      rw [← nsmul_eq_mul]
-      refine (Finset.card_nsmul_le_sum _ t _ fun m hm ↦ ?_).trans
-        (Finset.sum_le_sum_of_subset (Finset.filter_subset _ _))
-      exact (not_le.1 (Finset.mem_filter.1 hm).2).le
-    rw [← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (Nat.cast_nonneg _),
-      ENNReal.ofReal_le_ofReal_iff (by positivity)] at h1
-    have h2 : (S.card : ℝ) + (Finset.univ.filter fun m ↦ ¬ t m ≤ ENNReal.ofReal (4 * η)).card =
-        M := by
-      have := Finset.card_filter_add_card_filter_not (s := (Finset.univ : Finset (Fin M)))
-        fun m ↦ t m ≤ ENNReal.ofReal (4 * η)
-      rw [Finset.card_univ, Fintype.card_fin] at this
-      exact_mod_cast this
-    have h3 : ((Finset.univ.filter fun m ↦ ¬ t m ≤ ENNReal.ofReal (4 * η)).card : ℝ) ≤ M / 2 := by
-      refine le_of_mul_le_mul_right (h1.trans_eq ?_) (by positivity : 0 < 4 * η)
-      ring
+  obtain ⟨M', ψ, hM₂, hψ⟩ := exists_half_le_two_mul t (η := ENNReal.ofReal (2 * η))
+    ENNReal.ofReal_ne_top (hsum.trans_eq (by
+      rw [ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_natCast, mul_comm]))
+  have hgood : ∀ i, t (ψ i) ≤ ENNReal.ofReal (4 * η) := fun i ↦ (hψ i).trans_eq (by
+    rw [← ENNReal.ofReal_ofNat, ← ENNReal.ofReal_mul (by norm_num)]
+    congr 1; ring)
+  have hcard : (M : ℝ) / 2 ≤ M' := by
+    have : (M : ℝ) ≤ 2 * M' := by exact_mod_cast hM₂
     linarith
-  have hgood : ∀ i, t (S.orderEmbOfFin rfl i) ≤ ENNReal.ofReal (4 * η) := fun i ↦
-    (Finset.mem_filter.1 (S.orderEmbOfFin_mem rfl i)).2
-  refine ⟨S.card, fun i ↦ x (S.orderEmbOfFin rfl i),
-    fun i ↦ {y | φ (f ∘ x) (g y) = S.orderEmbOfFin rfl i}, hcard, fun i ↦ ?_, fun i j hij ↦ ?_,
-    fun i ↦ ?_, fun i ↦ ?_⟩
-  · exact hg (.of_discrete (s := {b | φ (f ∘ x) b = S.orderEmbOfFin rfl i}))
-  · exact Set.disjoint_left.2 fun y hy hy' ↦
-      hij ((S.orderEmbOfFin rfl).injective (hy.symm.trans hy'))
+  refine ⟨M', fun i ↦ x (ψ i), fun i ↦ {y | φ (f ∘ x) (g y) = ψ i}, hcard, fun i ↦ ?_,
+    fun i j hij ↦ ?_, fun i ↦ ?_, fun i ↦ ?_⟩
+  · exact hg (.of_discrete (s := {b | φ (f ∘ x) b = ψ i}))
+  · exact Set.disjoint_left.2 fun y hy hy' ↦ hij (ψ.injective (hy.symm.trans hy'))
   · by_contra hcon
-    have h1 : bad (x (S.orderEmbOfFin rfl i)) = 1 := Set.indicator_of_mem hcon _
-    have h2 := (le_add_self.trans (hgood i) : bad (x (S.orderEmbOfFin rfl i)) ≤ _)
+    have h1 : bad (x (ψ i)) = 1 := Set.indicator_of_mem hcon _
+    have h2 := (le_add_self.trans (hgood i) : bad (x (ψ i)) ≤ _)
     rw [h1, ← ENNReal.ofReal_one, ENNReal.ofReal_le_ofReal_iff (by positivity)] at h2
     linarith
   · exact le_self_add.trans (hgood i)

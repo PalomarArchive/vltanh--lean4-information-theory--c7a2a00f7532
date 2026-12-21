@@ -1,7 +1,6 @@
 module
 
 public import InformationTheory.ContinuousChannel.Basic
-public import InformationTheory.ContinuousChannel.CodingFeinstein
 public import InformationTheory.RateDistortion.Divergence
 
 /-! # Fano's inequality for codes

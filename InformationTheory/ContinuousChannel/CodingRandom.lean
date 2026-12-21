@@ -1,7 +1,7 @@
 module
 
-public import InformationTheory.ContinuousChannel.CodingFeinstein
 public import InformationTheory.ContinuousChannel.CodingGaussian
+public import InformationTheory.ContinuousChannel.CodingRandomAssociation
 public import Mathlib.MeasureTheory.OuterMeasure.BorelCantelli
 public import Mathlib.Probability.HasLaw
 public import Mathlib.Probability.Moments.SubGaussian
@@ -216,23 +216,9 @@ variable {Ω : Type*} [MeasurableSpace Ω] {prob : Measure Ω} [IsProbabilityMea
 /-- The probability, when `x` is sent, that the likelihood ratio at another signal `x'` is at least
 `exp γ` is a measurable function of the two signals. -/
 theorem measurable_confusion (γ : ℝ) : Measurable fun p : (Fin n → ℝ) × (Fin n → ℝ) ↦
-    additiveNoiseKernel (whiteNoise n N) p.1 {y | γ ≤ whiteInfo P N p.2 y} := by
-  have hT : MeasurableSet {z : ((Fin n → ℝ) × (Fin n → ℝ)) × (Fin n → ℝ) |
-      γ ≤ whiteInfo P N z.1.2 (z.1.1 + z.2)} := by
-    refine measurableSet_le measurable_const ?_
-    unfold whiteInfo gaussianInfo
-    simp only [Pi.add_apply]
-    fun_prop
-  have h : (fun p : (Fin n → ℝ) × (Fin n → ℝ) ↦
-      additiveNoiseKernel (whiteNoise n N) p.1 {y | γ ≤ whiteInfo P N p.2 y}) =
-      fun p ↦ whiteNoise n N (Prod.mk p ⁻¹' {z : ((Fin n → ℝ) × (Fin n → ℝ)) × (Fin n → ℝ) |
-        γ ≤ whiteInfo P N z.1.2 (z.1.1 + z.2)}) := by
-    funext p
-    rw [additiveNoiseKernel_apply, Measure.map_apply (measurable_const_add p.1)
-      (measurableSet_le_whiteInfo p.2 γ)]
-    rfl
-  rw [h]
-  exact measurable_measure_prodMk_left hT
+    additiveNoiseKernel (whiteNoise n N) p.1 {y | γ ≤ whiteInfo P N p.2 y} :=
+  measurable_apply_section (additiveNoiseKernel (whiteNoise n N))
+    (B := {z | γ ≤ whiteInfo P N z.1 z.2}) (measurableSet_le measurable_const measurable_whiteInfo)
 
 /-- The mean, over two independent codewords, of the probability that the likelihood ratio at the
 one not sent is at least `exp γ`, is at most `exp (-γ)`. -/
@@ -240,27 +226,13 @@ theorem lintegral_confusion_le (hP : 0 ≤ P) (hN : 0 < N) {X X' : Ω → Fin n 
     (hX : Measurable X) (hX' : Measurable X') (hind : IndepFun X X' prob)
     (hlaw : prob.map X = whiteNoise n P) (hlaw' : prob.map X' = whiteNoise n P) (γ : ℝ) :
     ∫⁻ ω, additiveNoiseKernel (whiteNoise n N) (X ω) {y | γ ≤ whiteInfo P N (X' ω) y} ∂prob ≤
-      ENNReal.ofReal (exp (-γ)) := by
-  have hm := measurable_confusion (n := n) (P := P) (N := N) γ
-  have hpair : prob.map (fun ω ↦ (X ω, X' ω)) = (whiteNoise n P).prod (whiteNoise n P) := by
-    rw [(indepFun_iff_map_prod_eq_prod_map_map hX.aemeasurable hX'.aemeasurable).1 hind, hlaw,
-      hlaw']
-  obtain ⟨F, hF⟩ : ∃ F : (Fin n → ℝ) × (Fin n → ℝ) → ℝ≥0∞, F = fun p ↦
-      additiveNoiseKernel (whiteNoise n N) p.1 {y | γ ≤ whiteInfo P N p.2 y} := ⟨_, rfl⟩
-  rw [← hF] at hm
-  have h1 : ∫⁻ ω, F (X ω, X' ω) ∂prob = ∫⁻ x', ∫⁻ x, F (x, x') ∂whiteNoise n P ∂whiteNoise n P := by
-    rw [← lintegral_prod_symm' _ hm, ← hpair, lintegral_map hm (hX.prodMk hX')]
-  have h2 : ∀ x', ∫⁻ x, F (x, x') ∂whiteNoise n P ≤ ENNReal.ofReal (exp (-γ)) := by
-    intro x'
-    refine le_trans (le_of_eq ?_) (whiteNoise_section_le hP hN x' γ)
-    rw [← whiteNoise_comp hP hN, Measure.bind_apply (measurableSet_le_whiteInfo x' γ)
-      (Kernel.aemeasurable _), hF]
-  have h3 : ∫⁻ ω, F (X ω, X' ω) ∂prob ≤ ENNReal.ofReal (exp (-γ)) := by
-    rw [h1]
-    calc _ ≤ ∫⁻ _, ENNReal.ofReal (exp (-γ)) ∂whiteNoise n P := lintegral_mono h2
-      _ = _ := by simp
-  rw [hF] at h3
-  exact h3
+      ENNReal.ofReal (exp (-γ)) :=
+  lintegral_apply_section_le (additiveNoiseKernel (whiteNoise n N)) (μ := whiteNoise n P)
+    (B := {z | γ ≤ whiteInfo P N z.1 z.2})
+    (measurableSet_le measurable_const measurable_whiteInfo)
+    (Eventually.of_forall fun x ↦ by
+      rw [whiteNoise_comp hP hN]
+      exact whiteNoise_section_le hP hN x γ) hX hX' hind hlaw hlaw'
 
 variable {cw : (n : ℕ) → ℕ → Ω → Fin n → ℝ}
 
