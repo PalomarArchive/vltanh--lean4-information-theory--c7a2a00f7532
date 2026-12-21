@@ -1,6 +1,7 @@
 module
 
 public import InformationTheory.ContinuousChannel.AdditiveNoise
+public import InformationTheory.ContinuousChannel.CodingCells
 public import InformationTheory.ContinuousChannel.CodingConverse
 public import InformationTheory.ContinuousChannel.CodingFeinstein
 public import InformationTheory.ContinuousChannel.CodingMemoryless
@@ -32,7 +33,9 @@ probability tending to `1`. Feinstein's lemma (Feinstein 1954; in this form Verd
 after Dobrushin 1959) then gives codes of `exp (RT)` codewords in `A n` with maximal error
 probability tending to `0`. Memoryless channels with an additive cost on the codewords (Shannon
 1948; Gallager 1968, Chapter 7) and channels adding a stationary Gaussian noise with a spectral
-density, under the power `∑ᵢ xᵢ² ≤ n P`, are information stable at their capacity.
+density, under the power `∑ᵢ xᵢ² ≤ n P`, are information stable at their capacity. For memoryless
+channels the codes are obtained from those of a discrete channel, by the division of the samples
+into cells (Shannon 1948).
 
 The minimum distance decoder chooses the codeword nearest to the received signal in Euclidean
 distance; for white Gaussian noise it chooses the most probable codeword a posteriori, the
@@ -187,7 +190,10 @@ variable {κ₁ : Kernel ℝ ℝ} [IsMarkovKernel κ₁] {κ : (n : ℕ) → Ker
 sample under the cost `b(x) ≤ β` is `c`, with `2W` samples per unit of time, every rate `R < 2Wc`
 is attainable with arbitrarily small error probability: for each `ε > 0`, for all large `T`, there
 is a code of `⌊2WT⌋` samples with at least `exp (RT)` codewords, each of cost at most `⌊2WT⌋ β`,
-measurable decoding sets, and maximal error probability at most `ε`. -/
+measurable decoding sets, and maximal error probability at most `ε`. Proof by the division into
+cells (Shannon 1948): the samples sent and received are divided into finitely many cells with a rate
+near the capacity, and the random association of messages with blocks of cells of the discrete
+memoryless channel gives the codes. -/
 theorem eventually_exists_channelCode_of_lt (hκ : ∀ n, IsMemorylessKernel κ₁ (κ n))
     (hb : Measurable b) (hβ : ∃ x, b x ≤ β)
     (hc : channelCapacity κ₁ (costConstraint b β) = ENNReal.ofReal c) (hc₀ : 0 ≤ c) (hW : 0 < W)
@@ -197,21 +203,35 @@ theorem eventually_exists_channelCode_of_lt (hκ : ∀ n, IsMemorylessKernel κ�
       (∀ m, ∑ i, b (code.codeword m i) ≤ ⌊2 * W * T⌋₊ * β) ∧
       code.maxErrorProb (κ ⌊2 * W * T⌋₊) ≤ ENNReal.ofReal ε := by
   have hmk : ∀ n, IsMarkovKernel (κ n) := fun n ↦ ⟨fun x ↦ by rw [hκ n x]; infer_instance⟩
-  obtain ⟨x₀, hx₀⟩ := hβ
-  have h := eventually_exists_codewords_of_testSet (κ := κ) (C := 2 * W * c)
-    (A := fun n ↦ {x | ∑ i, b (x i) ≤ n * β}) hW
-    (Eventually.of_forall fun n ↦ ⟨fun _ ↦ x₀, by
-      change ∑ _i : Fin n, b x₀ ≤ n * β
+  have h2W : 0 < 2 * W := by positivity
+  rcases le_or_gt R 0 with hR0 | hR0
+  · -- one message is enough
+    obtain ⟨x₀, hx₀⟩ := hβ
+    filter_upwards [eventually_ge_atTop 0] with T hT
+    refine ⟨1, ⟨fun _ _ ↦ x₀, fun _ ↦ Set.univ, fun m m' h ↦
+      absurd (Subsingleton.elim m m') h⟩, ?_, fun _ ↦ .univ, fun _ ↦ ?_, ?_⟩
+    · simpa using mul_nonpos_of_nonpos_of_nonneg hR0 hT
+    · change ∑ _i : Fin ⌊2 * W * T⌋₊, b x₀ ≤ _
       rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
-      gcongr⟩)
-    (fun R' hR0 hR' ↦ exists_testSet_of_isMemorylessKernel hκ hb (hc ▸ ENNReal.ofReal_ne_top)
-      (by positivity) (by
-        rw [hc]
-        have h1 : R' / (2 * W) < c := by rw [div_lt_iff₀ (by positivity)]; linarith
-        exact (ENNReal.ofReal_lt_ofReal_iff ((by positivity : 0 < R' / (2 * W)).trans h1)).2 h1))
-    hR hε
-  filter_upwards [h] with T ⟨M, c, D, h1, h2, h3, h4, h5⟩
-  exact ⟨M, ⟨c, D, h3⟩, h1, h2, h4, iSup_le h5⟩
+      gcongr
+    · simp [ChannelCode.maxErrorProb, ChannelCode.errorProb]
+  · obtain ⟨r, hr1, hr2⟩ := exists_between (show R / (2 * W) < c by
+      rw [div_lt_iff₀ h2W]; linarith)
+    have hr0 : 0 < r := (by positivity : 0 < R / (2 * W)).trans hr1
+    have hgap : 0 < 2 * W * r - R := by
+      rw [div_lt_iff₀ h2W] at hr1; linarith
+    have hlim : Tendsto (fun T : ℝ ↦ (2 * W * r - R) * T) atTop atTop :=
+      tendsto_id.const_mul_atTop hgap
+    filter_upwards [(tendsto_floor_two_mul_mul_atTop hW).eventually
+      (eventually_exists_codewords_of_cells hκ hb hr0.le
+        (hc ▸ (ENNReal.ofReal_lt_ofReal_iff (hr0.trans hr2)).2 hr2) hε),
+      hlim.eventually_ge_atTop (r + log 2)] with T ⟨M, x, D, h1, h2, h3, h4, h5⟩ hT
+    refine ⟨M, ⟨x, D, h3⟩, le_trans ?_ h1, h2, h4, iSup_le h5⟩
+    rw [le_div_iff₀ two_pos]
+    have hn : 2 * W * T - 1 ≤ ⌊2 * W * T⌋₊ := (Nat.sub_one_lt_floor _).le
+    calc exp (R * T) * 2 = exp (R * T + log 2) := by rw [exp_add, exp_log two_pos]
+      _ ≤ exp ((2 * W * T - 1) * r) := exp_le_exp.2 (by linarith)
+      _ ≤ _ := exp_le_exp.2 (by gcongr)
 
 /-- **The converse of the coding theorem for memoryless channels.** For a memoryless channel whose
 capacity per sample under the cost `b(x) ≤ β` is `c`, at a rate `R > 2Wc` the frequency of errors
