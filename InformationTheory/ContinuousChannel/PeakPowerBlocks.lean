@@ -128,8 +128,8 @@ theorem map_add_whiteNoise_eq_withDensity {A : Type*} [MeasurableSpace A] {β : 
       ∫⁻ u, s.indicator (fun u ↦ ENNReal.ofReal (whiteNoiseDensity N (u - v a))) u := fun a ↦ by
     have hms : MeasurableSet (Prod.mk a ⁻¹' ((fun p : A × (Fin t → ℝ) ↦ v p.1 + p.2) ⁻¹' s)) :=
       measurable_prodMk_left (hm hs)
-    rw [whiteNoise_eq_withDensity_whiteNoiseDensity (n := t) hN, withDensity_apply _ hms, ← lintegral_indicator hms,
-      ← lintegral_sub_right_eq_self _ (v a)]
+    rw [whiteNoise_eq_withDensity_whiteNoiseDensity (n := t) hN, withDensity_apply _ hms,
+      ← lintegral_indicator hms, ← lintegral_sub_right_eq_self _ (v a)]
     refine lintegral_congr fun u ↦ ?_
     by_cases hu : u ∈ s
     · rw [Set.indicator_of_mem hu, Set.indicator_of_mem]
@@ -152,9 +152,9 @@ theorem moments_whiteNoise (hN : 0 < N) (i : Fin n) :
   obtain ⟨h1, h2, h3, h4⟩ := moments_whiteNoiseDensity (n := n) hN i
   have hm := (measurable_whiteNoiseDensity (n := n) N).aemeasurable (μ := volume)
   have h0 := fun x : Fin n → ℝ ↦ (whiteNoiseDensity_pos hN x).le
-  rw [whiteNoise_eq_withDensity_whiteNoiseDensity (n := n) hN, integrable_withDensity_ofReal_iff hm h0,
-    integrable_withDensity_ofReal_iff hm h0, integral_withDensity_ofReal hm h0,
-    integral_withDensity_ofReal hm h0]
+  rw [whiteNoise_eq_withDensity_whiteNoiseDensity (n := n) hN,
+    integrable_withDensity_ofReal_iff hm h0, integrable_withDensity_ofReal_iff hm h0,
+    integral_withDensity_ofReal hm h0, integral_withDensity_ofReal hm h0]
   simp_rw [mul_comm (whiteNoiseDensity N _)]
   exact ⟨h1, h2, h3, h4⟩
 

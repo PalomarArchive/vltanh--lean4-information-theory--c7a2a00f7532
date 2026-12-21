@@ -27,7 +27,8 @@ of the received signal by at most `2a² / N`, whatever `m`
 
 ## Main statements
 
-* `InformationTheory.uniformDensity`, `InformationTheory.hasDiffEntropyRate_filterSeq_triangle`
+* `InformationTheory.uniformDensity`, `InformationTheory.hasDiffEntropyRate_filterSeq_triangle`,
+  `InformationTheory.exists_hasDiffEntropyRate_filterSeq_triangle`
 * `InformationTheory.det_trianglePulse_ne_zero`
 * `InformationTheory.integral_neg_log_mixtureDensity_add_le`
 * `InformationTheory.le_capacityPerTimeLiminf_peakConstraint`
@@ -725,6 +726,48 @@ private theorem exists_hasBlockDensities_filterSeq (ha : 0 < a) :
     simp
   filter_upwards [h1] with x hx
   exact ENNReal.toReal_le_of_le_ofReal (C n).2 (by simpa using hx)
+
+/-- **The output of the triangular filter for uniform samples.** Independent samples uniform on
+`[-a, a]` have the entropy `log 2a` per sample. The output of the filter has block densities of
+finite entropy, and the entropy `log 2a - 1` per sample.
+
+The density of a block of output samples is bounded: the block is the image of the input samples of
+the block by an invertible matrix (`det_trianglePulse_ne_zero`), plus an independent contribution of
+the other samples. The entropy per sample is that of `hasDiffEntropyRate_filterSeq_triangle`. -/
+theorem exists_hasDiffEntropyRate_filterSeq_triangle {Ω : Type*} [MeasurableSpace Ω]
+    {P : Measure Ω} [IsProbabilityMeasure P] {W : ℝ} (hW : 0 < W) (ha : 0 < a) {X : ℤ → Ω → ℝ}
+    (hX : ∀ k, Measurable (X k)) (hind : iIndepFun X P)
+    (hlaw : ∀ k, HasLaw (X k) (volume.withDensity fun x ↦ ENNReal.ofReal (uniformDensity a x)) P) :
+    ∃ q : (n : ℕ) → (Fin n → ℝ) → ℝ,
+      HasBlockDensities
+        (filterSeq (fun j ↦ (filterCoeff W (fun f ↦ (triangleGain W f : ℂ)) j).re) X) P q ∧
+      (∀ n, Integrable fun x ↦ negMulLog (q n x)) ∧ HasDiffEntropyRate q (log (2 * a) - 1) := by
+  obtain ⟨q, hq, -, -, hqi⟩ := exists_hasBlockDensities_filterSeq ha
+  have hre : (fun j ↦ (filterCoeff W (fun f ↦ (triangleGain W f : ℂ)) j).re) = trianglePulse := by
+    funext j; rw [filterCoeff_triangleGain hW, Complex.ofReal_re]
+  have hXm : Measurable fun ω k ↦ X k ω := Measurable.of_eval hX
+  -- the law of the sequence of samples
+  have hseq : P.map (fun ω k ↦ X k ω) = uniformSequence a := by
+    rw [(iIndepFun_iff_map_fun_eq_infinitePi_map hX).1 hind, uniformSequence]
+    simp_rw [fun k ↦ (hlaw k).map_eq]
+    rfl
+  have hmem : ∀ᵐ ω ∂P, ∀ k, X k ω ∈ Set.Icc (-a) a := ae_all_iff.2 fun k ↦ by
+    have h := ae_uniformLaw a
+    rw [uniformLaw, ← (hlaw k).map_eq] at h
+    exact ae_of_ae_map (hX k).aemeasurable h
+  have hq' : HasBlockDensities
+      (filterSeq (fun j ↦ (filterCoeff W (fun f ↦ (triangleGain W f : ℂ)) j).re) X) P q := by
+    rw [hre]
+    refine fun n ↦ ⟨(hq n).1, (hq n).2.1, ?_⟩
+    have hYm : Measurable (sampleBlock (filterSeq trianglePulse (uniformSample a)) n) := by
+      rw [show sampleBlock (filterSeq trianglePulse (uniformSample a)) n =
+        fun ω ↦ innerOut a n ω + outerOut a n ω from funext fun ω ↦ sampleBlock_filterSeq ha ω]
+      exact (measurable_innerOut a n).add (indepFun_innerOut_outerOut ha).1
+    rw [← (hq n).2.2, ← hseq, Measure.map_map hYm hXm]
+    refine Measure.map_congr (hmem.mono fun ω hω ↦ ?_)
+    funext i
+    simp only [Function.comp_apply, sampleBlock, filterSeq, uniformSample, clamp_of_mem (hω _)]
+  exact ⟨q, hq', hqi, hasDiffEntropyRate_filterSeq_triangle hW ha hX hind hlaw hq' hqi⟩
 
 /-- The entropy of the received signal for the samples of a block alone: at least the entropy of the
 output samples of the infinite sequence, less `2a² / N`. -/

@@ -24,6 +24,10 @@ the logarithm of the squared gain is `(1/W) ∫₀^W log ((W - f) / W)² df = -2
 Independent samples with a common density `f` have the product densities and the entropy `H(f)`
 per sample.
 
+In white Gaussian noise the capacity under a peak power limitation depends only on the ratio of the
+peak power to the noise power: multiplying the signals and the noise by `√r` multiplies both powers
+by `r` and is a bijection of the signals sent and received.
+
 ## Main definitions
 
 * `InformationTheory.peakConstraint`
@@ -40,6 +44,9 @@ per sample.
   peak limitation of the output.
 * `InformationTheory.integral_log_triangleGain_sq`
 * `InformationTheory.hasBlockDensities_of_iIndepFun`, `InformationTheory.hasDiffEntropyRate_prod`
+* `InformationTheory.channelCapacity_peakConstraint_mul`,
+  `InformationTheory.channelCapacity_peakConstraint_eq_of_div_eq`: the dependence on the ratio of
+  the powers.
 -/
 
 @[expose] public section
@@ -319,5 +326,93 @@ theorem hasDiffEntropyRate_prod {f : ℝ → ℝ} (hf : IsProbDensity f)
   rw [diffEntropy_prod n hf hint, mul_div_cancel_left₀ _ hn']
 
 end Independent
+
+section Scaling
+
+variable {N r : ℝ}
+
+/-- White noise multiplied by `√r` is white noise of power `r N`. -/
+theorem map_smul_whiteNoise (hr : 0 ≤ r) (n : ℕ) (N : ℝ) :
+    (whiteNoise n N).map (fun z ↦ √r • z) = whiteNoise n (r * N) := by
+  have h1 : (gaussianReal 0 N.toNNReal).map (√r * ·) = gaussianReal 0 (r * N).toNNReal := by
+    rw [gaussianReal_map_const_mul, mul_zero]
+    congr 1
+    ext
+    rw [NNReal.coe_mul, NNReal.coe_mk, sq_sqrt hr, toNNReal_mul hr, NNReal.coe_mul,
+      coe_toNNReal r hr]
+  have h2 : ∀ _ : Fin n, AEMeasurable (√r * ·) (gaussianReal 0 N.toNNReal) := fun _ ↦ by fun_prop
+  rw [whiteNoise, whiteNoise, ← h1]
+  exact Measure.pi_map_pi h2
+
+/-- The signals of peak power `S` multiplied by `√r` have peak power `r S`. -/
+theorem map_smul_mem_peakConstraint (hr : 0 < r) {μ : Measure (Fin n → ℝ)}
+    (hμ : μ ∈ peakConstraint W S n) :
+    μ.map (fun x ↦ √r • x) ∈ peakConstraint W (r * S) n := by
+  have := hμ.1
+  have hm : Measurable fun x : Fin n → ℝ ↦ √r • x := measurable_const_smul _
+  refine ⟨(Measure.isProbabilityMeasure_map_iff hm.aemeasurable).2 inferInstance, ?_⟩
+  have he : MeasurableEmbedding fun x : Fin n → ℝ ↦ √r • x :=
+    measurableEmbedding_const_smul₀ (sqrt_pos.2 hr).ne'
+  rw [he.ae_map_iff]
+  filter_upwards [hμ.2] with x hx t
+  have h : ∑ k : Fin n, (√r • x) k * sinc (π * (2 * W * t - (k : ℕ))) =
+      √r * ∑ k : Fin n, x k * sinc (π * (2 * W * t - (k : ℕ))) := by
+    rw [Finset.mul_sum]
+    exact Finset.sum_congr rfl fun k _ ↦ by rw [Pi.smul_apply, smul_eq_mul, mul_assoc]
+  rw [h, mul_pow, sq_sqrt hr.le]
+  exact mul_le_mul_of_nonneg_left (hx t) hr.le
+
+/-- The rate of transmission does not change when the signal and the white noise are multiplied by
+`√r`. -/
+theorem mutualInfoMeasure_map_smul_whiteNoise (hr : 0 < r) (μ : Measure (Fin n → ℝ))
+    [IsProbabilityMeasure μ] (N : ℝ) :
+    mutualInfoMeasure (μ.map (fun x ↦ √r • x) ⊗ₘ additiveNoiseKernel (whiteNoise n (r * N))) =
+      mutualInfoMeasure (μ ⊗ₘ additiveNoiseKernel (whiteNoise n N)) := by
+  set e : (Fin n → ℝ) ≃ᵐ (Fin n → ℝ) := MeasurableEquiv.smul₀ (√r) (sqrt_pos.2 hr).ne' with he
+  have hm : Measurable fun x : Fin n → ℝ ↦ √r • x := measurable_const_smul _
+  have hcoe : ⇑e = fun x ↦ √r • x := rfl
+  have := (Measure.isProbabilityMeasure_map_iff (μ := μ) hm.aemeasurable).2 inferInstance
+  have hg : Measurable fun p : (Fin n → ℝ) × (Fin n → ℝ) ↦ (p.1, p.1 + p.2) :=
+    measurable_fst.prodMk measurable_add
+  rw [← mutualInfoMeasure_map_prodMap_measurableEquiv e e
+      (μ ⊗ₘ additiveNoiseKernel (whiteNoise n N)),
+    compProd_additiveNoiseKernel, compProd_additiveNoiseKernel, hcoe, ← map_smul_whiteNoise hr.le,
+    Measure.map_prod_map _ _ hm hm, Measure.map_map hg (hm.prodMap hm),
+    Measure.map_map (hm.prodMap hm) hg]
+  congr 2
+  funext p
+  simp [smul_add]
+
+private theorem channelCapacity_peakConstraint_le_mul (hr : 0 < r) (n : ℕ) (W S N : ℝ) :
+    channelCapacity (additiveNoiseKernel (whiteNoise n N)) (peakConstraint W S n) ≤
+      channelCapacity (additiveNoiseKernel (whiteNoise n (r * N))) (peakConstraint W (r * S) n) :=
+  iSup₂_le fun μ hμ ↦ by
+    have := hμ.1
+    rw [← mutualInfoMeasure_map_smul_whiteNoise hr μ N]
+    exact le_iSup₂ (f := fun μ (_ : μ ∈ peakConstraint W (r * S) n) ↦
+      mutualInfoMeasure (μ ⊗ₘ additiveNoiseKernel (whiteNoise n (r * N)))) _
+      (map_smul_mem_peakConstraint hr hμ)
+
+/-- Multiplying the peak power and the power of the white noise by `r` leaves the capacity of the
+blocks of `n` samples unchanged. -/
+theorem channelCapacity_peakConstraint_mul (hr : 0 < r) (n : ℕ) (W S N : ℝ) :
+    channelCapacity (additiveNoiseKernel (whiteNoise n (r * N))) (peakConstraint W (r * S) n) =
+      channelCapacity (additiveNoiseKernel (whiteNoise n N)) (peakConstraint W S n) := by
+  refine le_antisymm ?_ (channelCapacity_peakConstraint_le_mul hr n W S N)
+  have h := channelCapacity_peakConstraint_le_mul (inv_pos.2 hr) n W (r * S) (r * N)
+  rwa [inv_mul_cancel_left₀ hr.ne', inv_mul_cancel_left₀ hr.ne'] at h
+
+/-- The capacity of the blocks of `n` samples under a peak power limitation, in white Gaussian
+noise, depends on the ratio of the peak power to the noise power only. -/
+theorem channelCapacity_peakConstraint_eq_of_div_eq {S' N' : ℝ} (hN : 0 < N) (hN' : 0 < N')
+    (h : S / N = S' / N') (n : ℕ) (W : ℝ) :
+    channelCapacity (additiveNoiseKernel (whiteNoise n N)) (peakConstraint W S n) =
+      channelCapacity (additiveNoiseKernel (whiteNoise n N')) (peakConstraint W S' n) := by
+  have h1 := channelCapacity_peakConstraint_mul (div_pos hN' hN) n W S N
+  rw [div_mul_cancel₀ _ hN.ne', show N' / N * S = S' by
+    rw [div_mul_eq_mul_div, mul_div_assoc, h, mul_div_cancel₀ _ hN'.ne']] at h1
+  exact h1.symm
+
+end Scaling
 
 end InformationTheory
