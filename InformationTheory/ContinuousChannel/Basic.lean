@@ -106,6 +106,28 @@ def HasCapacityPerTime (κ : (n : ℕ) → Kernel (Fin n → ℝ) (Fin n → ℝ
   0 ≤ C ∧ Tendsto (fun T : ℝ ↦ channelCapacity (κ ⌊2 * W * T⌋₊) (S ⌊2 * W * T⌋₊) /
     ENNReal.ofReal T) atTop (𝓝 (ENNReal.ofReal C))
 
+/-- The lower capacity per unit of time: `liminf_{T → ∞} C_{⌊2WT⌋} / T`, in `[0, ∞]`. It needs no
+limit to exist. -/
+noncomputable def capacityPerTimeLiminf (κ : (n : ℕ) → Kernel (Fin n → ℝ) (Fin n → ℝ))
+    (S : (n : ℕ) → Set (Measure (Fin n → ℝ))) (W : ℝ) : ℝ≥0∞ :=
+  liminf (fun T : ℝ ↦ channelCapacity (κ ⌊2 * W * T⌋₊) (S ⌊2 * W * T⌋₊) / ENNReal.ofReal T)
+    atTop
+
+/-- The upper capacity per unit of time: `limsup_{T → ∞} C_{⌊2WT⌋} / T`, in `[0, ∞]`. -/
+noncomputable def capacityPerTimeLimsup (κ : (n : ℕ) → Kernel (Fin n → ℝ) (Fin n → ℝ))
+    (S : (n : ℕ) → Set (Measure (Fin n → ℝ))) (W : ℝ) : ℝ≥0∞ :=
+  limsup (fun T : ℝ ↦ channelCapacity (κ ⌊2 * W * T⌋₊) (S ⌊2 * W * T⌋₊) / ENNReal.ofReal T)
+    atTop
+
+/-- When the capacity per unit of time `C` exists, it is the lower and the upper capacity per unit
+of time. -/
+theorem HasCapacityPerTime.liminf_eq_and_limsup_eq
+    {κ : (n : ℕ) → Kernel (Fin n → ℝ) (Fin n → ℝ)} {S : (n : ℕ) → Set (Measure (Fin n → ℝ))}
+    {W C : ℝ} (h : HasCapacityPerTime κ S W C) :
+    capacityPerTimeLiminf κ S W = ENNReal.ofReal C ∧
+      capacityPerTimeLimsup κ S W = ENNReal.ofReal C :=
+  ⟨h.2.liminf_eq, h.2.limsup_eq⟩
+
 /-- The capacity per sample of a family of channels on the blocks of `n` samples: the real number
 `c ≥ 0` with `c = lim_{n → ∞} C_n / n`. -/
 def HasCapacityPerSample (κ : (n : ℕ) → Kernel (Fin n → ℝ) (Fin n → ℝ))

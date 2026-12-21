@@ -19,11 +19,12 @@ is `R = lim_{T → ∞} R_{⌊2WT⌋}(v) / T` (`HasRatePerTime`). The mean squar
 `(1/n) ∑ᵢ d(xᵢ, yᵢ)` (`blockDistortion`). For independent samples with a common law, the rate of
 the blocks is `n` times the rate of one sample.
 
-For white Gaussian noise of power `Q` on `n` samples and the mean square error `N ≤ Q`, the rate is
-`(n/2) log (Q / N)`. For a source of density `p` on `ℝⁿ` with entropy power `Q₁` and average power
-`Q` per sample, `(n/2) log (Q₁ / N) ≤ R ≤ (n/2) log (Q / N)`: the lower bound because the entropy
-of `x` given `y` is at most `(n/2) log 2πeN` when the mean square error is `N` (the error is then
-white Gaussian noise), the upper bound by a Gaussian test channel.
+For white Gaussian noise of power `Q` on `n` samples and the mean square error `N`, the rate is
+`(n/2) log (Q / N)` for `N ≤ Q` and `0` for `N ≥ Q`. For a source of density `p` on `ℝⁿ` with
+entropy power `Q₁` and average power `Q` per sample, `(n/2) log (Q₁ / N) ≤ R ≤ (n/2) log (Q / N)`:
+the lower bound because the entropy of `x` given `y` is at most `(n/2) log 2πeN` when the mean
+square error is `N`, with equality when the error is white Gaussian noise independent of `y`, the
+upper bound by a Gaussian test channel.
 
 ## Main definitions
 
@@ -34,8 +35,9 @@ white Gaussian noise), the upper bound by a Gaussian test channel.
 ## Main statements
 
 * `InformationTheory.rateAtFidelity_pi`: independent samples.
-* `InformationTheory.condDiffEntropy_le_of_meanSqError`: the largest equivocation for a given mean
-  square error.
+* `InformationTheory.condDiffEntropy_le_of_meanSqError`,
+  `InformationTheory.condDiffEntropy_eq_of_whiteError`: the largest equivocation for a given mean
+  square error, attained by a white Gaussian error.
 * `InformationTheory.rateAtFidelity_whiteNoise_meanSqError`: white Gaussian noise.
 * `InformationTheory.ofReal_le_rateAtFidelity_meanSqError`,
   `InformationTheory.rateAtFidelity_meanSqError_le`: the bounds for any source.
@@ -81,6 +83,18 @@ noncomputable def meanSqError (x y : Fin n → ℝ) : ℝ :=
 noncomputable def blockDistortion (d : ℝ → ℝ → ℝ) (x y : Fin n → ℝ) : ℝ :=
   (∑ i, d (x i) (y i)) / n
 
+/-- The block distance of a continuous distance is measurable. -/
+theorem measurable_uncurry_blockDistortion {d : ℝ → ℝ → ℝ}
+    (hd : Continuous (Function.uncurry d)) (n : ℕ) :
+    Measurable (Function.uncurry (blockDistortion (n := n) d)) := by
+  have : Continuous (Function.uncurry (blockDistortion (n := n) d)) := by
+    unfold blockDistortion
+    refine Continuous.div_const (continuous_finsetSum _ fun i _ ↦ ?_) _
+    exact hd.comp (((continuous_apply i).comp continuous_fst).prodMk
+      ((continuous_apply i).comp continuous_snd) : Continuous fun z : (Fin n → ℝ) × (Fin n → ℝ) ↦
+        (z.1 i, z.2 i))
+  exact this.measurable
+
 theorem meanSqError_eq_blockDistortion (x y : Fin n → ℝ) :
     meanSqError x y = blockDistortion (fun a b ↦ (a - b) ^ 2) x y :=
   rfl
@@ -104,9 +118,24 @@ theorem condDiffEntropy_le_of_meanSqError (hn : 0 < n) {j : (Fin n → ℝ) × (
     condDiffEntropy (fun z ↦ j z.swap) volume volume ≤ n / 2 * log (2 * π * exp 1 * N) := by
   sorry
 
-/-- The rate of white Gaussian noise of power `Q` on `n ≥ 1` samples for the mean square error
-`N ≤ Q` is `(n/2) log (Q / N)`. -/
-theorem rateAtFidelity_whiteNoise_meanSqError (hn : 0 < n) {Q N : ℝ} (hN : 0 < N) (hNQ : N ≤ Q) :
+/-- The largest entropy of `x` given `y` for a given mean square error is attained when `x - y` is
+white Gaussian noise independent of `y`: for a density `g` of `y` and the joint density
+`j(x, y) = g(y) ∏ᵢ φ_N(xᵢ - yᵢ)`, the mean square error is `N` and the entropy of `x` when `y` is
+known is `(n/2) log 2πeN`. -/
+theorem condDiffEntropy_eq_of_whiteError {g : (Fin n → ℝ) → ℝ} (hg : IsProbDensity g)
+    {N : ℝ} (hN : 0 < N) :
+    ∫ z : (Fin n → ℝ) × (Fin n → ℝ),
+        (g z.2 * ∏ i, gaussianPDFReal 0 N.toNNReal (z.1 i - z.2 i)) * ∑ i, (z.1 i - z.2 i) ^ 2
+          ∂(volume.prod volume) = n * N ∧
+      condDiffEntropy (fun z : (Fin n → ℝ) × (Fin n → ℝ) ↦
+          g z.1 * ∏ i, gaussianPDFReal 0 N.toNNReal (z.2 i - z.1 i)) volume volume =
+        n / 2 * log (2 * π * exp 1 * N) := by
+  sorry
+
+/-- The rate of white Gaussian noise of power `Q > 0` on `n ≥ 1` samples for the mean square error
+`N > 0` is `(n/2) log (Q / N)` when `N ≤ Q`, and `0` when `N ≥ Q` (an independent recovered message
+of power `N - Q` has the mean square error `N`). -/
+theorem rateAtFidelity_whiteNoise_meanSqError (hn : 0 < n) {Q N : ℝ} (hQ : 0 < Q) (hN : 0 < N) :
     rateAtFidelity (whiteNoise n Q) meanSqError N = ENNReal.ofReal (n / 2 * log (Q / N)) := by
   sorry
 
@@ -121,10 +150,11 @@ theorem ofReal_le_rateAtFidelity_meanSqError (hn : 0 < n) {p : (Fin n → ℝ) �
   sorry
 
 /-- For a source of density `p` on `ℝⁿ` (`n ≥ 1`) with finite power `Q` per sample, the rate for
-the mean square error `N ≤ Q` is at most `(n/2) log (Q / N)`. -/
+the mean square error `N > 0` is at most `(n/2) log (Q / N)`: for `N ≤ Q` by the test channel
+`y = (1 - N/Q) x + z` with `z` white Gaussian noise of power `N (1 - N/Q)`, independent of `x`, and
+for `N ≥ Q` the rate is `0`, by an independent recovered message of power `N - Q`. -/
 theorem rateAtFidelity_meanSqError_le (hn : 0 < n) {p : (Fin n → ℝ) → ℝ} (hp : IsProbDensity p)
-    (h₂ : Integrable fun x ↦ (∑ i, x i ^ 2) * p x) {N : ℝ} (hN : 0 < N)
-    (hNQ : N ≤ averagePower p) :
+    (h₂ : Integrable fun x ↦ (∑ i, x i ^ 2) * p x) {N : ℝ} (hN : 0 < N) :
     rateAtFidelity (volume.withDensity fun x ↦ ENNReal.ofReal (p x)) meanSqError N ≤
       ENNReal.ofReal (n / 2 * log (averagePower p / N)) := by
   sorry

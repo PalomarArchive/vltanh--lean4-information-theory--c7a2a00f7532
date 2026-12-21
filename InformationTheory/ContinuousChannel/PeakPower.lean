@@ -122,16 +122,16 @@ variable {Ω : Type*} [MeasurableSpace Ω] {prob : Measure Ω} [IsProbabilityMea
 
 /-- Independent samples with the common density `f` have the product densities. -/
 theorem hasBlockDensities_of_iIndepFun {X : ℤ → Ω → ℝ} {f : ℝ → ℝ} (hf : ∀ x, 0 ≤ f x)
-    (hX : ∀ k, Measurable (X k)) (hind : iIndepFun X prob)
+    (hfm : AEMeasurable f) (hX : ∀ k, Measurable (X k)) (hind : iIndepFun X prob)
     (hlaw : ∀ k, HasLaw (X k) (volume.withDensity fun x ↦ ENNReal.ofReal (f x)) prob) :
-    HasBlockDensities X prob fun _ x ↦ ∏ i, f (x i) := by
-  sorry
+    HasBlockDensities X prob fun _ x ↦ ∏ i, f (x i) :=
+  hasBlockDensities_of_iIndepFun_withDensity hf hfm hX hind fun k ↦ (hlaw k).map_eq
 
 /-- The product of `n` copies of a density `f` of finite entropy has the entropy `n H(f)`. -/
 theorem diffEntropy_prod (n : ℕ) {f : ℝ → ℝ} (hf : IsProbDensity f)
     (hint : Integrable fun x ↦ negMulLog (f x)) :
-    diffEntropy (fun x : Fin n → ℝ ↦ ∏ i, f (x i)) = n * diffEntropy f := by
-  sorry
+    diffEntropy (fun x : Fin n → ℝ ↦ ∏ i, f (x i)) = n * diffEntropy f :=
+  diffEntropy_fintype_prod n hf.2.1 hf.2.2 hint
 
 /-- Independent samples with a common density `f` of finite entropy have the entropy `H(f)` per
 sample. -/
