@@ -41,7 +41,8 @@ upper bound by a Gaussian test channel.
 * `InformationTheory.condDiffEntropy_le_of_meanSqError`,
   `InformationTheory.condDiffEntropy_eq_of_whiteError`: the largest equivocation for a given mean
   square error, attained by a white Gaussian error.
-* `InformationTheory.rateAtFidelity_whiteNoise_meanSqError`: white Gaussian noise.
+* `InformationTheory.rateAtFidelity_whiteNoise_meanSqError`: white Gaussian noise;
+  `InformationTheory.exists_kernel_whiteNoise_meanSqError`: a system that attains the rate.
 * `InformationTheory.ofReal_le_rateAtFidelity_meanSqError`,
   `InformationTheory.rateAtFidelity_meanSqError_le`,
   `InformationTheory.rateAtFidelity_meanSqError_le_of_power`: the bounds for any source.
@@ -196,15 +197,12 @@ theorem condDiffEntropy_eq_of_whiteError {g : (Fin n → ℝ) → ℝ} (hg : IsP
         n / 2 * log (2 * π * exp 1 * N) :=
   integral_and_condDiffEntropy_whiteError hg hN
 
-/-- For a source of density `p` on `ℝⁿ` (`n ≥ 1`) with finite entropy and finite power, the rate
-for the mean square error `N` is at least `(n/2) log (Q₁ / N)`, with `Q₁` the entropy power of `p`
-per sample. -/
+/-- For a source of density `p` on `ℝⁿ` (`n ≥ 1`) with finite entropy, the rate for the mean square
+error `N` is at least `(n/2) log (Q₁ / N)`, with `Q₁` the entropy power of `p` per sample. -/
 theorem ofReal_le_rateAtFidelity_meanSqError (hn : 0 < n) {p : (Fin n → ℝ) → ℝ}
-    (hp : IsProbDensity p) (hint : Integrable fun x ↦ negMulLog (p x))
-    (h₂ : Integrable fun x ↦ (∑ i, x i ^ 2) * p x) {N : ℝ} (hN : 0 < N) :
+    (hp : IsProbDensity p) (hint : Integrable fun x ↦ negMulLog (p x)) {N : ℝ} (hN : 0 < N) :
     ENNReal.ofReal (n / 2 * log (entropyPower p / N)) ≤
       rateAtFidelity (volume.withDensity fun x ↦ ENNReal.ofReal (p x)) meanSqError N := by
-  have _ := h₂
   have hn' : (0 : ℝ) < n := Nat.cast_pos.2 hn
   set μ : Measure (Fin n → ℝ) := volume.withDensity fun x ↦ ENNReal.ofReal (p x) with hμ
   have hμp : IsProbabilityMeasure μ := hp.isProbabilityMeasure_withDensity
@@ -309,6 +307,47 @@ theorem ofReal_le_rateAtFidelity_meanSqError (hn : 0 < n) {p : (Fin n → ℝ) �
   rw [this]
   linarith
 
+/-- For a source on `ℝⁿ` (`n ≥ 1`) of finite power `Q` per sample, the system `y = c x + z`, with
+`z` white Gaussian noise of power `v` independent of `x`, has the mean square error
+`(1 - c)² Q + v`. -/
+theorem integral_meanSqError_gaussianSystem (hn : 0 < n) {μ : Measure (Fin n → ℝ)}
+    [IsProbabilityMeasure μ] (h₂ : Integrable (fun x : Fin n → ℝ ↦ ∑ i, x i ^ 2) μ) {Q : ℝ}
+    (hQ : ∫ x, ∑ i, x i ^ 2 ∂μ = n * Q) {v : ℝ} (hv : 0 ≤ v) (c : ℝ) :
+    Integrable (fun z : (Fin n → ℝ) × (Fin n → ℝ) ↦ meanSqError z.1 z.2)
+        (μ ⊗ₘ gaussianSystem n c v) ∧
+      ∫ z : (Fin n → ℝ) × (Fin n → ℝ), meanSqError z.1 z.2 ∂(μ ⊗ₘ gaussianSystem n c v) =
+        (1 - c) ^ 2 * Q + v := by
+  have hn' : (0 : ℝ) < n := Nat.cast_pos.2 hn
+  obtain ⟨h1, h2⟩ := integral_sum_sq_gaussianSystem h₂ hv 1 (-1) c
+  have he : ∀ z : (Fin n → ℝ) × (Fin n → ℝ), meanSqError z.1 z.2 =
+      (∑ i, (1 * z.1 i + -1 * z.2 i) ^ 2) / n := fun z ↦ by
+    rw [meanSqError]
+    congr 1
+    exact Finset.sum_congr rfl fun i _ ↦ by ring
+  simp_rw [he]
+  refine ⟨h1.div_const _, ?_⟩
+  rw [integral_div, h2, hQ]
+  field_simp
+  ring
+
+/-- For a source on `ℝⁿ` (`n ≥ 1`) of finite power `Q` per sample and `N ≥ Q`, the system whose
+recovered message is white Gaussian noise of power `N - Q` independent of `x` has the mean square
+error `N` and no mutual information. -/
+theorem exists_kernel_meanSqError_of_power_le (hn : 0 < n) {μ : Measure (Fin n → ℝ)}
+    [IsProbabilityMeasure μ] (h₂ : Integrable (fun x : Fin n → ℝ ↦ ∑ i, x i ^ 2) μ) {Q : ℝ}
+    (hQ : ∫ x, ∑ i, x i ^ 2 ∂μ = n * Q) {N : ℝ} (hQN : Q ≤ N) :
+    ∃ κ : Kernel (Fin n → ℝ) (Fin n → ℝ), IsMarkovKernel κ ∧
+      Integrable (fun z : (Fin n → ℝ) × (Fin n → ℝ) ↦ meanSqError z.1 z.2) (μ ⊗ₘ κ) ∧
+      ∫ z : (Fin n → ℝ) × (Fin n → ℝ), meanSqError z.1 z.2 ∂(μ ⊗ₘ κ) = N ∧
+      mutualInfoMeasure (μ ⊗ₘ κ) = 0 := by
+  obtain ⟨h1, h2⟩ := integral_meanSqError_gaussianSystem hn h₂ hQ (sub_nonneg.2 hQN) 0
+  refine ⟨gaussianSystem n 0 (N - Q), inferInstance, h1, by rw [h2]; ring, ?_⟩
+  have h3 : gaussianSystem n 0 (N - Q) = Kernel.const _ (whiteNoise n (N - Q)) := by
+    ext1 x
+    rw [gaussianSystem_apply, Kernel.const_apply]
+    simp
+  rw [h3, Measure.compProd_const, mutualInfoMeasure, Measure.fst_prod, Measure.snd_prod, klDiv_self]
+
 /-- For a source on `ℝⁿ` (`n ≥ 1`) of finite power `Q > 0` per sample, the rate for the mean square
 error `N > 0` is at most `(n/2) log (Q / N)`, by the test channel `y = (1 - N/Q) x + z` with `z`
 white Gaussian noise of power `N (1 - N/Q)` independent of `x`, whose divergence from the product
@@ -318,44 +357,22 @@ theorem rateAtFidelity_meanSqError_le_of_power (hn : 0 < n) {μ : Measure (Fin n
     [IsProbabilityMeasure μ] (h₂ : Integrable (fun x : Fin n → ℝ ↦ ∑ i, x i ^ 2) μ) {Q : ℝ}
     (hQ : ∫ x, ∑ i, x i ^ 2 ∂μ = n * Q) {N : ℝ} (hN : 0 < N) :
     rateAtFidelity μ meanSqError N ≤ ENNReal.ofReal (n / 2 * log (Q / N)) := by
-  have hn' : (0 : ℝ) < n := Nat.cast_pos.2 hn
-  -- the mean square error of the system `y = c x + z`
-  have herr : ∀ {c v : ℝ}, 0 ≤ v → (1 - c) ^ 2 * Q + v = N →
-      Integrable (fun z : (Fin n → ℝ) × (Fin n → ℝ) ↦ meanSqError z.1 z.2)
-        (μ ⊗ₘ gaussianSystem n c v) ∧
-      ∫ z : (Fin n → ℝ) × (Fin n → ℝ), meanSqError z.1 z.2 ∂(μ ⊗ₘ gaussianSystem n c v) = N := by
-    intro c v hv hcv
-    obtain ⟨h1, h2⟩ := integral_sum_sq_gaussianSystem h₂ hv 1 (-1) c
-    have he : ∀ z : (Fin n → ℝ) × (Fin n → ℝ), meanSqError z.1 z.2 =
-        (∑ i, (1 * z.1 i + -1 * z.2 i) ^ 2) / n := fun z ↦ by
-      rw [meanSqError]
-      congr 1
-      exact Finset.sum_congr rfl fun i _ ↦ by ring
-    simp_rw [he]
-    refine ⟨h1.div_const _, ?_⟩
-    rw [integral_div, h2, hQ, ← hcv]
-    field_simp
-    ring
   rcases le_or_gt Q N with hQN | hQN
-  · obtain ⟨h1, h2⟩ := herr (c := 0) (v := N - Q) (sub_nonneg.2 hQN) (by ring)
-    refine iInf_le_of_le (gaussianSystem n 0 (N - Q)) <| iInf_le_of_le inferInstance <|
-      iInf_le_of_le h1 <| iInf_le_of_le h2 ?_
-    have h3 : gaussianSystem n 0 (N - Q) = Kernel.const _ (whiteNoise n (N - Q)) := by
-      ext1 x
-      rw [gaussianSystem_apply, Kernel.const_apply]
-      simp
-    rw [h3, Measure.compProd_const, mutualInfoMeasure, Measure.fst_prod, Measure.snd_prod,
-      klDiv_self]
-    exact zero_le
+  · obtain ⟨κ, hκ, hi, hv, hI⟩ := exists_kernel_meanSqError_of_power_le hn h₂ hQ hQN
+    exact iInf_le_of_le κ <| iInf_le_of_le hκ <| iInf_le_of_le hi <| iInf_le_of_le hv <|
+      hI.le.trans zero_le
   · have hQ0 : 0 < Q := hN.trans hQN
     have hw : 0 < Q - N := sub_pos.2 hQN
     have hc : 1 - N / Q = (Q - N) / Q := by field_simp
     have hv : 0 < N * (1 - N / Q) := by rw [hc]; positivity
-    obtain ⟨h1, h2⟩ := herr (c := 1 - N / Q) hv.le (by field_simp; ring)
+    obtain ⟨h1, h2⟩ := integral_meanSqError_gaussianSystem hn h₂ hQ hv.le (1 - N / Q)
+    replace h2 := h2.trans (show (1 - (1 - N / Q)) ^ 2 * Q + N * (1 - N / Q) = N by
+      field_simp; ring)
     refine iInf_le_of_le (gaussianSystem n (1 - N / Q) (N * (1 - N / Q))) <|
       iInf_le_of_le inferInstance <| iInf_le_of_le h1 <| iInf_le_of_le h2 ?_
     refine (mutualInfoMeasure_gaussianSystem_le h₂ _ hv hw).trans_eq ?_
     congr 1
+    have hn' : (0 : ℝ) < n := Nat.cast_pos.2 hn
     rw [hQ, hc]
     have h4 : (Q - N) / (N * ((Q - N) / Q)) = Q / N := by field_simp
     rw [h4]
@@ -395,6 +412,71 @@ theorem convDensity_whiteNoiseDensity {a b : ℝ} (ha : 0 < a) (hb : 0 < b) :
   rw [h ha, h hb, h (add_pos ha hb), convDensity_gaussianDensity (hpd ha) (hpd hb),
     hinv (inv_pos.2 ha), hinv (inv_pos.2 hb), inv_inv, inv_inv, ← add_smul, hinv (add_pos ha hb)]
 
+/-- For white Gaussian noise of power `Q > 0` on `n ≥ 1` samples and the mean square error `N > 0`,
+a system of mutual information `(n/2) log (Q / N)`, which is `0` when `N ≥ Q`. For `N < Q` the
+recovered message `y` is white Gaussian noise of power `Q - N` and `x = y + z`, with `z` white
+Gaussian noise of power `N` independent of `y`; for `N ≥ Q` it is white Gaussian noise of power
+`N - Q` independent of `x`. -/
+theorem exists_kernel_whiteNoise_meanSqError (hn : 0 < n) {Q N : ℝ} (hQ : 0 < Q) (hN : 0 < N) :
+    ∃ κ : Kernel (Fin n → ℝ) (Fin n → ℝ), IsMarkovKernel κ ∧
+      Integrable (fun z : (Fin n → ℝ) × (Fin n → ℝ) ↦ meanSqError z.1 z.2) (whiteNoise n Q ⊗ₘ κ) ∧
+      ∫ z : (Fin n → ℝ) × (Fin n → ℝ), meanSqError z.1 z.2 ∂(whiteNoise n Q ⊗ₘ κ) = N ∧
+      mutualInfoMeasure (whiteNoise n Q ⊗ₘ κ) = ENNReal.ofReal (n / 2 * log (Q / N)) := by
+  rcases le_or_gt Q N with hQN | hQN
+  · have h := moments_whiteNoise_of_nonneg (n := n) hQ.le
+    have hi : Integrable (fun x : Fin n → ℝ ↦ ∑ i, x i ^ 2) (whiteNoise n Q) :=
+      integrable_finsetSum _ fun i _ ↦ (h i).2.1
+    obtain ⟨κ, hκ, h1, h2, h3⟩ := exists_kernel_meanSqError_of_power_le hn hi (Q := Q) (by
+      rw [integral_finsetSum _ fun i _ ↦ (h i).2.1, Finset.sum_congr rfl fun i _ ↦ (h i).2.2.2]
+      simp) hQN
+    refine ⟨κ, hκ, h1, h2, h3.trans (ENNReal.ofReal_of_nonpos ?_).symm⟩
+    exact mul_nonpos_of_nonneg_of_nonpos (by positivity)
+      (log_nonpos (by positivity) ((div_le_one hN).2 hQN))
+  · -- the recovered message `y` is white noise of power `Q - N`, and `x = y + z` with `z` white
+    -- noise of power `N` independent of `y`
+    have hQN' : 0 < Q - N := sub_pos.2 hQN
+    have hgd := isProbDensity_whiteNoiseDensity (n := n) hQN'
+    obtain ⟨hgint, -⟩ := diffEntropy_whiteNoiseDensity (n := n) hQN'
+    obtain ⟨hQint, hQH⟩ := diffEntropy_whiteNoiseDensity (n := n) hQ
+    set j : (Fin n → ℝ) × (Fin n → ℝ) → ℝ := fun z ↦
+      whiteNoiseDensity (Q - N) z.2 * whiteNoiseDensity N (z.1 - z.2) with hj
+    have hjd : IsProbDensity j (volume.prod volume) := isProbDensity_whiteError hgd hN
+    have hfst : densityFst j volume = whiteNoiseDensity Q :=
+      convDensity_whiteNoiseDensity hQN' hN |>.trans (by rw [sub_add_cancel])
+    have hsnd : densitySnd j volume = whiteNoiseDensity (Q - N) := densitySnd_whiteError hN
+    set P := (volume.prod volume).withDensity fun z ↦ ENNReal.ofReal (j z) with hP
+    have hPp : IsProbabilityMeasure P := hjd.isProbabilityMeasure_withDensity
+    have hPfst : P.fst = whiteNoise n Q := by
+      rw [hP, fst_withDensity_ofReal hjd, hfst, whiteNoise_eq_withDensity_whiteNoiseDensity hQ]
+    have hdis : whiteNoise n Q ⊗ₘ P.condKernel = P := by
+      rw [← hPfst]; exact P.disintegrate _
+    obtain ⟨herr, hcond⟩ := integral_and_condDiffEntropy_whiteError hgd hN
+    have herr' : ∫ z, j z * meanSqError z.1 z.2 ∂(volume.prod volume) = N := by
+      have h1 : ∀ z : (Fin n → ℝ) × (Fin n → ℝ), j z * meanSqError z.1 z.2 =
+          (j z * ∑ i, (z.1 i - z.2 i) ^ 2) / n := fun z ↦ by rw [meanSqError, mul_div_assoc]
+      simp_rw [h1]
+      rw [integral_div, herr]
+      field_simp
+    have hmi := (mutualInfoMeasure_withDensity_eq_diffEntropy_sub hjd
+      (integrable_negMulLog_whiteError hgd hgint hN) (by rw [hfst]; exact hQint)
+      (by rw [hsnd]; exact hgint)).1
+    rw [hfst, hQH] at hmi
+    have hmi' : mutualInfoMeasure P = ENNReal.ofReal (n / 2 * log (Q / N)) := by
+      rw [hP, hmi]
+      congr 1
+      change n / 2 * log (2 * π * Q) + n / 2 - condDiffEntropy (fun z ↦
+        whiteNoiseDensity (Q - N) z.1 * whiteNoiseDensity N (z.2 - z.1)) volume volume = _
+      rw [hcond, log_div hQ.ne' hN.ne', log_mul (x := 2 * π) (by positivity) hQ.ne',
+        log_mul (x := 2 * π * exp 1) (by positivity) hN.ne',
+        log_mul (x := 2 * π) (by positivity) (by positivity), log_exp]
+      ring
+    refine ⟨P.condKernel, inferInstance, ?_, ?_, by rw [hdis, hmi']⟩
+    · rw [hdis, hP, integrable_withDensity_ofReal_iff hjd.2.1.aemeasurable hjd.1]
+      by_contra h
+      rw [integral_undef h] at herr'
+      exact hN.ne herr'
+    · rw [hdis, hP, integral_withDensity_ofReal hjd.2.1.aemeasurable hjd.1, herr']
+
 /-- The rate of white Gaussian noise of power `Q > 0` on `n ≥ 1` samples for the mean square error
 `N > 0` is `(n/2) log (Q / N)` when `N ≤ Q`, and `0` when `N ≥ Q` (an independent recovered message
 of power `N - Q` has the mean square error `N`). Proof: `R = H(x) - max H_y(x)`, the maximum being
@@ -403,62 +485,11 @@ and `x = y + z` with `z` white Gaussian noise of power `N` independent of `y`. -
 theorem rateAtFidelity_whiteNoise_meanSqError (hn : 0 < n) {Q N : ℝ} (hQ : 0 < Q) (hN : 0 < N) :
     rateAtFidelity (whiteNoise n Q) meanSqError N = ENNReal.ofReal (n / 2 * log (Q / N)) := by
   apply le_antisymm
-  · rcases le_or_gt Q N with hQN | hQN
-    · have h := moments_whiteNoise_of_nonneg (n := n) hQ.le
-      have hi : Integrable (fun x : Fin n → ℝ ↦ ∑ i, x i ^ 2) (whiteNoise n Q) :=
-        integrable_finsetSum _ fun i _ ↦ (h i).2.1
-      refine rateAtFidelity_meanSqError_le_of_power hn hi ?_ hN
-      rw [integral_finsetSum _ fun i _ ↦ (h i).2.1, Finset.sum_congr rfl fun i _ ↦ (h i).2.2.2]
-      simp
-    · -- the recovered message `y` is white noise of power `Q - N`, and `x = y + z` with `z` white
-      -- noise of power `N` independent of `y`
-      have hQN' : 0 < Q - N := sub_pos.2 hQN
-      have hgd := isProbDensity_whiteNoiseDensity (n := n) hQN'
-      obtain ⟨hgint, -⟩ := diffEntropy_whiteNoiseDensity (n := n) hQN'
-      obtain ⟨hQint, hQH⟩ := diffEntropy_whiteNoiseDensity (n := n) hQ
-      set j : (Fin n → ℝ) × (Fin n → ℝ) → ℝ := fun z ↦
-        whiteNoiseDensity (Q - N) z.2 * whiteNoiseDensity N (z.1 - z.2) with hj
-      have hjd : IsProbDensity j (volume.prod volume) := isProbDensity_whiteError hgd hN
-      have hfst : densityFst j volume = whiteNoiseDensity Q :=
-        convDensity_whiteNoiseDensity hQN' hN |>.trans (by rw [sub_add_cancel])
-      have hsnd : densitySnd j volume = whiteNoiseDensity (Q - N) := densitySnd_whiteError hN
-      set P := (volume.prod volume).withDensity fun z ↦ ENNReal.ofReal (j z) with hP
-      have hPp : IsProbabilityMeasure P := hjd.isProbabilityMeasure_withDensity
-      have hPfst : P.fst = whiteNoise n Q := by
-        rw [hP, fst_withDensity_ofReal hjd, hfst, whiteNoise_eq_withDensity_whiteNoiseDensity hQ]
-      have hdis : whiteNoise n Q ⊗ₘ P.condKernel = P := by
-        rw [← hPfst]; exact P.disintegrate _
-      obtain ⟨herr, hcond⟩ := integral_and_condDiffEntropy_whiteError hgd hN
-      have herr' : ∫ z, j z * meanSqError z.1 z.2 ∂(volume.prod volume) = N := by
-        have h1 : ∀ z : (Fin n → ℝ) × (Fin n → ℝ), j z * meanSqError z.1 z.2 =
-            (j z * ∑ i, (z.1 i - z.2 i) ^ 2) / n := fun z ↦ by rw [meanSqError, mul_div_assoc]
-        simp_rw [h1]
-        rw [integral_div, herr]
-        field_simp
-      have hmi := (mutualInfoMeasure_withDensity_eq_diffEntropy_sub hjd
-        (integrable_negMulLog_whiteError hgd hgint hN) (by rw [hfst]; exact hQint)
-        (by rw [hsnd]; exact hgint)).1
-      rw [hfst, hQH] at hmi
-      have hmi' : mutualInfoMeasure P = ENNReal.ofReal (n / 2 * log (Q / N)) := by
-        rw [hP, hmi]
-        congr 1
-        change n / 2 * log (2 * π * Q) + n / 2 - condDiffEntropy (fun z ↦
-          whiteNoiseDensity (Q - N) z.1 * whiteNoiseDensity N (z.2 - z.1)) volume volume = _
-        rw [hcond, log_div hQ.ne' hN.ne', log_mul (x := 2 * π) (by positivity) hQ.ne',
-          log_mul (x := 2 * π * exp 1) (by positivity) hN.ne',
-          log_mul (x := 2 * π) (by positivity) (by positivity), log_exp]
-        ring
-      refine iInf_le_of_le P.condKernel <| iInf_le_of_le inferInstance <| iInf_le_of_le ?_ <|
-        iInf_le_of_le ?_ (by rw [hdis, hmi'])
-      · rw [hdis, hP, integrable_withDensity_ofReal_iff hjd.2.1.aemeasurable hjd.1]
-        by_contra h
-        rw [integral_undef h] at herr'
-        exact hN.ne herr'
-      · rw [hdis, hP, integral_withDensity_ofReal hjd.2.1.aemeasurable hjd.1, herr']
+  · obtain ⟨κ, hκ, hi, hv, hI⟩ := exists_kernel_whiteNoise_meanSqError hn hQ hN
+    exact iInf_le_of_le κ <| iInf_le_of_le hκ <| iInf_le_of_le hi <| iInf_le_of_le hv hI.le
   · -- `H(x) - H_y(x)` is least when the error is white noise
     obtain ⟨hint, hH⟩ := diffEntropy_whiteNoiseDensity (n := n) hQ
-    have h := ofReal_le_rateAtFidelity_meanSqError hn (isProbDensity_whiteNoiseDensity hQ) hint
-      (secondMoment_whiteNoiseDensity hQ).1 hN
+    have h := ofReal_le_rateAtFidelity_meanSqError hn (isProbDensity_whiteNoiseDensity hQ) hint hN
     have hp : entropyPower (whiteNoiseDensity (n := n) Q) = Q := by
       rw [entropyPower_eq_mul_exp hn hQ, sub_self, mul_zero, exp_zero, mul_one]
     rwa [hp, ← whiteNoise_eq_withDensity_whiteNoiseDensity hQ] at h

@@ -1,24 +1,30 @@
 module
 
 public import InformationTheory.RateDistortion.GaussianSystem
+public import Mathlib.Probability.ConditionalProbability
 public import Mathlib.Probability.Moments.Variance
 
-/-! # Covering white Gaussian noise by balls
+/-! # Covering a source by balls around points taken at random in a ball
 
-Let `x` be white Gaussian noise of power `Q` on `m` samples and `0 < D < Q`.
+Let `x` be a block of `m` samples of a source whose block power settles at `Q`:
+`(1/m) ∑ᵢ xᵢ² → Q` in probability. Let `0 < D < Q`.
 
-* For every `η > 0` and every large `m` there are at most `exp (m (½ log (Q / D) + η))` points such
-  that `x` is, up to a probability `η`, at a squared distance at most `m (D + η)` from one of them
-  (`eventually_exists_gaussian_covering`). Proof by random choice of the points: they are drawn from
-  white noise of power `Q - D`. For a typical `x`, the system `y = c x + z` with `c = 1 - D/Q` and
-  `z` white noise of power `c D` puts at least half of its mass on the points `y` near `x` with
-  likelihood ratio at most `exp (m (½ log (Q / D) + η))`.
-* A ball of squared radius `m D` contains typical values of `x` of total probability at most
-  `exp (-m/2 (log (Q / D) - η / Q))` (`whiteNoise_ball_inter_le`).
+* For every `η > 0` and every large `m` there are at most `exp (m (½ log (Q / D) + η))` points, in
+  the ball of squared radius `m (Q - D + η)`, such that `x` is, up to a probability `η`, at a
+  squared distance at most `m (D + η)` from one of them (`eventually_exists_covering_of_power`).
+  Proof by random choice of the points, uniformly in the ball of squared radius
+  `m (Q - D + 4θ)`, `θ` small. For a typical `x` the points `c x + z`, with `c = 1 - D/Q` and `z` a
+  typical value of white noise of power `v = c D`, are in this ball and near `x`; they fill a volume
+  of about `(2πe v)^{m/2}`, while the volume of the ball is at most `(2πe (Q - D + 4θ))^{m/2}`, and
+  `(Q - D) / v = Q / D`.
+* White Gaussian noise of power `Q` is such a source (`eventually_exists_gaussian_covering`).
+* A ball of squared radius `m D` contains typical values of white Gaussian noise of power `Q` of
+  total probability at most `exp (-m/2 (log (Q / D) - η / Q))` (`whiteNoise_ball_inter_le`).
 
 ## Main statements
 
 * `InformationTheory.exists_points_uncovered_le`: random choice.
+* `InformationTheory.eventually_exists_covering_of_power`
 * `InformationTheory.eventually_exists_gaussian_covering`
 * `InformationTheory.whiteNoise_ball_inter_le`
 -/
@@ -33,12 +39,13 @@ namespace InformationTheory
 
 /-- **Random choice of the points of a covering.** Let `μ` and `r` be probability measures and `E` a
 measurable relation. If for each `x ∈ G` the points `y` with `(x, y) ∈ E` have `r`-measure at least
-`s`, then some `M` points leave uncovered a set of measure at most `μ Gᶜ + (1 - s)ᴹ`. -/
+`s`, then some `M` points, in a given set `S` with `r Sᶜ = 0`, leave uncovered a set of measure at
+most `μ Gᶜ + (1 - s)ᴹ`. -/
 theorem exists_points_uncovered_le {X Y : Type*} [MeasurableSpace X] [MeasurableSpace Y]
     (μ : Measure X) [IsProbabilityMeasure μ] (r : Measure Y) [IsProbabilityMeasure r]
     {E : Set (X × Y)} (hE : MeasurableSet E) {G : Set X} (hG : MeasurableSet G) {s : ℝ≥0∞}
-    (hs : ∀ x ∈ G, s ≤ r (Prod.mk x ⁻¹' E)) (M : ℕ) :
-    ∃ c : Fin M → Y, μ {x | ∀ j, (x, c j) ∉ E} ≤ μ Gᶜ + (1 - s) ^ M := by
+    (hs : ∀ x ∈ G, s ≤ r (Prod.mk x ⁻¹' E)) {S : Set Y} (hS : r Sᶜ = 0) (M : ℕ) :
+    ∃ c : Fin M → Y, (∀ j, c j ∈ S) ∧ μ {x | ∀ j, (x, c j) ∉ E} ≤ μ Gᶜ + (1 - s) ^ M := by
   set R : Measure (Fin M → Y) := Measure.pi fun _ ↦ r with hR
   set U : Set (X × (Fin M → Y)) := {p | ∀ j, (p.1, p.2 j) ∉ E} with hU
   have hUm : MeasurableSet U := by
@@ -67,9 +74,16 @@ theorem exists_points_uncovered_le {X Y : Type*} [MeasurableSpace X] [Measurable
         _ ≤ _ := by
             rw [setLIntegral_const]
             exact mul_le_of_le_one_right' prob_le_one
-  obtain ⟨c, hc⟩ := exists_le_lintegral (μ := R) (f := fun c ↦ μ ((fun x ↦ (x, c)) ⁻¹' U))
-    (measurable_measure_prodMk_right hUm).aemeasurable
-  exact ⟨c, hc.trans h1⟩
+  have hN : R {c | ¬ ∀ j, c j ∈ S} = 0 := by
+    have h2 : ∀ᵐ c ∂R, ∀ j, c j ∈ S := by
+      refine ae_all_iff.2 fun j ↦ ?_
+      exact (measurePreserving_eval (fun _ : Fin M ↦ r) j).quasiMeasurePreserving.ae
+        (measure_eq_zero_iff_ae_notMem.1 hS |>.mono fun y hy ↦ not_not.1 hy)
+    exact ae_iff.1 h2
+  obtain ⟨c, hcN, hc⟩ := exists_notMem_null_le_lintegral (μ := R)
+    (f := fun c ↦ μ ((fun x ↦ (x, c)) ⁻¹' U))
+    (measurable_measure_prodMk_right hUm).aemeasurable hN
+  exact ⟨c, not_not.1 hcN, hc.trans h1⟩
 
 variable {m : ℕ}
 
@@ -183,16 +197,41 @@ theorem whiteNoise_ball_inter_le {Q D : ℝ} (hQ : 0 < Q) (hD : 0 < D) (η : ℝ
           lintegral_sub_right_eq_self (fun x ↦ ENNReal.ofReal (whiteNoiseDensity D x)) c,
           (isProbDensity_whiteNoiseDensity hD).lintegral_ofReal, mul_one]
 
-/-- The mass that white noise of power `Q - D` gives to the ball of squared radius `m (D + 4 η)`
-around a value `x` with `|∑ᵢ xᵢ² - m Q| < m η`. -/
-private theorem le_whiteNoise_ball {Q D : ℝ} (hD : 0 < D) (hDQ : D < Q) {η : ℝ} (hη : 0 < η)
+/-- The volume of the ball of squared radius `m s` is at most `(2πe s)^{m/2}`. -/
+theorem volume_sum_sq_le {s : ℝ} (hs : 0 < s) :
+    volume {y : Fin m → ℝ | ∑ i, y i ^ 2 ≤ m * s} ≤
+      ENNReal.ofReal (exp (m / 2 * log (2 * π * s) + m / 2)) := by
+  set S : Set (Fin m → ℝ) := {y | ∑ i, y i ^ 2 ≤ m * s} with hS
+  have hSm : MeasurableSet S := measurableSet_le (by fun_prop) measurable_const
+  have h1 : ENNReal.ofReal (exp (-(m / 2 * log (2 * π * s) + m / 2))) * volume S ≤ 1 := by
+    rw [← setLIntegral_const, ← (isProbDensity_whiteNoiseDensity (n := m) hs).lintegral_ofReal]
+    refine (setLIntegral_mono' hSm fun y hy ↦ ENNReal.ofReal_le_ofReal ?_).trans
+      (setLIntegral_le_lintegral _ _)
+    rw [← exp_log (whiteNoiseDensity_pos hs y), log_whiteNoiseDensity hs]
+    refine exp_le_exp.2 ?_
+    have h2 : (2 * s)⁻¹ * ∑ i, y i ^ 2 ≤ m / 2 := by
+      rw [inv_mul_le_iff₀ (by positivity)]
+      exact (show ∑ i, y i ^ 2 ≤ m * s from hy).trans_eq (by ring)
+    linarith
+  calc volume S = ENNReal.ofReal (exp (m / 2 * log (2 * π * s) + m / 2)) *
+        (ENNReal.ofReal (exp (-(m / 2 * log (2 * π * s) + m / 2))) * volume S) := by
+        rw [← mul_assoc, ← ENNReal.ofReal_mul (exp_pos _).le, ← exp_add, add_neg_cancel, exp_zero,
+          ENNReal.ofReal_one, one_mul]
+    _ ≤ _ := mul_le_of_le_one_right' h1
+
+/-- The proportion of the ball of squared radius `m (Q - D + 4 η)` that is at a squared distance at
+most `m (D + 4 η)` from a value `x` with `|∑ᵢ xᵢ² - m Q| < m η`. The points `c x + z`, for the
+typical values `z` of white noise of power `v = c D`, are in both balls, and fill a volume of at
+least `½ (2πe v)^{m/2} exp (-m η / 2v)`. -/
+private theorem le_cond_ball {Q D : ℝ} (hD : 0 < D) (hDQ : D < Q) {η : ℝ} (hη : 0 < η)
     {x : Fin m → ℝ} (hx : |∑ i, x i ^ 2 - m * Q| < m * η)
     (hz : whiteNoise m (D * (1 - D / Q))
       {z | |∑ i, z i ^ 2 - m * (D * (1 - D / Q))| < m * η ∧ |∑ i, x i * z i| < m * η} ≥
         ENNReal.ofReal (1 / 2)) :
     ENNReal.ofReal (1 / 2 * exp (-(m * (1 / 2 * log (Q / D) +
       η * (2 / (Q - D) + 1 / (2 * (D * (1 - D / Q)))))))) ≤
-        whiteNoise m (Q - D) {y | ∑ i, (x i - y i) ^ 2 ≤ m * (D + 4 * η)} := by
+        (volume : Measure (Fin m → ℝ))[|{y | ∑ i, y i ^ 2 ≤ m * (Q - D + 4 * η)}]
+          {y | ∑ i, (x i - y i) ^ 2 ≤ m * (D + 4 * η)} := by
   have hQ : 0 < Q := hD.trans hDQ
   have hw : 0 < Q - D := sub_pos.2 hDQ
   set c := 1 - D / Q with hc
@@ -209,11 +248,12 @@ private theorem le_whiteNoise_ball {Q D : ℝ} (hD : 0 < D) (hDQ : D < Q) {η : 
       measurable_const).inter (measurableSet_lt
         (by fun_prop : Measurable fun z : Fin m → ℝ ↦ |∑ i, x i * z i|) measurable_const)
   set B : Set (Fin m → ℝ) := {y | ∑ i, (x i - y i) ^ 2 ≤ m * (D + 4 * η)} with hB
-  have hBm : MeasurableSet B :=
-    measurableSet_le (by fun_prop : Measurable fun y : Fin m → ℝ ↦ ∑ i, (x i - y i) ^ 2)
-      measurable_const
+  set S : Set (Fin m → ℝ) := {y | ∑ i, y i ^ 2 ≤ m * (Q - D + 4 * η)} with hS
+  have hSm : MeasurableSet S := measurableSet_le (by fun_prop) measurable_const
   obtain ⟨hx1, hx2⟩ := abs_lt.1 hx
-  -- the points `c x + z`, `z ∈ A`, are in the ball
+  have hc2 : c ^ 2 ≤ 1 := by nlinarith
+  have hc3 : (1 - c) ^ 2 ≤ 1 := by nlinarith
+  -- the points `c x + z`, `z ∈ A`, are in the ball around `x`
   have hsub : ∀ z ∈ A, c • x + z ∈ B := by
     rintro z ⟨hz1, hz2⟩
     obtain ⟨hz3, hz4⟩ := abs_lt.1 hz1
@@ -228,7 +268,6 @@ private theorem le_whiteNoise_ball {Q D : ℝ} (hD : 0 < D) (hDQ : D < Q) {η : 
     rw [h1]
     have h2 : (1 - c) ^ 2 * Q + v = D := by
       rw [hv, hc]; field_simp; ring
-    have h3 : (1 - c) ^ 2 ≤ 1 := by nlinarith
     have h4 : (1 - c) ^ 2 * ∑ i, x i ^ 2 ≤ (1 - c) ^ 2 * (m * Q + m * η) := by
       gcongr; linarith
     have h5 : (1 - c) ^ 2 * (m * η) ≤ 1 * (m * η) := by gcongr
@@ -243,16 +282,11 @@ private theorem le_whiteNoise_ball {Q D : ℝ} (hD : 0 < D) (hDQ : D < Q) {η : 
       _ = m * ((1 - c) ^ 2 * Q + v) + ((1 - c) ^ 2 * (m * η)) + 3 * (m * η) := by ring
       _ ≤ m * D + 1 * (m * η) + 3 * (m * η) := by rw [h2]; linarith
       _ = _ := by ring
-  -- the likelihood ratio on `A`
-  set κ := 2 / (Q - D) + 1 / (2 * v) with hκ
-  have hratio : ∀ z ∈ A, exp (-(m * (1 / 2 * log (Q / D) + η * κ))) * whiteNoiseDensity v z ≤
-      whiteNoiseDensity (Q - D) (c • x + z) := by
+  -- and in the ball around `0`
+  have hsub' : ∀ z ∈ A, c • x + z ∈ S := by
     rintro z ⟨hz1, hz2⟩
     obtain ⟨hz3, hz4⟩ := abs_lt.1 hz1
     obtain ⟨hz5, hz6⟩ := abs_lt.1 hz2
-    rw [← exp_log (whiteNoiseDensity_pos hv0 z), ← exp_add,
-      ← exp_log (whiteNoiseDensity_pos hw (c • x + z))]
-    refine exp_le_exp.2 ?_
     have h1 : ∑ i, (c • x + z) i ^ 2 =
         c ^ 2 * ∑ i, x i ^ 2 + 2 * c * ∑ i, x i * z i + ∑ i, z i ^ 2 := by
       rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
@@ -262,64 +296,91 @@ private theorem le_whiteNoise_ball {Q D : ℝ} (hD : 0 < D) (hDQ : D < Q) {η : 
     have h2 : c ^ 2 * Q + v = Q - D := by
       rw [hv, ← hcQ]; have : D = Q - c * Q := by rw [hcQ]; ring
       rw [this]; ring
-    have h3 : ∑ i, (c • x + z) i ^ 2 ≤ m * (Q - D) + 4 * (m * η) := by
-      rw [h1]
-      have h4 : c ^ 2 * ∑ i, x i ^ 2 ≤ c ^ 2 * (m * Q + m * η) := by gcongr; linarith
-      have h5 : c ^ 2 * (m * η) ≤ 1 * (m * η) := by gcongr; nlinarith
-      have h6 : c * ∑ i, x i * z i ≤ 1 * (m * η) := by
-        calc c * ∑ i, x i * z i ≤ c * (m * η) := by gcongr
-          _ ≤ _ := by gcongr
-      calc _ ≤ c ^ 2 * (m * Q + m * η) + 2 * (m * η) + (m * v + m * η) := by linarith
-        _ = m * (c ^ 2 * Q + v) + c ^ 2 * (m * η) + 3 * (m * η) := by ring
-        _ ≤ _ := by rw [h2]; linarith
-    have hlog : log (Q / D) = log (Q - D) - log v := by
+    change ∑ i, (c • x + z) i ^ 2 ≤ m * (Q - D + 4 * η)
+    rw [h1]
+    have h4 : c ^ 2 * ∑ i, x i ^ 2 ≤ c ^ 2 * (m * Q + m * η) := by gcongr; linarith
+    have h5 : c ^ 2 * (m * η) ≤ 1 * (m * η) := by gcongr
+    have h6 : c * ∑ i, x i * z i ≤ 1 * (m * η) := by
+      calc c * ∑ i, x i * z i ≤ c * (m * η) := by gcongr
+        _ ≤ _ := by gcongr
+    calc _ ≤ c ^ 2 * (m * Q + m * η) + 2 * (m * η) + (m * v + m * η) := by linarith
+      _ = m * (c ^ 2 * Q + v) + c ^ 2 * (m * η) + 3 * (m * η) := by ring
+      _ ≤ _ := by rw [h2]; linarith
+  -- the volume of `A`
+  set a : ℝ := m / 2 * log (2 * π * v) + m / 2 - m * η / (2 * v) with ha
+  have hvolA : ENNReal.ofReal (1 / 2 * exp a) ≤ volume A := by
+    have h1 : ENNReal.ofReal (1 / 2) ≤ ENNReal.ofReal (exp (-a)) * volume A := by
+      refine hz.le.trans ?_
+      rw [whiteNoise_eq_withDensity_whiteNoiseDensity hv0, withDensity_apply _ hAm,
+        ← setLIntegral_const]
+      refine setLIntegral_mono' hAm fun z hz' ↦ ENNReal.ofReal_le_ofReal ?_
+      rw [← exp_log (whiteNoiseDensity_pos hv0 z), log_whiteNoiseDensity hv0]
+      refine exp_le_exp.2 ?_
+      have h2 := (abs_lt.1 hz'.1).1
+      have h3 : m / 2 - m * η / (2 * v) ≤ (2 * v)⁻¹ * ∑ i, z i ^ 2 := by
+        rw [le_inv_mul_iff₀ (by positivity)]
+        refine le_trans (le_of_eq ?_) (by linarith : m * v - m * η ≤ ∑ i, z i ^ 2)
+        field_simp
+      rw [ha]
+      linarith
+    calc ENNReal.ofReal (1 / 2 * exp a) = ENNReal.ofReal (exp a) * ENNReal.ofReal (1 / 2) := by
+          rw [mul_comm, ENNReal.ofReal_mul (exp_pos _).le]
+      _ ≤ ENNReal.ofReal (exp a) * (ENNReal.ofReal (exp (-a)) * volume A) := by gcongr
+      _ = volume A := by
+          rw [← mul_assoc, ← ENNReal.ofReal_mul (exp_pos _).le, ← exp_add, add_neg_cancel,
+            exp_zero, ENNReal.ofReal_one, one_mul]
+  have hAle : volume A ≤ volume (S ∩ B) := by
+    have hBm : MeasurableSet B := measurableSet_le (by fun_prop) measurable_const
+    rw [← (measurePreserving_add_left (volume : Measure (Fin m → ℝ)) (c • x)).measure_preimage
+      (hSm.inter hBm).nullMeasurableSet]
+    exact measure_mono fun z hz' ↦ ⟨hsub' z hz', hsub z hz'⟩
+  -- the quotient of the volumes
+  set b : ℝ := m / 2 * log (2 * π * (Q - D + 4 * η)) + m / 2 with hb
+  have hvolS : volume S ≤ ENNReal.ofReal (exp b) := volume_sum_sq_le (by positivity)
+  have hlog : log (Q - D + 4 * η) - log v ≤ log (Q / D) + 4 * η / (Q - D) := by
+    have h1 : log (Q / D) = log (Q - D) - log v := by
       rw [← log_div hw.ne' hv0.ne', hv, ← hcQ]
       congr 1
       field_simp
-    rw [log_whiteNoiseDensity hv0, log_whiteNoiseDensity hw, hlog,
-      log_mul (by positivity) hw.ne', log_mul (by positivity) hv0.ne']
-    have h7 : (2 * (Q - D))⁻¹ * ∑ i, (c • x + z) i ^ 2 ≤ m / 2 + m * η * (2 / (Q - D)) := by
-      rw [inv_mul_le_iff₀ (by positivity)]
-      refine h3.trans (le_of_eq ?_)
+    have h2 : log (Q - D + 4 * η) = log (Q - D) + log (1 + 4 * η / (Q - D)) := by
+      rw [← log_mul hw.ne' (by positivity)]
+      congr 1
       field_simp
-      ring
-    have h8 : m / 2 - m * η * (1 / (2 * v)) ≤ (2 * v)⁻¹ * ∑ i, z i ^ 2 := by
-      rw [le_inv_mul_iff₀ (by positivity)]
-      refine le_trans (le_of_eq ?_) (by linarith : m * v - m * η ≤ ∑ i, z i ^ 2)
-      field_simp
-    rw [hκ]
+    have h3 := log_le_sub_one_of_pos (show 0 < 1 + 4 * η / (Q - D) by positivity)
+    rw [h1, h2]
     linarith
-  -- the measure of the ball
-  have hmv := measurable_whiteNoiseDensity (n := m) v
-  have hmw := measurable_whiteNoiseDensity (n := m) (Q - D)
-  calc ENNReal.ofReal (1 / 2 * exp (-(m * (1 / 2 * log (Q / D) + η * κ))))
-      = ENNReal.ofReal (exp (-(m * (1 / 2 * log (Q / D) + η * κ)))) * ENNReal.ofReal (1 / 2) := by
-        rw [mul_comm, ENNReal.ofReal_mul (exp_pos _).le]
-    _ ≤ ENNReal.ofReal (exp (-(m * (1 / 2 * log (Q / D) + η * κ)))) * whiteNoise m v A := by
+  rw [cond_apply hSm]
+  calc _ ≤ (ENNReal.ofReal (exp b))⁻¹ * ENNReal.ofReal (1 / 2 * exp a) := by
+        rw [← ENNReal.ofReal_inv_of_pos (exp_pos _), ← exp_neg,
+          ← ENNReal.ofReal_mul (exp_pos _).le]
+        refine ENNReal.ofReal_le_ofReal ?_
+        rw [show exp (-b) * (1 / 2 * exp a) = 1 / 2 * exp (-b + a) by rw [exp_add]; ring]
         gcongr
-    _ = ∫⁻ z in A, ENNReal.ofReal (exp (-(m * (1 / 2 * log (Q / D) + η * κ))) *
-          whiteNoiseDensity v z) := by
-        rw [whiteNoise_eq_withDensity_whiteNoiseDensity hv0, withDensity_apply _ hAm,
-          ← lintegral_const_mul _ hmv.ennreal_ofReal]
-        simp only [ENNReal.ofReal_mul (exp_pos _).le]
-    _ ≤ ∫⁻ z in A, ENNReal.ofReal (whiteNoiseDensity (Q - D) (c • x + z)) :=
-        setLIntegral_mono' hAm fun z hz ↦ ENNReal.ofReal_le_ofReal (hratio z hz)
-    _ ≤ ∫⁻ z in (c • x + ·) ⁻¹' B, ENNReal.ofReal (whiteNoiseDensity (Q - D) (c • x + z)) :=
-        lintegral_mono_set hsub
-    _ = ∫⁻ y in B, ENNReal.ofReal (whiteNoiseDensity (Q - D) y) :=
-        (measurePreserving_add_left (volume : Measure (Fin m → ℝ))
-          (c • x)).setLIntegral_comp_preimage hBm hmw.ennreal_ofReal
-    _ = _ := by
-        rw [whiteNoise_eq_withDensity_whiteNoiseDensity hw, withDensity_apply _ hBm]
+        rw [ha, hb, log_mul (by positivity) hv0.ne', log_mul (by positivity) (by positivity)]
+        have h1 := mul_le_mul_of_nonneg_left hlog (by positivity : 0 ≤ (m : ℝ) / 2)
+        have h2 : m * (1 / 2 * log (Q / D) + η * (2 / (Q - D) + 1 / (2 * v))) =
+            m / 2 * (log (Q / D) + 4 * η / (Q - D)) + m * η / (2 * v) := by
+          field_simp
+          ring
+        rw [h2]
+        linarith
+    _ ≤ _ := by
+        gcongr
+        exact hvolA.trans hAle
 
-/-- **Covering white Gaussian noise.** For `0 < D < Q` and `η > 0`, for every large `m`, there are
-at most `exp (m (½ log (Q / D) + η))` points such that white Gaussian noise of power `Q` on `m`
-samples is, up to a probability `η`, at a squared distance at most `m (D + η)` from one of them. -/
-theorem eventually_exists_gaussian_covering {Q D : ℝ} (hD : 0 < D) (hDQ : D < Q) {η : ℝ}
-    (hη : 0 < η) :
+/-- **Covering a source by points at random in a ball.** Let the blocks of `m` samples have the laws
+`μ m`, with a power that settles at `Q`: `(1/m) ∑ᵢ xᵢ² → Q` in probability. For `0 < D < Q` and
+`η > 0`, for every large `m`, there are at most `exp (m (½ log (Q / D) + η))` points in the ball of
+squared radius `m (Q - D + η)` such that the block is, up to a probability `η`, at a squared
+distance at most `m (D + η)` from one of them. -/
+theorem eventually_exists_covering_of_power {Q D : ℝ} (hD : 0 < D) (hDQ : D < Q)
+    {μ : (m : ℕ) → Measure (Fin m → ℝ)} [∀ m, IsProbabilityMeasure (μ m)]
+    (hμ : ∀ θ > 0, Tendsto (fun m : ℕ ↦ μ m {x | m * θ ≤ |∑ i, x i ^ 2 - m * Q|}) atTop (𝓝 0))
+    {η : ℝ} (hη : 0 < η) :
     ∀ᶠ m : ℕ in atTop, ∃ (M : ℕ) (c : Fin M → Fin m → ℝ),
       (M : ℝ) ≤ exp (m * (1 / 2 * log (Q / D) + η)) ∧
-      whiteNoise m Q {x | ∀ j, m * (D + η) < ∑ i, (x i - c j i) ^ 2} ≤ ENNReal.ofReal η := by
+      (∀ j, ∑ i, c j i ^ 2 ≤ m * (Q - D + η)) ∧
+      μ m {x | ∀ j, m * (D + η) < ∑ i, (x i - c j i) ^ 2} ≤ ENNReal.ofReal η := by
   have hQ : 0 < Q := hD.trans hDQ
   have hw : 0 < Q - D := sub_pos.2 hDQ
   set v := D * (1 - D / Q) with hv
@@ -334,7 +395,6 @@ theorem eventually_exists_gaussian_covering {Q D : ℝ} (hD : 0 < D) (hDQ : D < 
     · linarith [min_le_left (η / 4) (η / (4 * κ))]
     · calc min (η / 4) (η / (4 * κ)) * κ ≤ η / (4 * κ) * κ := by gcongr; exact min_le_right _ _
         _ = η / 4 := by field_simp
-  obtain ⟨C₁, hC₁, hG⟩ := exists_whiteNoise_power_le hQ.le
   obtain ⟨C₂, hC₂, hZ⟩ := exists_whiteNoise_power_le hv0.le
   -- the conditions on `m`
   have hinv : ∀ a : ℝ, Tendsto (fun m : ℕ ↦ a / (m : ℝ)) atTop (𝓝 0) := fun a ↦
@@ -344,7 +404,7 @@ theorem eventually_exists_gaussian_covering {Q D : ℝ} (hD : 0 < D) (hDQ : D < 
   have hexp2 : Tendsto (fun m : ℕ ↦ exp (-(1 / 2 * exp (m * (η / 4))))) atTop (𝓝 0) :=
     tendsto_exp_neg_atTop_nhds_zero.comp (hexp.const_mul_atTop (by norm_num))
   filter_upwards [eventually_gt_atTop 0,
-    (hinv (C₁ / θ ^ 2)).eventually_le_const (by positivity : 0 < η / 2),
+    (hμ θ hθ).eventually_le_const (ENNReal.ofReal_pos.2 (by positivity : 0 < η / 2)),
     (hinv (C₂ / θ ^ 2)).eventually_le_const (by norm_num : (0 : ℝ) < 1 / 4),
     (hinv (v * (Q + θ) / θ ^ 2)).eventually_le_const (by norm_num : (0 : ℝ) < 1 / 4),
     hexp.eventually_ge_atTop 2, hexp2.eventually_le_const (by positivity : 0 < η / 2)]
@@ -364,9 +424,25 @@ theorem eventually_exists_gaussian_covering {Q D : ℝ} (hD : 0 < D) (hDQ : D < 
   have hs1 : s ≤ 1 := by
     have : exp (-(m * (L + θ * κ))) ≤ 1 := exp_le_one_iff.2 (neg_nonpos.2 (by positivity))
     linarith
+  -- the uniform law on the ball
+  set S : Set (Fin m → ℝ) := {y | ∑ i, y i ^ 2 ≤ m * (Q - D + 4 * θ)} with hS
+  have hSm : MeasurableSet S := measurableSet_le (by fun_prop) measurable_const
+  have hS0 : (volume : Measure (Fin m → ℝ)) S ≠ 0 := by
+    have hopen : IsOpen {y : Fin m → ℝ | ∑ i, y i ^ 2 < m * (Q - D + 4 * θ)} :=
+      isOpen_lt (by fun_prop) continuous_const
+    refine (lt_of_lt_of_le (hopen.measure_pos volume ⟨0, ?_⟩) (measure_mono fun y hy ↦ ?_)).ne'
+    · simp only [Set.mem_ofPred_eq, Pi.zero_apply]
+      have : 0 < m * (Q - D + 4 * θ) := by positivity
+      simpa using this
+    · exact (show ∑ i, y i ^ 2 < m * (Q - D + 4 * θ) from hy).le
+  have hS1 : (volume : Measure (Fin m → ℝ)) S ≠ ⊤ :=
+    ne_top_of_le_ne_top ENNReal.ofReal_ne_top (volume_sum_sq_le (by positivity))
+  set r : Measure (Fin m → ℝ) := (volume : Measure (Fin m → ℝ))[|S] with hr
+  have hrp : IsProbabilityMeasure r := cond_isProbabilityMeasure_of_finite hS0 hS1
+  have hrS : r Sᶜ = 0 := by rw [hr, cond_apply hSm]; simp
   -- every typical value has many points near it
-  have hnear : ∀ x ∈ G, ENNReal.ofReal s ≤ whiteNoise m (Q - D) (Prod.mk x ⁻¹' E) := fun x hx ↦ by
-    refine le_whiteNoise_ball hD hDQ hθ hx ?_
+  have hnear : ∀ x ∈ G, ENNReal.ofReal s ≤ r (Prod.mk x ⁻¹' E) := fun x hx ↦ by
+    refine le_cond_ball hD hDQ hθ hx ?_
     set A : Set (Fin m → ℝ) :=
       {z | |∑ i, z i ^ 2 - m * v| < m * θ ∧ |∑ i, x i * z i| < m * θ} with hA
     have hAm : MeasurableSet A :=
@@ -401,9 +477,8 @@ theorem eventually_exists_gaussian_covering {Q D : ℝ} (hD : 0 < D) (hDQ : D < 
     rw [← ENNReal.ofReal_one, ← ENNReal.ofReal_sub _ (by norm_num)]
     norm_num
   set M := ⌈exp (m * (L + η / 2))⌉₊ with hM
-  obtain ⟨c, hc⟩ := exists_points_uncovered_le (whiteNoise m Q) (whiteNoise m (Q - D)) hEm hGm
-    hnear M
-  refine ⟨M, c, ?_, ?_⟩
+  obtain ⟨c, hcS, hc⟩ := exists_points_uncovered_le (μ m) r hEm hGm hnear hrS M
+  refine ⟨M, c, ?_, fun j ↦ (hcS j).trans (by gcongr), ?_⟩
   · -- the number of points
     have h7 : 1 ≤ exp (m * (L + η / 2)) := one_le_exp (by positivity)
     have h8 : 2 ≤ exp (m * (η / 2)) := h4.trans (exp_le_exp.2 (by gcongr; norm_num))
@@ -429,20 +504,44 @@ theorem eventually_exists_gaussian_covering {Q D : ℝ} (hD : 0 < D) (hDQ : D < 
                   linarith
               _ = s * exp (m * (L + η / 2)) := by rw [exp_add, hs]; ring
               _ ≤ s * M := by gcongr; exact Nat.le_ceil _
-    have hGc : whiteNoise m Q Gᶜ ≤ ENNReal.ofReal (η / 2) := by
+    have hGc : μ m Gᶜ ≤ ENNReal.ofReal (η / 2) := by
       have : Gᶜ = {x : Fin m → ℝ | m * θ ≤ |∑ i, x i ^ 2 - m * Q|} := by
         ext x; simp [hGdef]
       rw [this]
-      refine (hG m θ hm hθ).trans (ENNReal.ofReal_le_ofReal (le_trans (le_of_eq ?_) h1))
-      field_simp
-    calc whiteNoise m Q {x | ∀ j, m * (D + η) < ∑ i, (x i - c j i) ^ 2}
-        ≤ whiteNoise m Q {x | ∀ j, (x, c j) ∉ E} := by
+      exact h1
+    calc μ m {x | ∀ j, m * (D + η) < ∑ i, (x i - c j i) ^ 2}
+        ≤ μ m {x | ∀ j, (x, c j) ∉ E} := by
           refine measure_mono fun x hx j hj ↦ ?_
           have h7 : ∑ i, (x i - c j i) ^ 2 ≤ m * (D + 4 * θ) := hj
           have h8 : m * (D + 4 * θ) ≤ m * (D + η) := by gcongr
           exact absurd (hx j) (not_lt.2 (h7.trans h8))
-      _ ≤ whiteNoise m Q Gᶜ + (1 - ENNReal.ofReal s) ^ M := hc
+      _ ≤ μ m Gᶜ + (1 - ENNReal.ofReal s) ^ M := hc
       _ ≤ ENNReal.ofReal (η / 2) + ENNReal.ofReal (η / 2) := add_le_add hGc hpow
       _ = ENNReal.ofReal η := by rw [← ENNReal.ofReal_add (by positivity) (by positivity)]; ring_nf
+
+/-- **Covering white Gaussian noise.** For `0 < D < Q` and `η > 0`, for every large `m`, there are
+at most `exp (m (½ log (Q / D) + η))` points such that white Gaussian noise of power `Q` on `m`
+samples is, up to a probability `η`, at a squared distance at most `m (D + η)` from one of them. -/
+theorem eventually_exists_gaussian_covering {Q D : ℝ} (hD : 0 < D) (hDQ : D < Q) {η : ℝ}
+    (hη : 0 < η) :
+    ∀ᶠ m : ℕ in atTop, ∃ (M : ℕ) (c : Fin M → Fin m → ℝ),
+      (M : ℝ) ≤ exp (m * (1 / 2 * log (Q / D) + η)) ∧
+      whiteNoise m Q {x | ∀ j, m * (D + η) < ∑ i, (x i - c j i) ^ 2} ≤ ENNReal.ofReal η := by
+  obtain ⟨C, -, hC⟩ := exists_whiteNoise_power_le (hD.trans hDQ).le
+  have h := eventually_exists_covering_of_power hD hDQ (μ := fun m ↦ whiteNoise m Q)
+    (fun θ hθ ↦ ?_) hη
+  · filter_upwards [h] with m hm
+    obtain ⟨M, c, h1, -, h2⟩ := hm
+    exact ⟨M, c, h1, h2⟩
+  · have h1 : Tendsto (fun m : ℕ ↦ ENNReal.ofReal (C / θ ^ 2 / m)) atTop (𝓝 0) := by
+      rw [← ENNReal.ofReal_zero]
+      exact ENNReal.tendsto_ofReal (tendsto_const_nhds.div_atTop tendsto_natCast_atTop_atTop)
+    refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds h1
+      (Eventually.of_forall fun _ ↦ zero_le) ?_
+    filter_upwards [eventually_gt_atTop 0] with m hm
+    refine (hC m θ hm hθ).trans (le_of_eq ?_)
+    congr 1
+    have : (m : ℝ) ≠ 0 := Nat.cast_ne_zero.2 hm.ne'
+    field_simp
 
 end InformationTheory
