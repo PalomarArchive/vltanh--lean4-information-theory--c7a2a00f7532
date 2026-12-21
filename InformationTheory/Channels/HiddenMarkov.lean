@@ -134,6 +134,77 @@ theorem mutualInfo_le_entropy_marginalFst {p : α × β → ℝ} (hp : ∀ ab, 0
   rw [mutualInfo]
   linarith [condEntropy_nonneg (p := swapDist p) fun ba ↦ hp ba.swap]
 
+/-- For a message `w` sent as `φ w` over a channel `K`, the equivocation of the message is its
+entropy less the rate of transmission of the inputs. -/
+theorem condEntropy_swap_channel {W X' Y' : Type*} [Fintype W] [Fintype X'] [Fintype Y']
+    [DecidableEq X'] {P : W → ℝ} (hP : (∀ w, 0 ≤ P w) ∧ ∑ w, P w = 1) (φ : W → X')
+    {K : X' → Y' → ℝ} (hK0 : ∀ x y, 0 ≤ K x y) (hK1 : ∀ x, ∑ y, K x y = 1) :
+    condEntropy (swapDist fun wy : W × Y' ↦ P wy.1 * K (φ wy.1) wy.2) =
+      entropy P - mutualInfo (fun xy : X' × Y' ↦ (∑ w with φ w = xy.1, P w) * K xy.1 xy.2) := by
+  set M : W × Y' → ℝ := fun wy ↦ P wy.1 * K (φ wy.1) wy.2 with hM
+  set Px : X' → ℝ := fun x ↦ ∑ w with φ w = x, P w with hPx
+  set J : X' × Y' → ℝ := fun xy ↦ Px xy.1 * K xy.1 xy.2 with hJ
+  have hM0 : ∀ wy, 0 ≤ M wy := fun wy ↦ mul_nonneg (hP.1 _) (hK0 _ _)
+  have hPx0 : ∀ x, 0 ≤ Px x := fun x ↦ sum_nonneg fun w _ ↦ hP.1 w
+  have hJ0 : ∀ xy, 0 ≤ J xy := fun xy ↦ mul_nonneg (hPx0 _) (hK0 _ _)
+  have h1 : condEntropy (swapDist M) = entropy M - entropy (marginalSnd M) := by
+    rw [condEntropy_eq_entropy_sub (p := swapDist M) fun ba ↦ hM0 ba.swap, entropy_swapDist,
+      marginalFst_swapDist]
+  have hfst : marginalFst M = P := funext fun w ↦ by
+    simp [marginalFst, hM, ← mul_sum, hK1]
+  have h2 : entropy M = entropy P + ∑ w, P w * entropy (K (φ w)) := by
+    have := condEntropy_eq_entropy_sub hM0
+    rw [hfst, show condEntropy M = ∑ w, P w * entropy (K (φ w)) from
+      condEntropy_mixture P (fun w ↦ K (φ w)) fun w ↦ hK1 _] at this
+    linarith
+  have hsnd : marginalSnd M = marginalSnd J := funext fun y ↦ by
+    simp only [marginalSnd, hM, hJ, hPx, sum_mul]
+    rw [← sum_fiberwise univ φ fun w ↦ P w * K (φ w) y]
+    refine sum_congr rfl fun x _ ↦ sum_congr rfl fun w hw ↦ ?_
+    rw [(mem_filter.1 hw).2]
+  have hcJ : condEntropy J = ∑ w, P w * entropy (K (φ w)) := by
+    rw [show condEntropy J = ∑ x, Px x * entropy (K x) from
+      condEntropy_mixture Px K hK1]
+    simp only [hPx, sum_mul]
+    rw [← sum_fiberwise univ φ fun w ↦ P w * entropy (K (φ w))]
+    refine sum_congr rfl fun x _ ↦ sum_congr rfl fun w hw ↦ ?_
+    rw [(mem_filter.1 hw).2]
+  have hfJ : marginalFst J = Px := funext fun x ↦ by
+    simp [marginalFst, hJ, ← mul_sum, hK1]
+  have h3 : mutualInfo J = entropy (marginalSnd J) - condEntropy J := by
+    rw [mutualInfo_eq_entropy_add hJ0, condEntropy_eq_entropy_sub hJ0]
+    ring
+  rw [h1, h2, hsnd, h3, hcJ]
+  ring
+
+/-- The mutual information does not change under a relabelling of the second coordinate. -/
+theorem mutualInfo_comp_equiv_snd {β' : Type*} [Fintype β'] (e : β' ≃ β) {q : α × β → ℝ} (hq : ∀ ab, 0 ≤ q ab) :
+    mutualInfo (fun ab : α × β' ↦ q (ab.1, e ab.2)) = mutualInfo q := by
+  rw [mutualInfo_eq_entropy_add (fun ab ↦ hq _), mutualInfo_eq_entropy_add hq]
+  have h1 : marginalFst (fun ab : α × β' ↦ q (ab.1, e ab.2)) = marginalFst q :=
+    funext fun a ↦ e.sum_comp fun b ↦ q (a, b)
+  have h2 : marginalSnd (fun ab : α × β' ↦ q (ab.1, e ab.2)) = fun b ↦ marginalSnd q (e b) := rfl
+  have h3 : entropy (fun ab : α × β' ↦ q (ab.1, e ab.2)) = entropy q :=
+    entropy_comp_equiv ((Equiv.refl α).prodCongr e) q
+  rw [h1, h2, h3, entropy_comp_equiv e (marginalSnd q)]
+
+/-- When the second coordinate determines the first, the conditional entropy of the first given the
+second is zero. -/
+theorem condEntropy_swapDist_eq_zero {p : α × β → ℝ} (f : β → α)
+    (hf : ∀ a b, a ≠ f b → p (a, b) = 0) : condEntropy (swapDist p) = 0 := by
+  have hm : ∀ b, marginalFst (swapDist p) b = p (f b, b) := fun b ↦
+    sum_eq_single (f b) (fun a _ ha ↦ hf a b ha) (by simp)
+  simp only [condEntropy, neg_eq_zero]
+  refine sum_eq_zero fun ba _ ↦ ?_
+  rw [hm]
+  by_cases h : ba.2 = f ba.1
+  · simp only [swapDist, Prod.swap, h]
+    by_cases h0 : p (f ba.1, ba.1) = 0
+    · simp [h0]
+    · rw [div_self h0, Real.log_one, mul_zero]
+  · have h0 : swapDist p ba = 0 := hf ba.2 ba.1 h
+    rw [h0, zero_mul]
+
 end Entropy
 
 namespace HMMKernel
@@ -687,6 +758,72 @@ theorem abs_entropy_law_sub_cesaro_le {μ : V → ℝ} (hμ : (∀ v, 0 ≤ μ v
   rw [abs_le] at hsum ⊢
   constructor <;> linarith [hb.1, hb.2]
 
+/-- `cesaro μ T P - cesaro μ T = (μ P^{T+1} - μ) / (T + 1)` tends to zero. -/
+theorem tendsto_vecMul_cesaro_sub {μ : V → ℝ} (hμ : (∀ v, 0 ≤ μ v) ∧ ∑ v, μ v = 1) :
+    Tendsto (fun T : ℕ ↦ Matrix.vecMul (K.cesaro μ T) K.stateMatrix - K.cesaro μ T) atTop
+      (𝓝 0) := by
+  have hdiff : ∀ T, Matrix.vecMul (K.cesaro μ T) K.stateMatrix - K.cesaro μ T =
+      fun v ↦ (1 / (T + 1 : ℝ)) * (Matrix.vecMul μ (K.stateMatrix ^ (T + 1)) v - μ v) := by
+    intro T
+    funext v
+    set f : ℕ → ℝ := fun t ↦ Matrix.vecMul μ (K.stateMatrix ^ t) v with hf
+    have h1 : Matrix.vecMul (K.cesaro μ T) K.stateMatrix v =
+        ∑ t : Fin (T + 1), (1 / (T + 1 : ℝ)) * f ((t : ℕ) + 1) := by
+      simp only [cesaro, hf, Matrix.vecMul, dotProduct, sum_mul, pow_succ, Matrix.mul_apply,
+        mul_sum]
+      rw [Finset.sum_comm]
+      refine sum_congr rfl fun t _ ↦ ?_
+      rw [Finset.sum_comm]
+      exact sum_congr rfl fun _ _ ↦ sum_congr rfl fun _ _ ↦ by ring
+    have h2 : K.cesaro μ T v = ∑ t : Fin (T + 1), (1 / (T + 1 : ℝ)) * f t := rfl
+    have h3 : ∑ t : Fin (T + 1), (f ((t : ℕ) + 1) - f t) = f (T + 1) - f 0 := by
+      rw [Fin.sum_univ_eq_sum_range (fun t ↦ f (t + 1) - f t), Finset.sum_range_sub]
+    have h4 : f 0 = μ v := by simp [hf]
+    rw [Pi.sub_apply, h1, h2, ← sum_sub_distrib]
+    simp_rw [← mul_sub]
+    rw [← mul_sum, h3, h4]
+  simp_rw [hdiff]
+  rw [tendsto_pi_nhds]
+  intro v
+  have hb : ∀ T : ℕ, |Matrix.vecMul μ (K.stateMatrix ^ (T + 1)) v - μ v| ≤ 2 := by
+    intro T
+    have h1 := (K.vecMul_pow_isProb hμ (T + 1)).1 v
+    have h2 : Matrix.vecMul μ (K.stateMatrix ^ (T + 1)) v ≤ 1 := by
+      rw [← (K.vecMul_pow_isProb hμ (T + 1)).2]
+      exact single_le_sum (fun w _ ↦ (K.vecMul_pow_isProb hμ (T + 1)).1 w) (mem_univ v)
+    have h3 := hμ.1 v
+    have h4 : μ v ≤ 1 := by
+      rw [← hμ.2]
+      exact single_le_sum (fun w _ ↦ hμ.1 w) (mem_univ v)
+    rw [abs_le]; constructor <;> linarith
+  have hlim0 : Tendsto (fun T : ℕ ↦ (1 / (T + 1 : ℝ)) * 2) atTop (𝓝 0) := by
+    simpa using (tendsto_one_div_add_atTop_nhds_zero_nat).mul_const (2 : ℝ)
+  refine squeeze_zero_norm (fun T ↦ ?_) hlim0
+  rw [Real.norm_eq_abs, abs_mul, abs_of_pos (by positivity : (0 : ℝ) < 1 / (T + 1))]
+  exact mul_le_mul_of_nonneg_left (hb T) (by positivity)
+
+/-- A limit of the averages of the laws of the state along times that tend to infinity is a
+stationary law. -/
+theorem isStationary_of_tendsto_cesaro {μ : V → ℝ} (hμ : (∀ v, 0 ≤ μ v) ∧ ∑ v, μ v = 1)
+    {φ : ℕ → ℕ} (hφ : Tendsto φ atTop atTop) {ν : V → ℝ}
+    (hlim : Tendsto (fun j ↦ K.cesaro μ (φ j)) atTop (𝓝 ν)) :
+    MarkovChain.IsStationary K.stateMatrix ν := by
+  have hprob : ∀ T, (∀ v, 0 ≤ K.cesaro μ T v) ∧ ∑ v, K.cesaro μ T v = 1 :=
+    K.cesaro_isProb hμ
+  refine ⟨fun v ↦ ge_of_tendsto ((continuous_apply v).tendsto ν |>.comp hlim)
+    (Eventually.of_forall fun j ↦ (hprob (φ j)).1 v), ?_, ?_⟩
+  · have hc : Continuous fun x : V → ℝ ↦ ∑ v, x v := by fun_prop
+    have h1 := (hc.tendsto ν).comp hlim
+    have h2 : (fun x : V → ℝ ↦ ∑ v, x v) ∘ (fun j ↦ K.cesaro μ (φ j)) = fun _ ↦ 1 :=
+      funext fun j ↦ (hprob (φ j)).2
+    rw [h2] at h1
+    exact tendsto_nhds_unique h1 tendsto_const_nhds
+  · have hcont : Continuous fun x : V → ℝ ↦ Matrix.vecMul x K.stateMatrix - x := by
+      fun_prop
+    have h1 := (hcont.tendsto ν).comp hlim
+    have h2 := (K.tendsto_vecMul_cesaro_sub hμ).comp hφ
+    exact sub_eq_zero.1 (tendsto_nhds_unique h1 h2)
+
 /-- The averages of the laws of the state have a limit point along a subsequence, and it is a
 stationary law. -/
 theorem exists_isStationary_tendsto_cesaro {μ : V → ℝ} (hμ : (∀ v, 0 ≤ μ v) ∧ ∑ v, μ v = 1) :
@@ -699,71 +836,16 @@ theorem exists_isStationary_tendsto_cesaro {μ : V → ℝ} (hμ : (∀ v, 0 ≤
   have hmem : ∀ T, K.cesaro μ T ∈ s := fun T v _ ↦ ⟨(hprob T).1 v, by
     rw [← (hprob T).2]
     exact single_le_sum (fun w _ ↦ (hprob T).1 w) (mem_univ v)⟩
-  obtain ⟨ν, hνs, φ, hφ, hlim⟩ := hsc.tendsto_subseq hmem
-  refine ⟨ν, ⟨fun v ↦ (hνs v (Set.mem_univ v)).1, ?_, ?_⟩, φ, hφ, hlim⟩
-  · have hc : Continuous fun x : V → ℝ ↦ ∑ v, x v := by fun_prop
-    have h1 := (hc.tendsto ν).comp hlim
-    have h2 : (fun x : V → ℝ ↦ ∑ v, x v) ∘ K.cesaro μ ∘ φ = fun _ ↦ 1 :=
-      funext fun j ↦ (hprob (φ j)).2
-    rw [h2] at h1
-    exact tendsto_nhds_unique h1 tendsto_const_nhds
-  · -- `cesaro μ T P - cesaro μ T = (μ P^{T+1} - μ) / (T + 1) → 0`
-    have hdiff : ∀ T, Matrix.vecMul (K.cesaro μ T) K.stateMatrix - K.cesaro μ T =
-        fun v ↦ (1 / (T + 1 : ℝ)) * (Matrix.vecMul μ (K.stateMatrix ^ (T + 1)) v - μ v) := by
-      intro T
-      funext v
-      set f : ℕ → ℝ := fun t ↦ Matrix.vecMul μ (K.stateMatrix ^ t) v with hf
-      have h1 : Matrix.vecMul (K.cesaro μ T) K.stateMatrix v =
-          ∑ t : Fin (T + 1), (1 / (T + 1 : ℝ)) * f ((t : ℕ) + 1) := by
-        simp only [cesaro, hf, Matrix.vecMul, dotProduct, sum_mul, pow_succ, Matrix.mul_apply,
-          mul_sum]
-        rw [Finset.sum_comm]
-        refine sum_congr rfl fun t _ ↦ ?_
-        rw [Finset.sum_comm]
-        exact sum_congr rfl fun _ _ ↦ sum_congr rfl fun _ _ ↦ by ring
-      have h2 : K.cesaro μ T v = ∑ t : Fin (T + 1), (1 / (T + 1 : ℝ)) * f t := rfl
-      have h3 : ∑ t : Fin (T + 1), (f ((t : ℕ) + 1) - f t) = f (T + 1) - f 0 := by
-        rw [Fin.sum_univ_eq_sum_range (fun t ↦ f (t + 1) - f t), Finset.sum_range_sub]
-      have h4 : f 0 = μ v := by simp [hf]
-      rw [Pi.sub_apply, h1, h2, ← sum_sub_distrib]
-      simp_rw [← mul_sub]
-      rw [← mul_sum, h3, h4]
-    have hzero : Tendsto (fun T : ℕ ↦ Matrix.vecMul (K.cesaro μ T) K.stateMatrix -
-        K.cesaro μ T) atTop (𝓝 0) := by
-      simp_rw [hdiff]
-      rw [tendsto_pi_nhds]
-      intro v
-      have hb : ∀ T : ℕ, |Matrix.vecMul μ (K.stateMatrix ^ (T + 1)) v - μ v| ≤ 2 := by
-        intro T
-        have h1 := (K.vecMul_pow_isProb hμ (T + 1)).1 v
-        have h2 : Matrix.vecMul μ (K.stateMatrix ^ (T + 1)) v ≤ 1 := by
-          rw [← (K.vecMul_pow_isProb hμ (T + 1)).2]
-          exact single_le_sum (fun w _ ↦ (K.vecMul_pow_isProb hμ (T + 1)).1 w) (mem_univ v)
-        have h3 := hμ.1 v
-        have h4 : μ v ≤ 1 := by
-          rw [← hμ.2]
-          exact single_le_sum (fun w _ ↦ hμ.1 w) (mem_univ v)
-        rw [abs_le]; constructor <;> linarith
-      have hlim0 : Tendsto (fun T : ℕ ↦ (1 / (T + 1 : ℝ)) * 2) atTop (𝓝 0) := by
-        simpa using (tendsto_one_div_add_atTop_nhds_zero_nat).mul_const (2 : ℝ)
-      refine squeeze_zero_norm (fun T ↦ ?_) hlim0
-      rw [Real.norm_eq_abs, abs_mul, abs_of_pos (by positivity : (0 : ℝ) < 1 / (T + 1))]
-      exact mul_le_mul_of_nonneg_left (hb T) (by positivity)
-    have hcont : Continuous fun x : V → ℝ ↦ Matrix.vecMul x K.stateMatrix - x := by
-      fun_prop
-    have h1 := (hcont.tendsto ν).comp hlim
-    have h2 := hzero.comp hφ.tendsto_atTop
-    exact sub_eq_zero.1 (tendsto_nhds_unique h1 h2)
+  obtain ⟨ν, -, φ, hφ, hlim⟩ := hsc.tendsto_subseq hmem
+  exact ⟨ν, K.isStationary_of_tendsto_cesaro hμ hφ.tendsto_atTop hlim, φ, hφ, hlim⟩
 
-/-- **The entropy per letter converges from every initial law**, to its limit from a stationary
-law that is a limit point of the averages of the laws of the state. -/
-theorem exists_tendsto_entropy_law {μ : V → ℝ} (hμ : (∀ v, 0 ≤ μ v) ∧ ∑ v, μ v = 1) :
-    ∃ ν, MarkovChain.IsStationary K.stateMatrix ν ∧ ∃ h : ℝ,
-      Tendsto (fun N : ℕ ↦ entropy (K.law ν N) / N) atTop (𝓝 h) ∧
-      Tendsto (fun N : ℕ ↦ entropy (K.law μ N) / N) atTop (𝓝 h) := by
-  obtain ⟨ν, hν, φ, hφ, hlim⟩ := K.exists_isStationary_tendsto_cesaro hμ
-  obtain ⟨h, -, hh⟩ := (K.isStationaryLaw_law hν).exists_tendsto
-  refine ⟨ν, hν, h, hh, ?_⟩
+/-- When the averages of the laws of the state tend to the stationary law `ν` along some times, the
+entropy per letter from `μ` has the limit of the entropy per letter from `ν`. -/
+theorem tendsto_entropy_law_of_cesaro {μ : V → ℝ} (hμ : (∀ v, 0 ≤ μ v) ∧ ∑ v, μ v = 1)
+    {ν : V → ℝ} (hν : MarkovChain.IsStationary K.stateMatrix ν) {φ : ℕ → ℕ}
+    (hlim : Tendsto (fun j ↦ K.cesaro μ (φ j)) atTop (𝓝 ν)) {h : ℝ}
+    (hh : Tendsto (fun N : ℕ ↦ entropy (K.law ν N) / N) atTop (𝓝 h)) :
+    Tendsto (fun N : ℕ ↦ entropy (K.law μ N) / N) atTop (𝓝 h) := by
   have hνp : (∀ v, 0 ≤ ν v) ∧ ∑ v, ν v = 1 := ⟨hν.1, hν.2.1⟩
   set B := Real.log (Fintype.card L) with hB
   have hB0 : 0 ≤ B := Real.log_natCast_nonneg _
@@ -822,6 +904,16 @@ theorem exists_tendsto_entropy_law {μ : V → ℝ} (hμ : (∀ v, 0 ≤ μ v) �
   have h4 : |E / N| = E / N := abs_of_nonneg (by positivity)
   rw [h4] at a1
   linarith
+
+/-- **The entropy per letter converges from every initial law**, to its limit from a stationary
+law that is a limit point of the averages of the laws of the state. -/
+theorem exists_tendsto_entropy_law {μ : V → ℝ} (hμ : (∀ v, 0 ≤ μ v) ∧ ∑ v, μ v = 1) :
+    ∃ ν, MarkovChain.IsStationary K.stateMatrix ν ∧ ∃ h : ℝ,
+      Tendsto (fun N : ℕ ↦ entropy (K.law ν N) / N) atTop (𝓝 h) ∧
+      Tendsto (fun N : ℕ ↦ entropy (K.law μ N) / N) atTop (𝓝 h) := by
+  obtain ⟨ν, hν, φ, -, hlim⟩ := K.exists_isStationary_tendsto_cesaro hμ
+  obtain ⟨h, -, hh⟩ := (K.isStationaryLaw_law hν).exists_tendsto
+  exact ⟨ν, hν, h, hh, K.tendsto_entropy_law_of_cesaro hμ hν hlim hh⟩
 
 /-- When the states have a unique stationary law `ν₀`, the entropy per letter has the same limit
 from every initial law as from `ν₀`. -/
@@ -922,6 +1014,91 @@ theorem hmmKernel_stateMatrix : F.hmmKernel.stateMatrix = F.stateMatrix := by
   refine sum_congr rfl fun a _ ↦ ?_
   rw [filter_filter]
   exact sum_congr (by ext e; simp [and_assoc]) fun _ _ ↦ rfl
+
+/-- The entropy of the letters of a finite-state source, divided by their number, is `G_N`. -/
+theorem blockEntropy_eq (μ : S → ℝ) (N : ℕ) :
+    F.blockEntropy μ N = entropy (fun w : Fin N → L ↦ F.letterLaw μ w) / N := by
+  rw [FiniteStateSource.blockEntropy, entropyMap_eq_entropy]
+  rfl
+
+/-- For a stationary law of the states, `N H ≤ H(first N letters)`, `H = lim G_N`. -/
+theorem mul_le_entropy_letterLaw {μ : S → ℝ}
+    (hμ : MarkovChain.IsStationary F.stateMatrix μ) {H : ℝ}
+    (hH : Tendsto (F.blockEntropy μ) atTop (𝓝 H)) (N : ℕ) :
+    N * H ≤ entropy (fun w : Fin N → L ↦ F.letterLaw μ w) := by
+  rcases Nat.eq_zero_or_pos N with rfl | hN
+  · simp only [Nat.cast_zero, zero_mul]
+    have := F.hmmKernel.law_isProb ⟨hμ.1, hμ.2.1⟩ 0
+    simp_rw [F.letterLaw_eq_law]
+    exact entropy_nonneg this
+  have hst : IsStationaryLaw (F.hmmKernel.law μ) :=
+    F.hmmKernel.isStationaryLaw_law (by rwa [F.hmmKernel_stateMatrix])
+  have hG : ∀ M, F.blockEntropy μ M = lawBlockEntropy (F.hmmKernel.law μ) M := fun M ↦ by
+    rw [F.blockEntropy_eq, lawBlockEntropy]
+    congr 2
+    funext w
+    exact F.letterLaw_eq_law μ w
+  have hanti : Antitone fun M ↦ lawBlockEntropy (F.hmmKernel.law μ) (M + 1) := fun a b hab ↦
+    hst.antitone_lawBlockEntropy (by omega) (by omega)
+  have hlim : Tendsto (fun M ↦ lawBlockEntropy (F.hmmKernel.law μ) (M + 1)) atTop (𝓝 H) := by
+    have := (hH.comp (tendsto_add_atTop_nat 1))
+    simpa [Function.comp_def, hG] using this
+  have h1 := hanti.le_of_tendsto hlim (N - 1)
+  rw [Nat.sub_add_cancel hN, ← hG, F.blockEntropy_eq] at h1
+  have hN' : (0 : ℝ) < N := by exact_mod_cast hN
+  rw [le_div_iff₀ hN'] at h1
+  linarith
+
+
+section Relabel
+
+variable {S' E' : Type*} [Fintype S'] [Fintype E'] [DecidableEq S']
+
+/-- The source `F` with its states renamed by `eS` and its lines by `eE`. -/
+noncomputable def relabel (eS : S ≃ S') (eE : E ≃ E') : FiniteStateSource S' E' L where
+  fromState e := eS (F.fromState (eE.symm e))
+  toState e := eS (F.toState (eE.symm e))
+  label e := F.label (eE.symm e)
+  prob e := F.prob (eE.symm e)
+  prob_nonneg e := F.prob_nonneg _
+  sum_prob s := by
+    rw [← F.sum_prob (eS.symm s), sum_filter, sum_filter]
+    rw [← eE.symm.sum_comp fun e ↦ if F.fromState e = eS.symm s then F.prob e else 0]
+    refine sum_congr rfl fun e _ ↦ ?_
+    simp only [← Equiv.eq_symm_apply]
+
+omit [Fintype S] [Fintype S'] [DecidableEq L] in
+theorem pathProbFrom_relabel (eS : S ≃ S') (eE : E ≃ E') (s : S) (l : List E') :
+    (F.relabel eS eE).pathProbFrom (eS s) l = F.pathProbFrom s (l.map eE.symm) := by
+  induction l generalizing s with
+  | nil => rfl
+  | cons e l ih =>
+    simp only [pathProbFrom, List.map_cons]
+    simp only [relabel, EmbeddingLike.apply_eq_iff_eq]
+    rw [← ih]
+    rfl
+
+/-- Renaming the states and the lines does not change the law of the letters. -/
+theorem letterLaw_relabel (eS : S ≃ S') (eE : E ≃ E') (μ : S → ℝ) {N : ℕ} (w : Fin N → L) :
+    (F.relabel eS eE).letterLaw (fun s' ↦ μ (eS.symm s')) w = F.letterLaw μ w := by
+  simp only [letterLaw, lineLaw]
+  rw [sum_filter, sum_filter]
+  rw [← (Equiv.arrowCongr (Equiv.refl (Fin N)) eE).sum_comp]
+  refine sum_congr rfl fun l _ ↦ ?_
+  have hlab : (F.relabel eS eE).label ∘ (Equiv.arrowCongr (Equiv.refl (Fin N)) eE) l =
+      F.label ∘ l := by
+    funext i
+    simp [relabel, Equiv.arrowCongr_apply]
+  rw [hlab]
+  split_ifs
+  · rw [← eS.sum_comp]
+    refine sum_congr rfl fun s _ ↦ ?_
+    rw [eS.symm_apply_apply, pathProbFrom_relabel]
+    congr 2
+    simp [List.map_ofFn, Function.comp_def, Equiv.arrowCongr_apply]
+  · rfl
+
+end Relabel
 
 end FiniteStateSource
 

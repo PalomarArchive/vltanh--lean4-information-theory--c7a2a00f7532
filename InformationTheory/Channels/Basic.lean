@@ -142,6 +142,20 @@ def FiniteStateChannel.IsNoiseless {Q X : Type*} [Fintype Q] [Fintype X]
     (ch : FiniteStateChannel Q X X) : Prop :=
   ∀ α i β j, j ≠ i → ch.prob α i β j = 0
 
+/-- A noiseless channel receives every block as it is sent. -/
+theorem FiniteStateChannel.IsNoiseless.blockProb_eq_zero {Q X : Type*} [Fintype Q] [Fintype X]
+    {ch : FiniteStateChannel Q X X} (hch : ch.IsNoiseless) (α : Q) {N : ℕ} {x y : Fin N → X}
+    (hxy : y ≠ x) : ch.blockProb α x y = 0 := by
+  induction N generalizing α with
+  | zero => exact absurd (Subsingleton.elim y x) hxy
+  | succ N ih =>
+    rw [← Fin.cons_self_tail x, ← Fin.cons_self_tail y, blockProb_cons]
+    by_cases h0 : y 0 = x 0
+    · have ht : Fin.tail y ≠ Fin.tail x := fun ht ↦ hxy (by
+        rw [← Fin.cons_self_tail x, ← Fin.cons_self_tail y, h0, ht])
+      simp [ih _ ht]
+    · simp [hch α (x 0) _ (y 0) h0]
+
 namespace MemorylessChannel
 
 variable {X Y : Type*} [Fintype Y]

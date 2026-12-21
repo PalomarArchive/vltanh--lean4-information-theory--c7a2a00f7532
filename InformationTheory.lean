@@ -2,6 +2,7 @@ module
 
 public import InformationTheory.Channels.Basic
 public import InformationTheory.Channels.Coding
+public import InformationTheory.Channels.IndependentLetters
 public import InformationTheory.Channels.Memoryless
 public import InformationTheory.Channels.SourceChannel
 public import InformationTheory.Coding.BlockCode

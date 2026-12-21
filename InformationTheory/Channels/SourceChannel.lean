@@ -2,6 +2,7 @@ module
 
 public import InformationTheory.Channels.Basic
 public import InformationTheory.Channels.HiddenMarkov
+public import InformationTheory.Channels.LargeNumbers
 public import InformationTheory.Entropy.Properties
 public import InformationTheory.Sources.FiniteState
 public import InformationTheory.Sources.Unifilar
@@ -58,18 +59,6 @@ stationary law for every irreducible source, and the capacity does not depend on
 @[expose] public section
 
 open Filter Topology Finset
-
-namespace MarkovChain
-
-variable {T : Type*} [Fintype T] [DecidableEq T]
-
-/-- The chain with transition matrix `P`, started with the law `ν₀`, has one reachable closed class:
-exactly one stationary law is carried by the states that can be reached from a state of positive
-initial probability. The process of the chain is then asymptotically mean stationary and ergodic. -/
-def HasOneReachableClass (P : Matrix T T ℝ) (ν₀ : T → ℝ) : Prop :=
-  ∃! ν, IsStationary P ν ∧ ∀ z, 0 < ν z → ∃ z₀ k, 0 < ν₀ z₀ ∧ 0 < (P ^ k) z₀ z
-
-end MarkovChain
 
 namespace InformationTheory
 
@@ -583,6 +572,39 @@ def IsCapacityFromAll (ch : FiniteStateChannel Q X Y) (ρ : Q → ℝ) (C : ℝ)
   IsLUB {R | ∃ (n m : ℕ) (F : FiniteStateSource (Fin n) (Fin m) X) (μ : Fin n → ℝ),
       ((∀ s, 0 ≤ μ s) ∧ ∑ s, μ s = 1) ∧
         R = limsup (fun N : ℕ ↦ mutualInfo (ch.jointLawFS F μ ρ N) / N) atTop} C
+
+/-- A unifilar source as a finite-state source feeds the channel with the same joint law. -/
+theorem jointLawFS_toFiniteStateSource {S : Type*} [Fintype S] [DecidableEq S]
+    (ch : FiniteStateChannel Q X Y) (src : UnifilarSource S X) (μ : S → ℝ) (ρ : Q → ℝ) (N : ℕ) :
+    ch.jointLawFS src.toFiniteStateSource μ ρ N = ch.jointLaw src (indepLaw μ ρ) N := by
+  funext xy
+  simp only [jointLawFS, UnifilarSource.toFiniteStateSource_letterLaw, UnifilarSource.wordProb,
+    jointLaw, indepLaw, Fintype.sum_prod_type, sum_mul, mul_sum]
+  rw [Finset.sum_comm]
+  exact sum_congr rfl fun s _ ↦ sum_congr rfl fun α _ ↦ by ring
+
+/-- Renaming the states and the lines of the source does not change the joint law. -/
+theorem jointLawFS_relabel {S E S' E' : Type*} [Fintype S] [Fintype E] [Fintype S'] [Fintype E']
+    [DecidableEq S] [DecidableEq S'] (ch : FiniteStateChannel Q X Y) (F : FiniteStateSource S E X)
+    (eS : S ≃ S') (eE : E ≃ E') (μ : S → ℝ) (ρ : Q → ℝ) (N : ℕ) :
+    ch.jointLawFS (F.relabel eS eE) (fun s' ↦ μ (eS.symm s')) ρ N = ch.jointLawFS F μ ρ N := by
+  funext xy
+  simp only [jointLawFS, FiniteStateSource.letterLaw_relabel]
+
+/-- The rate of transmission of every finite-state source, with any finite sets of states and
+lines, is one of the rates of `IsCapacityFromAll`. -/
+theorem limsup_mem_ratesAll {S E : Type*} [Fintype S] [Fintype E] [DecidableEq S]
+    (ch : FiniteStateChannel Q X Y) (F : FiniteStateSource S E X) {μ : S → ℝ}
+    (hμ : (∀ s, 0 ≤ μ s) ∧ ∑ s, μ s = 1) (ρ : Q → ℝ) :
+    limsup (fun N : ℕ ↦ mutualInfo (ch.jointLawFS F μ ρ N) / N) atTop ∈
+      {R | ∃ (n m : ℕ) (F : FiniteStateSource (Fin n) (Fin m) X) (μ : Fin n → ℝ),
+        ((∀ s, 0 ≤ μ s) ∧ ∑ s, μ s = 1) ∧
+          R = limsup (fun N : ℕ ↦ mutualInfo (ch.jointLawFS F μ ρ N) / N) atTop} := by
+  refine ⟨_, _, F.relabel (Fintype.equivFin S) (Fintype.equivFin E),
+    fun s' ↦ μ ((Fintype.equivFin S).symm s'), ⟨fun s ↦ hμ.1 _, ?_⟩, ?_⟩
+  · rw [(Fintype.equivFin S).symm.sum_comp μ]
+    exact hμ.2
+  · simp only [jointLawFS_relabel]
 
 variable [DecidableEq Q]
 
