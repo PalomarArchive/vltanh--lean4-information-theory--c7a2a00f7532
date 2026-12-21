@@ -6,16 +6,19 @@ public import InformationTheory.Ensembles.ErgodicTheorem
 public import InformationTheory.Ensembles.MeanErgodic
 public import Mathlib.Analysis.PSeries
 
-/-! # Equipartition along the orbits of a measure-preserving map
+/-! # Equipartition along the orbits of a measure-preserving map, by mixtures of blocks
 
 Let `T` preserve the probability measure `μ` and let `x` be a real random variable; the samples are
 `x (T^k ω)`, `k = 0, 1, …`. Suppose that the block of `n` samples has a density `p n` of finite
 entropy, and that `H(p n) / n → H`. Then `-log p n / n`, evaluated at the block, converges in `L¹`
-to a function that `T` leaves invariant (`exists_tendsto_integral_abs_infoRate`), and almost surely
-to `H` when `T` is ergodic (`ae_tendsto_infoRate_of_ergodic`).
+to a function that `T` leaves invariant (`exists_tendsto_integral_abs_infoRate_of_blockMixture`),
+and almost surely to `H` when `T` is ergodic (`ae_tendsto_infoRate_of_ergodic`).
 
-The proof compares `p n` with the mixture of products of block densities (`blockMixture`), which has
-integral at most `1`: by Markov's inequality, `-log p n` is almost at most `-log` of the mixture.
+The proof works on the densities themselves, without a division of the line into cells. It compares
+`p n` with the mixture of products of block densities (`blockMixture`), which has integral at most
+`1`: by Markov's inequality, `-log p n` is almost at most `-log` of the mixture. The convergence in
+`L¹` by a division into cells is `IsOrbitDensity.exists_tendsto_integral_abs_infoRate`, in
+`InformationTheory.Ensembles.EquipartitionCells`.
 
 * Upper bound. For a fixed length `N`, cutting into blocks of length `N` in the `N` possible phases
   and averaging over the phases bounds `-log` of the mixture by the average of `-log p N / N` along
@@ -23,6 +26,8 @@ integral at most `1`: by Markov's inequality, `-log p n` is almost at most `-log
 * Lower bound in the ergodic case. If `-log p n / n < c` for infinitely many `n`, the orbit is
   covered, up to a small proportion, by blocks on which `-log p l < c l`; this is the covering
   argument of the subadditive ergodic theorem (Steele 1989). It gives `H(p n) / n ≤ c + ε`.
+* Convergence in `L¹`. The bound from above, together with the equality of the means, bounds the
+  distance from `-log p n / n` to an invariant function; no ergodicity is needed.
 
 ## Main definitions
 
@@ -30,7 +35,9 @@ integral at most `1`: by Markov's inequality, `-log p n` is almost at most `-log
 
 ## Main statements
 
-* `InformationTheory.IsOrbitDensity.exists_tendsto_integral_abs_infoRate`
+* `InformationTheory.exists_tendsto_integral_abs_of_invariant`: a sequence that comes near to
+  invariant functions in `L¹` has an invariant limit.
+* `InformationTheory.IsOrbitDensity.exists_tendsto_integral_abs_infoRate_of_blockMixture`
 * `InformationTheory.IsOrbitDensity.ae_tendsto_infoRate_of_ergodic`
 -/
 
@@ -43,9 +50,94 @@ namespace InformationTheory
 variable {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} {T : Ω → Ω} {x : Ω → ℝ}
   {p : (n : ℕ) → (Fin n → ℝ) → ℝ} {H : ℝ}
 
-/-- The samples `x (T^k ω)`, `k < n`. -/
-def orbitBlock (T : Ω → Ω) (x : Ω → ℝ) (n : ℕ) (ω : Ω) : Fin n → ℝ :=
+/-- The values `x (T^k ω)`, `k < n`, of a random variable along an orbit. -/
+def orbitBlock {E : Type*} (T : Ω → Ω) (x : Ω → E) (n : ℕ) (ω : Ω) : Fin n → E :=
   fun i ↦ x (T^[i] ω)
+
+section Limit
+
+/-- The triangle inequality in `L¹`. -/
+theorem integral_abs_sub_le_add {a b c : Ω → ℝ} (ha : Integrable a μ) (hb : Integrable b μ)
+    (hc : Integrable c μ) :
+    ∫ ω, |a ω - c ω| ∂μ ≤ ∫ ω, |a ω - b ω| ∂μ + ∫ ω, |b ω - c ω| ∂μ := by
+  have h1 : Integrable (fun ω ↦ |a ω - b ω|) μ := (ha.sub hb).abs
+  have h2 : Integrable (fun ω ↦ |b ω - c ω|) μ := (hb.sub hc).abs
+  rw [← integral_add h1 h2]
+  exact integral_mono (ha.sub hc).abs (h1.add h2) fun ω ↦ abs_sub_le _ _ _
+
+/-- Convergence in `L¹` gives the convergence of the integrals. -/
+theorem tendsto_integral_of_tendsto_integral_abs_sub {f : ℕ → Ω → ℝ} {g : Ω → ℝ}
+    (hf : ∀ n, Integrable (f n) μ) (hg : Integrable g μ)
+    (h : Tendsto (fun n ↦ ∫ ω, |f n ω - g ω| ∂μ) atTop (𝓝 0)) :
+    Tendsto (fun n ↦ ∫ ω, f n ω ∂μ) atTop (𝓝 (∫ ω, g ω ∂μ)) := by
+  refine tendsto_iff_norm_sub_tendsto_zero.2 (squeeze_zero (fun _ ↦ norm_nonneg _) (fun n ↦ ?_) h)
+  rw [← integral_sub (hf n) hg]
+  exact norm_integral_le_integral_norm _
+
+/-- Convergence in `L¹` gives convergence in probability, by Markov's inequality. -/
+theorem tendsto_measure_abs_sub_of_tendsto_integral_abs_sub [IsFiniteMeasure μ] {f : ℕ → Ω → ℝ}
+    {g : Ω → ℝ} (hf : ∀ n, Integrable (f n) μ) (hg : Integrable g μ)
+    (h : Tendsto (fun n ↦ ∫ ω, |f n ω - g ω| ∂μ) atTop (𝓝 0)) {ε : ℝ} (hε : 0 < ε) :
+    Tendsto (fun n ↦ μ {ω | ε ≤ |f n ω - g ω|}) atTop (𝓝 0) := by
+  have hlim : Tendsto (fun n ↦ ENNReal.ofReal (ε⁻¹ * ∫ ω, |f n ω - g ω| ∂μ)) atTop (𝓝 0) := by
+    have := ENNReal.tendsto_ofReal (h.const_mul ε⁻¹)
+    rwa [mul_zero, ENNReal.ofReal_zero] at this
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds hlim (fun _ ↦ zero_le)
+    fun n ↦ ?_
+  have h1 := mul_meas_ge_le_integral_of_nonneg (ae_of_all _ fun ω ↦ abs_nonneg _)
+    ((hf n).sub hg).abs ε
+  simp only
+  rw [← ofReal_measureReal]
+  refine ENNReal.ofReal_le_ofReal ?_
+  rw [inv_mul_eq_div, le_div_iff₀ hε, mul_comm]
+  exact h1
+
+/-- If integrable functions `f n` come, for large `n`, as near as one likes in `L¹` to integrable
+functions that `T` leaves invariant, then they converge in `L¹` to an integrable function that `T`
+leaves invariant, up to a null set. -/
+theorem exists_tendsto_integral_abs_of_invariant (hT : MeasurePreserving T μ μ) {f : ℕ → Ω → ℝ}
+    (hf : ∀ n, Integrable (f n) μ)
+    (hclose : ∀ ε > 0, ∃ G : Ω → ℝ, Integrable G μ ∧ (fun ω ↦ G (T ω)) =ᵐ[μ] G ∧
+      ∀ᶠ n in atTop, ∫ ω, |f n ω - G ω| ∂μ < ε) :
+    ∃ g : Ω → ℝ, Integrable g μ ∧ (fun ω ↦ g (T ω)) =ᵐ[μ] g ∧
+      Tendsto (fun n ↦ ∫ ω, |f n ω - g ω| ∂μ) atTop (𝓝 0) := by
+  have hsymm : ∀ a b : Ω → ℝ, ∫ ω, |a ω - b ω| ∂μ = ∫ ω, |b ω - a ω| ∂μ := fun a b ↦ by
+    simp only [abs_sub_comm]
+  obtain ⟨g, hg, hlim⟩ := exists_tendsto_integral_abs_sub hf fun ε hε ↦ by
+    obtain ⟨G, hG, -, hGn⟩ := hclose (ε / 2) (by positivity)
+    obtain ⟨M, hM⟩ := eventually_atTop.1 hGn
+    refine ⟨M, fun m hm n hn ↦ ?_⟩
+    have h1 := integral_abs_sub_le_add (hf m) hG (hf n)
+    have h2 := hM m hm
+    have h3 := hM n hn
+    rw [hsymm] at h3
+    linarith
+  refine ⟨g, hg, ?_, hlim⟩
+  have hgT : Integrable (fun ω ↦ g (T ω)) μ := hT.integrable_comp_of_integrable hg
+  have h0 : ∫ ω, |g (T ω) - g ω| ∂μ ≤ 0 := by
+    refine le_of_forall_pos_le_add fun ε hε ↦ ?_
+    obtain ⟨G, hG, hGT, hGn⟩ := hclose (ε / 4) (by positivity)
+    obtain ⟨n, h1, h2⟩ :=
+      (hGn.and (hlim.eventually (gt_mem_nhds (by positivity : 0 < ε / 4)))).exists
+    have hGg := integral_abs_sub_le_add hG (hf n) hg
+    rw [hsymm G (f n)] at hGg
+    have hGT' : Integrable (fun ω ↦ G (T ω)) μ := hT.integrable_comp_of_integrable hG
+    have h3 := integral_abs_sub_le_add hgT hGT' hg
+    have h4 : ∫ ω, |g (T ω) - G (T ω)| ∂μ = ∫ ω, |g ω - G ω| ∂μ :=
+      integral_comp_of_preserving hT (f := fun ω ↦ |g ω - G ω|)
+        (hg.sub hG).abs.aestronglyMeasurable
+    have h5 : ∫ ω, |G (T ω) - g ω| ∂μ = ∫ ω, |G ω - g ω| ∂μ := by
+      refine integral_congr_ae ?_
+      filter_upwards [hGT] with ω hω
+      rw [hω]
+    rw [h4, h5, hsymm g G] at h3
+    linarith
+  have h1 := (integral_eq_zero_iff_of_nonneg (fun _ ↦ abs_nonneg _) (hgT.sub hg).abs).1
+    (le_antisymm h0 (integral_nonneg fun _ ↦ abs_nonneg _))
+  filter_upwards [h1] with ω hω
+  exact sub_eq_zero.1 (abs_eq_zero.1 hω)
+
+end Limit
 
 /-- The samples `x (T^k ω)` along the orbits of a measure-preserving map have measurable block
 densities `p n` of finite entropy. -/
@@ -72,7 +164,7 @@ theorem nonneg (h : IsOrbitDensity T x p μ) (n : ℕ) (y : Fin n → ℝ) : 0 �
   (h.isDensityOf n).nonneg y
 
 omit [MeasurableSpace Ω] in
-theorem orbitBlock_iterate (n j : ℕ) (ω : Ω) :
+theorem orbitBlock_iterate {E : Type*} {x : Ω → E} (n j : ℕ) (ω : Ω) :
     orbitBlock T x n (T^[j] ω) = fun i : Fin n ↦ x (T^[j + i] ω) := by
   ext i
   rw [orbitBlock, ← Function.iterate_add_apply, add_comm]
@@ -181,7 +273,8 @@ theorem integral_blockCost [IsProbabilityMeasure μ] (h : IsOrbitDensity T x p �
   simp
 
 private theorem sum_range_mul (f : ℕ → ℝ) (N k : ℕ) :
-    ∑ r ∈ Finset.range N, ∑ i ∈ Finset.range k, f (r + i * N) = ∑ j ∈ Finset.range (k * N), f j := by
+    ∑ r ∈ Finset.range N, ∑ i ∈ Finset.range k, f (r + i * N) =
+      ∑ j ∈ Finset.range (k * N), f j := by
   rw [Finset.sum_comm]
   induction k with
   | zero => simp
@@ -421,26 +514,21 @@ theorem tendsto_upper (hH : Tendsto (fun n : ℕ ↦ diffEntropy (p n) / n) atTo
   push_cast
   field_simp
 
-/-- **Equipartition in `L¹`**, without ergodicity: `-log p n / n` converges in `L¹` to an integrable
-function that `T` leaves invariant up to a null set, of integral `H`. -/
-theorem exists_tendsto_integral_abs_infoRate [IsProbabilityMeasure μ] (h : IsOrbitDensity T x p μ)
+/-- **Equipartition in `L¹`**, without ergodicity, by comparison with mixtures of blocks:
+`-log p n / n` converges in `L¹` to an integrable function that `T` leaves invariant up to a null
+set, of integral `H`. The mixture of products of block densities bounds `-log p n / n` from above by
+an average along the orbit, whose limit is an invariant function of integral near `H`
+(`exists_upper`); the means being nearly equal, the distance in `L¹` is small. The line is not
+divided into cells; `IsOrbitDensity.exists_tendsto_integral_abs_infoRate` has the same conclusion
+by such a division. -/
+theorem exists_tendsto_integral_abs_infoRate_of_blockMixture [IsProbabilityMeasure μ]
+    (h : IsOrbitDensity T x p μ)
     (hH : Tendsto (fun n : ℕ ↦ diffEntropy (p n) / n) atTop (𝓝 H)) :
     ∃ G : Ω → ℝ, Integrable G μ ∧ (fun ω ↦ G (T ω)) =ᵐ[μ] G ∧ ∫ ω, G ω ∂μ = H ∧
       Tendsto (fun n ↦ ∫ ω, |infoRate T x p n ω - G ω| ∂μ) atTop (𝓝 0) := by
   have ha := h.integrable_infoRate
-  have htri : ∀ {a b c : Ω → ℝ}, Integrable a μ → Integrable b μ → Integrable c μ →
-      ∫ ω, |a ω - c ω| ∂μ ≤ ∫ ω, |a ω - b ω| ∂μ + ∫ ω, |b ω - c ω| ∂μ := by
-    intro a b c ha hb hc
-    have h1 : Integrable (fun ω ↦ |a ω - b ω|) μ := (ha.sub hb).abs
-    have h2 : Integrable (fun ω ↦ |b ω - c ω|) μ := (hb.sub hc).abs
-    rw [← integral_add h1 h2]
-    exact integral_mono (ha.sub hc).abs (h1.add h2) fun ω ↦ abs_sub_le _ _ _
-  have hsymm : ∀ a b : Ω → ℝ, ∫ ω, |a ω - b ω| ∂μ = ∫ ω, |b ω - a ω| ∂μ := fun a b ↦ by
-    simp only [abs_sub_comm]
-  -- invariant functions close to `infoRate`
-  have hclose : ∀ ε > 0, ∃ G : Ω → ℝ, Integrable G μ ∧ (fun ω ↦ G (T ω)) =ᵐ[μ] G ∧
-      ∀ᶠ n in atTop, ∫ ω, |infoRate T x p n ω - G ω| ∂μ < ε := by
-    intro ε hε
+  have hT := h.preserving
+  obtain ⟨g, hg, hgT, hlim⟩ := exists_tendsto_integral_abs_of_invariant hT ha fun ε hε ↦ by
     obtain ⟨N, hN1, hN2⟩ := ((tendsto_upper hH).eventually
       (gt_mem_nhds (by linarith : H < H + ε / 5))).and (eventually_gt_atTop 0) |>.exists
     obtain ⟨G, hG, hGT, hGI, hGu⟩ := h.exists_upper hN2
@@ -457,45 +545,10 @@ theorem exists_tendsto_integral_abs_infoRate [IsProbabilityMeasure μ] (h : IsOr
     rw [integral_sub (i1.pos_part.const_mul 2) i1, integral_const_mul, integral_sub (ha n) hG,
       h.integral_infoRate, hGI]
     linarith
-  obtain ⟨g, hg, hlim⟩ := exists_tendsto_integral_abs_sub ha fun ε hε ↦ by
-    obtain ⟨G, hG, -, hGn⟩ := hclose (ε / 2) (by positivity)
-    obtain ⟨M, hM⟩ := eventually_atTop.1 hGn
-    refine ⟨M, fun m hm n hn ↦ ?_⟩
-    have h1 := htri (ha m) hG (ha n)
-    have h2 := hM m hm
-    have h3 := hM n hn
-    rw [hsymm] at h3
-    linarith
-  refine ⟨g, hg, ?_, ?_, hlim⟩
-  · have hgT : Integrable (fun ω ↦ g (T ω)) μ := h.preserving.integrable_comp_of_integrable hg
-    have h0 : ∫ ω, |g (T ω) - g ω| ∂μ ≤ 0 := by
-      refine le_of_forall_pos_le_add fun ε hε ↦ ?_
-      obtain ⟨G, hG, hGT, hGn⟩ := hclose (ε / 4) (by positivity)
-      obtain ⟨n, h1, h2⟩ := (hGn.and (hlim.eventually (gt_mem_nhds (by positivity : 0 < ε / 4)))).exists
-      have hGg := htri hG (ha n) hg
-      rw [hsymm G (infoRate T x p n)] at hGg
-      have hGT' : Integrable (fun ω ↦ G (T ω)) μ := h.preserving.integrable_comp_of_integrable hG
-      have h3 := htri hgT hGT' hg
-      have h4 : ∫ ω, |g (T ω) - G (T ω)| ∂μ = ∫ ω, |g ω - G ω| ∂μ :=
-        integral_comp_of_preserving h.preserving (f := fun ω ↦ |g ω - G ω|)
-          (hg.sub hG).abs.aestronglyMeasurable
-      have h5 : ∫ ω, |G (T ω) - g ω| ∂μ = ∫ ω, |G ω - g ω| ∂μ := by
-        refine integral_congr_ae ?_
-        filter_upwards [hGT] with ω hω
-        rw [hω]
-      rw [h4, h5, hsymm g G] at h3
-      linarith
-    have h1 := (integral_eq_zero_iff_of_nonneg (fun _ ↦ abs_nonneg _) (hgT.sub hg).abs).1
-      (le_antisymm h0 (integral_nonneg fun _ ↦ abs_nonneg _))
-    filter_upwards [h1] with ω hω
-    exact sub_eq_zero.1 (abs_eq_zero.1 hω)
-  · refine tendsto_nhds_unique (f := fun n ↦ ∫ ω, infoRate T x p n ω ∂μ) (l := atTop) ?_ ?_
-    · refine tendsto_iff_norm_sub_tendsto_zero.2 (squeeze_zero (fun _ ↦ norm_nonneg _)
-        (fun n ↦ ?_) hlim)
-      rw [← integral_sub (ha n) hg]
-      exact norm_integral_le_integral_norm _
-    · simp_rw [h.integral_infoRate]
-      exact hH
+  refine ⟨g, hg, hgT, ?_, hlim⟩
+  refine tendsto_nhds_unique (tendsto_integral_of_tendsto_integral_abs_sub ha hg hlim) ?_
+  simp_rw [h.integral_infoRate]
+  exact hH
 
 section Ergodic
 
@@ -552,7 +605,8 @@ theorem ae_eventually_infoRate_le (h : IsOrbitDensity T x p μ) (hT : Ergodic T 
     ae_tendsto_orbitAverage hT (h.integrable_blockCost N),
     ae_tendsto_orbitAverage hT h.integrable_unitCost] with ω h1 h2 h3 h4 c hc
   set U := ∫ ω, unitCost T x p ω ∂μ
-  have hsum : ∀ (φ : Ω → ℝ) (n : ℕ), ∑ j ∈ Finset.range n, φ (T^[j] ω) = n * orbitAverage T φ n ω := by
+  have hsum : ∀ (φ : Ω → ℝ) (n : ℕ),
+      ∑ j ∈ Finset.range n, φ (T^[j] ω) = n * orbitAverage T φ n ω := by
     intro φ n
     rw [orbitAverage]
     rcases Nat.eq_zero_or_pos n with h0 | h0
@@ -667,8 +721,8 @@ theorem le_of_ae_frequently_infoRate_lt (h : IsOrbitDensity T x p μ)
     have hle : ∀ᵐ ω ∂μ, -log (blockMixture p n (extendZero (orbitBlock T x n ω))) ≤ b ω := by
       filter_upwards [h.ae_pos] with ω hω
       rw [blockMixture_extendZero]
-      have h1 := neg_log_blockMixture_le_cover h.nonneg (x := fun k ↦ x (T^[k] ω)) (c := c') (L := L)
-        (good := fun j ↦ T^[j] ω ∈ A L) (ψ := fun j ↦ ψ (T^[j] ω)) (fun j ↦ hψ0 _) (hω 1)
+      have h1 := neg_log_blockMixture_le_cover h.nonneg (x := fun k ↦ x (T^[k] ω)) (c := c')
+        (L := L) (good := fun j ↦ T^[j] ω ∈ A L) (ψ := fun j ↦ ψ (T^[j] ω)) (fun j ↦ hψ0 _) (hω 1)
         (fun j ↦ by
           have h2 := le_unitCost (T := T) (x := x) (p := p) j ω
           have h3 := neg_abs_le c'

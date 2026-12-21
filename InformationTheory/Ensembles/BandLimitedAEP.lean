@@ -14,14 +14,19 @@ ergodic: the samples `sin (πk/2 + θ)` of `sin (πWt + θ)`, with `θ` uniform,
 blocks of samples have continuous densities `p n` of finite entropy, and the entropy per sample is
 `H`, then `-log p n / n → H` in probability (`tendsto_measure_abs_neg_log_of_isErgodicEnsemble`).
 
-* `-log p n / n` tends in `L¹` to a function `G`, invariant under the shift by one sample, the
-  entropy per sample of the ergodic component.
+The limit is obtained by a division of the line into small cells, and it is constant because of the
+shifts of time.
+
+* The cells of the samples form a stationary sequence with finitely many letters, to which the
+  property for such sequences applies. For small cells it gives that `-log p n / n` tends in `L¹` to
+  a function `G`, invariant under the shift by one sample, of integral `H`
+  (`IsOrbitDensity.exists_tendsto_integral_abs_infoRate`). Ergodicity is not used.
 * A shift in time by `s / 2W`, `0 ≤ s < 1/2`, is on the samples the limit of combinations whose
   matrices have the quadratic form `≥ cos(πs) |v|²`: the Fejér means of the cardinal series. So
   `G ≤ G ∘ shift + log (1 / cos (πs))` (`ae_le_add_log_of_isPositiveApprox`).
 * A shift by `s` is the `r`-th iterate of the shift by `s / r`, and `r log (1 / cos (πs / r)) → 0`.
-  So `G ≤ G ∘ shift` for every shift; the shift preserves the law of `G`, so `G` is invariant, and
-  constant by ergodicity.
+  So `G ≤ G ∘ shift` for every shift; the shift preserves the law of `G`, so `G` is invariant under
+  all shifts of time, and constant by the ergodicity of the ensemble.
 
 ## Main definitions
 
@@ -83,13 +88,16 @@ theorem le_sincForm {s : ℝ} (hs0 : 0 ≤ s) (hs1 : s ≤ 1 / 2) (n : ℕ) (v :
     refine intervalIntegral.integral_congr fun ν _ ↦ ?_
     have e1 : ∀ i j : Fin n, v i * v j *
         cos (2 * π * (t + (((i : ℕ) : ℝ) - ((j : ℕ) : ℝ))) * ν) =
-        cos (2 * π * t * ν) * ((v i * cos (2 * π * (i : ℕ) * ν)) * (v j * cos (2 * π * (j : ℕ) * ν)) +
+        cos (2 * π * t * ν) *
+          ((v i * cos (2 * π * (i : ℕ) * ν)) * (v j * cos (2 * π * (j : ℕ) * ν)) +
           (v i * sin (2 * π * (i : ℕ) * ν)) * (v j * sin (2 * π * (j : ℕ) * ν))) -
-        sin (2 * π * t * ν) * ((v i * sin (2 * π * (i : ℕ) * ν)) * (v j * cos (2 * π * (j : ℕ) * ν)) -
+        sin (2 * π * t * ν) *
+          ((v i * sin (2 * π * (i : ℕ) * ν)) * (v j * cos (2 * π * (j : ℕ) * ν)) -
           (v i * cos (2 * π * (i : ℕ) * ν)) * (v j * sin (2 * π * (j : ℕ) * ν))) := by
       intro i j
       rw [show 2 * π * (t + (((i : ℕ) : ℝ) - ((j : ℕ) : ℝ))) * ν =
-        2 * π * t * ν + (2 * π * (i : ℕ) * ν - 2 * π * (j : ℕ) * ν) by ring, cos_add, cos_sub, sin_sub]
+        2 * π * t * ν + (2 * π * (i : ℕ) * ν - 2 * π * (j : ℕ) * ν) by ring, cos_add, cos_sub,
+        sin_sub]
       ring
     simp only [e1, Finset.sum_sub_distrib, ← Finset.mul_sum, Finset.sum_add_distrib,
       ← Finset.sum_mul]
@@ -102,7 +110,8 @@ theorem le_sincForm {s : ℝ} (hs0 : 0 ≤ s) (hs1 : s ≤ 1 / 2) (n : ℕ) (v :
     rw [Finset.sum_eq_single i]
     · simp [sq]
     · intro j _ hj
-      have : (((i : ℕ) : ℝ) - ((j : ℕ) : ℝ)) = (((i : ℕ) : ℤ) - ((j : ℕ) : ℤ) : ℤ) := by push_cast; ring
+      have : (((i : ℕ) : ℝ) - ((j : ℕ) : ℝ)) = (((i : ℕ) : ℤ) - ((j : ℕ) : ℤ) : ℤ) := by
+        push_cast; ring
       rw [zero_add, this, sinc_pi_mul_int, ite_eq_right, mul_zero]
       intro h
       exact hj (Fin.ext (by omega))
@@ -334,8 +343,8 @@ theorem isPositiveApprox_timeShift (hW : 0 < W) [IsProbabilityMeasure μ]
   have h2 : filterApprox (timeShift (1 / (2 * W))) (fun f : ℝ → ℝ ↦ f (0 / (2 * W)))
       (fejerCoeff s M) M f = V M ((timeShift (1 / (2 * W)))^[M] f) := by
     simp only [hV]
-    rw [← sum_fejer_eq (fun n ↦ (timeShift (1 / (2 * W)))^[M] f (n / (2 * W)) * sinc (π * (s - n))) hM,
-      filterApprox]
+    rw [← sum_fejer_eq
+      (fun n ↦ (timeShift (1 / (2 * W)))^[M] f (n / (2 * W)) * sinc (π * (s - n))) hM, filterApprox]
     refine Finset.sum_congr rfl fun j _ ↦ ?_
     have h3 : (timeShift (1 / (2 * W)))^[M] f ((((j : ℤ) - M : ℤ) : ℝ) / (2 * W)) =
         (timeShift (1 / (2 * W)))^[j] f (0 / (2 * W)) := by
@@ -371,7 +380,14 @@ private theorem log_one_div_cos_le {u : ℝ} (hu : |u| ≤ 1) : log (1 / cos u) 
 /-- **The asymptotic equipartition property for ergodic band-limited ensembles**, in probability.
 The ensemble is stationary and ergodic under all time shifts, and limited to the band `W`; its
 samples at the points `k / 2W` have continuous block densities of finite entropy, and the entropy
-`H` per sample. The samples need not be ergodic under the shift by one sample. -/
+`H` per sample.
+
+Proof by a division of the line into small cells: the property for the stationary sequence of the
+cells, which has finitely many letters, gives a limit in `L¹`
+(`IsOrbitDensity.exists_tendsto_integral_abs_infoRate`). The samples need not be ergodic under the
+shift by one sample, so that this limit could depend on the function; that it is the constant `H`
+follows from its invariance under the shifts of time by less than the distance of two samples
+(`ae_le_add_log_of_isPositiveApprox`). -/
 theorem tendsto_measure_abs_neg_log_of_isErgodicEnsemble (hW : 0 < W) [IsProbabilityMeasure μ]
     (herg : IsErgodicEnsemble μ) (hband : IsBandLimitedEnsemble W μ)
     (hp : HasBlockDensities (samplesAt W) μ p) (hcont : ∀ n, Continuous (p n))
@@ -509,28 +525,13 @@ theorem tendsto_measure_abs_neg_log_of_isErgodicEnsemble (hW : 0 < W) [IsProbabi
     filter_upwards [hlt, hgt, hgm] with f h1 h2 h3
     rw [h3]
     exact le_antisymm (not_lt.1 h2) (not_lt.1 h1)
-  -- Markov's inequality
-  have hlim' : Tendsto (fun n ↦ ENNReal.ofReal (ε⁻¹ * ∫ f, |infoRate T
-      (fun f : ℝ → ℝ ↦ f (0 / (2 * W))) p n f - G f| ∂μ)) atTop (𝓝 0) := by
-    have := ENNReal.tendsto_ofReal (hlim.const_mul ε⁻¹)
-    rw [mul_zero, ENNReal.ofReal_zero] at this
-    exact this
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds hlim' (fun _ ↦ zero_le)
-    fun n ↦ ?_
-  have hi : Integrable (fun f ↦ |infoRate T (fun f : ℝ → ℝ ↦ f (0 / (2 * W))) p n f - G f|) μ :=
-    (((hO 0).integrable_infoRate n).sub hG).abs
-  have h1 := mul_meas_ge_le_integral_of_nonneg (ae_of_all _ fun f ↦ abs_nonneg _) hi ε
-  have h2 : μ {f | ε ≤ |-log (p n (sampleBlock (samplesAt W) n f)) / n - H|} ≤
-      μ {f | ε ≤ |infoRate T (fun f : ℝ → ℝ ↦ f (0 / (2 * W))) p n f - G f|} := by
-    refine measure_mono_ae ?_
-    filter_upwards [hGc] with f hf h
-    rw [hf, infoRate, hT, orbitBlock_timeShift, zero_div, timeShift_zero]
-    exact h
-  refine h2.trans ?_
-  rw [← ofReal_measureReal]
-  refine ENNReal.ofReal_le_ofReal ?_
-  rw [inv_mul_eq_div, le_div_iff₀ hε, mul_comm]
-  exact h1
+  -- the limit in probability
+  refine (tendsto_measure_abs_sub_of_tendsto_integral_abs_sub (hO 0).integrable_infoRate hG hlim
+    hε).congr fun n ↦ measure_congr ?_
+  filter_upwards [hGc] with f hf
+  change ε ≤ |infoRate T (fun f : ℝ → ℝ ↦ f (0 / (2 * W))) p n f - G f| ↔
+    ε ≤ |-log (p n (sampleBlock (samplesAt W) n f)) / n - H|
+  rw [hf, infoRate, hT, orbitBlock_timeShift, zero_div, timeShift_zero]
 
 end Ensemble
 

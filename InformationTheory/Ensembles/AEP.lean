@@ -1,15 +1,20 @@
 module
 
-public import InformationTheory.Ensembles.Equipartition
-public import InformationTheory.Ensembles.Samples
+public import InformationTheory.Ensembles.EquipartitionCells
 
 /-! # The asymptotic equipartition property for densities
 
 For a stationary ergodic sequence of real samples whose blocks of `n` successive samples have
 densities `p n` with finite entropies, and whose entropy per sample `H` is finite,
 `-log p n (X 0, …, X (n - 1)) / n` tends to `H` almost surely: the Shannon–McMillan–Breiman
-theorem for densities (Barron 1985; Algoet and Cover 1988). In probability: for large `n`, apart
-from a set of probability less than `δ`, `|-log p n / n - H| < ε`.
+theorem for densities, due to Barron (1985), with another proof by Algoet and Cover (1988). The
+proof here compares `p n` with mixtures of products of block densities, and covers the orbit by
+blocks.
+
+In probability: for large `n`, apart from a set of probability less than `δ`,
+`|-log p n / n - H| < ε`. This has a proof of its own, by a division of the line into small cells
+and the property for sequences with finitely many letters
+(`InformationTheory.IsOrbitDensity.tendsto_measure_abs_infoRate_sub_of_ergodic`).
 
 Consequently, if `V n q` is the smallest volume of a set of `ℝⁿ` that carries probability `q`
 under the law of the block of `n` samples, `log (V n q) / n → H` for every `q ∈ (0, 1)`.
@@ -65,11 +70,13 @@ theorem HasBlockDensities.isDensityOf_sampleLaw (hX : ∀ k, Measurable (X k))
   ext ω i
   simp [orbitBlock, iterate_sampleShift, sampleBlock]
 
-/-- **The Shannon–McMillan–Breiman theorem for densities** (Barron 1985). For a stationary
-ergodic sequence of samples with block densities of finite entropy and entropy `H` per sample,
-`-log p n (X 0, …, X (n - 1)) / n → H` almost surely. Proof by comparison with mixtures of products
-of block densities, with Birkhoff's theorem for the upper bound and a cover of the orbit by blocks
-of small cost for the lower bound (`IsOrbitDensity.ae_tendsto_infoRate_of_ergodic`). -/
+/-- **The Shannon–McMillan–Breiman theorem for densities.** For a stationary ergodic sequence of
+samples with block densities of finite entropy and entropy `H` per sample,
+`-log p n (X 0, …, X (n - 1)) / n → H` almost surely. The theorem is due to Barron (1985).
+
+Proof by comparison with mixtures of products of block densities, with Birkhoff's theorem for the
+upper bound and a cover of the orbit by blocks of small cost for the lower bound
+(`IsOrbitDensity.ae_tendsto_infoRate_of_ergodic`). -/
 theorem tendsto_neg_log_blockDensity_div (hX : ∀ k, Measurable (X k))
     (herg : IsErgodicSequence X P) (hp : HasBlockDensities X P p)
     (hint : ∀ n, Integrable fun x ↦ negMulLog (p n x)) (hH : HasDiffEntropyRate p H) :
@@ -92,16 +99,40 @@ theorem tendsto_neg_log_blockDensity_div (hX : ∀ k, Measurable (X k))
   simp [orbitBlock, iterate_sampleShift, sampleBlock]
 
 /-- The asymptotic equipartition property for densities, in probability: for every `ε > 0` the
-probability that `|-log p n (X 0, …, X (n - 1)) / n - H| ≥ ε` tends to `0`. -/
+probability that `|-log p n (X 0, …, X (n - 1)) / n - H| ≥ ε` tends to `0`.
+
+Proof by a division of the line into small cells: the property for the stationary sequence of the
+cells, which has finitely many letters, gives a limit in `L¹`, and the limit is constant because the
+sequence is ergodic (`IsOrbitDensity.tendsto_measure_abs_infoRate_sub_of_ergodic`). -/
 theorem tendsto_measure_abs_neg_log_blockDensity_div_sub (hX : ∀ k, Measurable (X k))
     (herg : IsErgodicSequence X P) (hp : HasBlockDensities X P p)
     (hint : ∀ n, Integrable fun x ↦ negMulLog (p n x)) (hH : HasDiffEntropyRate p H) {ε : ℝ}
     (hε : 0 < ε) :
-    Tendsto (fun n : ℕ ↦ P {ω | ε ≤ |-log (p n (sampleBlock X n ω)) / n - H|}) atTop (𝓝 0) :=
-  tendstoInMeasure_iff_dist.1 (tendstoInMeasure_of_tendsto_ae (fun n ↦
-    (((hp.isDensityOf n).integrable_neg_log (measurable_sampleBlock hX n)
-      (hint n)).div_const _).aestronglyMeasurable)
-    (tendsto_neg_log_blockDensity_div hX herg hp hint hH)) ε hε
+    Tendsto (fun n : ℕ ↦ P {ω | ε ≤ |-log (p n (sampleBlock X n ω)) / n - H|}) atTop (𝓝 0) := by
+  have hm0 : Measurable fun ω (k : ℤ) ↦ X k ω := Measurable.of_eval fun k ↦ hX _
+  have : IsProbabilityMeasure (sampleLaw X P) :=
+    inferInstanceAs (IsProbabilityMeasure (P.map _))
+  obtain ⟨p', h1, h2, h3⟩ := HasBlockDensities.exists_isOrbitDensity herg.toMeasurePreserving
+    (measurable_pi_apply 0) (hp.isDensityOf_sampleLaw hX) hint
+  have h4 := h1.tendsto_measure_abs_infoRate_sub_of_ergodic herg (H := H) (by
+    simp only [h3]; exact hH) hε
+  refine h4.congr fun n ↦ ?_
+  have hm : Measurable (infoRate sampleShift (fun x : ℤ → ℝ ↦ x 0) p' n) :=
+    ((h1.measurable n).comp (h1.measurable_orbitBlock n)).log.neg.div_const _
+  have hms : MeasurableSet {y : ℤ → ℝ |
+      ε ≤ |infoRate sampleShift (fun x : ℤ → ℝ ↦ x 0) p' n y - H|} :=
+    measurableSet_le measurable_const (continuous_abs.measurable.comp (hm.sub_const H))
+  rw [sampleLaw, Measure.map_apply hm0 hms]
+  refine measure_congr ?_
+  filter_upwards [(hp.isDensityOf n).ae_comp (q := fun y ↦ p n y = p' n y)
+    (measurable_sampleBlock hX n) ((h2 n).mono fun y hy _ ↦ hy)] with ω h7
+  have h8 : orbitBlock sampleShift (fun x : ℤ → ℝ ↦ x 0) n (fun k ↦ X k ω) =
+      sampleBlock X n ω := by
+    ext i
+    simp [orbitBlock, iterate_sampleShift, sampleBlock]
+  change ε ≤ |infoRate sampleShift (fun x : ℤ → ℝ ↦ x 0) p' n (fun k ↦ X k ω) - H| ↔
+    ε ≤ |-log (p n (sampleBlock X n ω)) / n - H|
+  rw [infoRate, h8, h7]
 
 /-- The smallest volume of a measurable set of `ℝⁿ` of probability at least `q` under `μ`. -/
 noncomputable def minVolume {n : ℕ} (μ : Measure (Fin n → ℝ)) (q : ℝ) : ENNReal :=
