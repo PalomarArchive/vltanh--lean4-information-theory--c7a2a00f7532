@@ -1,6 +1,8 @@
 module
 
 public import InformationTheory.EntropyPower.GaussianMixture
+public import Mathlib.Analysis.SpecialFunctions.Pow.Deriv
+public import Mathlib.Probability.Moments.Covariance
 public import Mathlib.Probability.Moments.Variance
 
 /-! # The entropy power of white Gaussian noise plus a small signal
@@ -13,12 +15,23 @@ equal to the noise power plus the signal power measured from the mean. The expan
 mutual information between signal and output at low signal-to-noise ratio (Guo, Shamai and Verdú
 2005).
 
-The upper bound is the maximum entropy at given second moments. For the lower bound the signal is
-restricted to a cube, which costs a factor close to `1` and a small part of its power; for a bounded
-signal the relative entropy of the output with respect to white noise is of order `t²`, by its `χ²`
-divergence.
+For the upper bound the entropy is at most that of the Gaussian density with the same second
+moments. In the principal directions of the signal, where its powers are `bᵢ`, this Gaussian has the
+entropy power `[∏ᵢ (N + t bᵢ)]^{1/n}`, which is at most `N + (t/n) ∑ᵢ bᵢ`.
+
+For the lower bound the signal is restricted to a cube, which costs a factor close to `1` and a
+small part of its power; for a bounded signal the relative entropy of the output with respect to
+white noise is of order `t²`, by its `χ²` divergence.
+
+## Main definitions
+
+* `InformationTheory.signalCovariance`, `InformationTheory.principalPower`
 
 ## Main statements
+
+* `InformationTheory.entropyPower_gaussian_add_le_prod`: the bound by the Gaussian density with the
+  same second moments.
+* `InformationTheory.hasDerivAt_prod_add_mul_rpow`: the first order of its entropy power.
 
 * `InformationTheory.tendsto_entropyPower_gaussian_add_sub_div`
 -/
@@ -28,6 +41,161 @@ divergence.
 open MeasureTheory Real ProbabilityTheory Filter Topology
 
 namespace InformationTheory
+
+section Covariance
+
+variable {n : ℕ}
+
+/-- The matrix of the second moments of a law on `ℝⁿ` about its centre of gravity. -/
+noncomputable def signalCovariance (μ : Measure (Fin n → ℝ)) : Matrix (Fin n) (Fin n) ℝ :=
+  Matrix.of fun i j ↦ covariance (fun s ↦ s i) (fun s ↦ s j) μ
+
+theorem isHermitian_signalCovariance (μ : Measure (Fin n → ℝ)) :
+    (signalCovariance μ).IsHermitian := by
+  ext i j
+  simp [signalCovariance, covariance_comm]
+
+/-- The second moments of a law on `ℝⁿ` along the principal directions of `signalCovariance`: its
+eigenvalues. -/
+noncomputable def principalPower (μ : Measure (Fin n → ℝ)) : Fin n → ℝ :=
+  (isHermitian_signalCovariance μ).eigenvalues
+
+variable {μ : Measure (Fin n → ℝ)} [IsProbabilityMeasure μ]
+
+omit [IsProbabilityMeasure μ] in
+private theorem memLp_coord (h₂ : ∀ i, Integrable (fun s : Fin n → ℝ ↦ s i ^ 2) μ) (i : Fin n) :
+    MemLp (fun s : Fin n → ℝ ↦ s i) 2 μ :=
+  (memLp_two_iff_integrable_sq (measurable_pi_apply i).aestronglyMeasurable).2 (h₂ i)
+
+theorem posSemidef_signalCovariance (h₂ : ∀ i, Integrable (fun s : Fin n → ℝ ↦ s i ^ 2) μ) :
+    (signalCovariance μ).PosSemidef := by
+  refine Matrix.PosSemidef.of_dotProduct_mulVec_nonneg (isHermitian_signalCovariance μ) fun x ↦ ?_
+  have hd : ∀ i, MemLp (fun s : Fin n → ℝ ↦ s i - ∫ s, s i ∂μ) 2 μ := fun i ↦
+    (memLp_coord h₂ i).sub (memLp_const _)
+  have hi : ∀ i j, Integrable (fun s : Fin n → ℝ ↦
+      x i * x j * ((s i - ∫ s, s i ∂μ) * (s j - ∫ s, s j ∂μ))) μ := fun i j ↦
+    ((hd i).integrable_mul (hd j)).const_mul _
+  have h : star x ⬝ᵥ (signalCovariance μ).mulVec x =
+      ∫ s, (∑ i, x i * (s i - ∫ s, s i ∂μ)) ^ 2 ∂μ := by
+    have e : ∀ s : Fin n → ℝ, (∑ i, x i * (s i - ∫ s, s i ∂μ)) ^ 2 =
+        ∑ i, ∑ j, x i * x j * ((s i - ∫ s, s i ∂μ) * (s j - ∫ s, s j ∂μ)) := fun s ↦ by
+      rw [sq, Finset.sum_mul_sum]
+      exact Finset.sum_congr rfl fun i _ ↦ Finset.sum_congr rfl fun j _ ↦ by ring
+    simp_rw [e]
+    rw [integral_finsetSum _ fun i _ ↦ integrable_finsetSum _ fun j _ ↦ hi i j]
+    simp only [star_trivial, dotProduct, Matrix.mulVec, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun i _ ↦ ?_
+    rw [integral_finsetSum _ fun j _ ↦ hi i j]
+    refine Finset.sum_congr rfl fun j _ ↦ ?_
+    rw [integral_const_mul, signalCovariance, Matrix.of_apply, covariance]
+    ring
+  rw [h]
+  exact integral_nonneg fun s ↦ sq_nonneg _
+
+theorem principalPower_nonneg (h₂ : ∀ i, Integrable (fun s : Fin n → ℝ ↦ s i ^ 2) μ) (i : Fin n) :
+    0 ≤ principalPower μ i :=
+  (posSemidef_signalCovariance h₂).eigenvalues_nonneg i
+
+omit [IsProbabilityMeasure μ] in
+/-- The second moments along the principal directions add up to the power of the signal, measured
+from its mean. -/
+theorem sum_principalPower : ∑ i, principalPower μ i = ∑ i, variance (fun s ↦ s i) μ := by
+  have h := (isHermitian_signalCovariance μ).trace_eq_sum_eigenvalues
+  simp only [RCLike.ofReal_real_eq_id, id_eq] at h
+  rw [principalPower, ← h, Matrix.trace]
+  refine Finset.sum_congr rfl fun i _ ↦ ?_
+  rw [Matrix.diag_apply, signalCovariance, Matrix.of_apply]
+  exact covariance_self (measurable_pi_apply i).aemeasurable
+
+omit [IsProbabilityMeasure μ] in
+/-- In the principal directions `N I + t A` is diagonal, with the determinant `∏ᵢ (N + t bᵢ)`. -/
+theorem det_add_smul_signalCovariance (N t : ℝ) :
+    (N • (1 : Matrix (Fin n) (Fin n) ℝ) + t • signalCovariance μ).det =
+      ∏ i, (N + t * principalPower μ i) := by
+  have hH := isHermitian_signalCovariance μ
+  have hs := hH.spectral_theorem
+  set φ := Unitary.conjStarAlgAut ℝ (Matrix (Fin n) (Fin n) ℝ) hH.eigenvectorUnitary with hφ
+  have hdet : ∀ X, (φ X).det = X.det := fun X ↦ by
+    rw [hφ, Unitary.conjStarAlgAut_apply, Matrix.det_mul_right_comm]
+    simp
+  have h : N • (1 : Matrix (Fin n) (Fin n) ℝ) + t • signalCovariance μ =
+      φ (Matrix.diagonal fun i ↦ N + t * principalPower μ i) := by
+    have hd : (Matrix.diagonal fun i ↦ N + t * principalPower μ i) =
+        N • (1 : Matrix (Fin n) (Fin n) ℝ) +
+          t • Matrix.diagonal (RCLike.ofReal ∘ hH.eigenvalues : Fin n → ℝ) := by
+      ext i j
+      by_cases hij : i = j
+      · subst hij; simp [principalPower]
+      · simp [hij]
+    rw [hd, map_add, map_smul, map_smul, map_one, ← hs]
+  rw [h, hdet, Matrix.det_diagonal]
+
+/-- White noise plus `√t` times a signal has at most the entropy power of the Gaussian density with
+the same second moments, `[∏ᵢ (N + t bᵢ)]^{1/n}` for the powers `bᵢ` of the signal along its
+principal directions. -/
+theorem entropyPower_gaussian_add_le_prod (hn : 0 < n) {N : ℝ} (hN : 0 < N)
+    (h₂ : ∀ i, Integrable (fun s : Fin n → ℝ ↦ s i ^ 2) μ) {t : ℝ} (ht : 0 ≤ t) :
+    entropyPower (fun x ↦ ∫ s, ∏ i, gaussianPDFReal 0 N.toNNReal (x i - √t * s i) ∂μ) ≤
+      (∏ i, (N + t * principalPower μ i)) ^ (1 / n : ℝ) := by
+  have hσ : Measurable fun s : Fin n → ℝ ↦ √t • s := measurable_const_smul _
+  have hσ₂ : ∀ i, Integrable (fun s : Fin n → ℝ ↦ (√t • s) i ^ 2) μ := fun i ↦
+    ((h₂ i).const_mul (√t ^ 2)).congr (Eventually.of_forall fun s ↦ by
+      simp only [Pi.smul_apply, smul_eq_mul]; ring)
+  have hc : ∀ i, ∫ s : Fin n → ℝ, (√t • s) i ∂μ = √t * ∫ s, s i ∂μ := fun i ↦
+    integral_const_mul (√t) fun s : Fin n → ℝ ↦ s i
+  have hM : (N • (1 : Matrix (Fin n) (Fin n) ℝ) + t • signalCovariance μ).PosDef :=
+    (Matrix.PosDef.one.smul hN).add_posSemidef ((posSemidef_signalCovariance h₂).smul ht)
+  have hcm := crossMoments_mixtureDensity (ρ := μ) hσ hN hσ₂ hc
+  rw [← det_add_smul_signalCovariance]
+  refine entropyPower_le_det_rpow hn (isProbDensity_mixtureDensity (ρ := μ) hσ hN)
+    (integrable_negMulLog_mixtureDensity hσ hN hσ₂) hM (fun i j ↦ (hcm i j).1) fun i j ↦ ?_
+  refine (hcm i j).2.trans ?_
+  rw [Matrix.add_apply, Matrix.smul_apply, Matrix.smul_apply, signalCovariance, Matrix.of_apply,
+    covariance, smul_eq_mul, smul_eq_mul, ← integral_const_mul t]
+  congr 1
+  refine integral_congr_ae (Eventually.of_forall fun s ↦ ?_)
+  simp only [Pi.smul_apply, smul_eq_mul]
+  linear_combination ((s i - ∫ s, s i ∂μ) * (s j - ∫ s, s j ∂μ)) * sq_sqrt ht
+
+end Covariance
+
+/-- The inequality between the geometric and the arithmetic mean for `N + t bᵢ`. -/
+theorem prod_add_mul_rpow_le {n : ℕ} (hn : 0 < n) {N t : ℝ} (hN : 0 ≤ N) (ht : 0 ≤ t)
+    {b : Fin n → ℝ} (hb : ∀ i, 0 ≤ b i) :
+    (∏ i, (N + t * b i)) ^ (1 / n : ℝ) ≤ N + t * ((∑ i, b i) / n) := by
+  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
+  have h0 : ∀ i, 0 ≤ N + t * b i := fun i ↦ add_nonneg hN (mul_nonneg ht (hb i))
+  have h := geom_mean_le_arith_mean_weighted Finset.univ (fun _ : Fin n ↦ (1 / n : ℝ))
+    (fun i ↦ N + t * b i) (fun _ _ ↦ by positivity) (by simp [hn']) fun i _ ↦ h0 i
+  rw [finsetProd_rpow _ _ fun i _ ↦ h0 i] at h
+  refine h.trans (le_of_eq ?_)
+  rw [← Finset.mul_sum, Finset.sum_add_distrib, ← Finset.mul_sum]
+  simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
+  field_simp
+
+/-- The first-order expansions `∏ᵢ (N + t bᵢ) = Nⁿ + t Nⁿ⁻¹ ∑ᵢ bᵢ + o(t)` and
+`[∏ᵢ (N + t bᵢ)]^{1/n} = N + (t/n) ∑ᵢ bᵢ + o(t)`, as derivatives at `t = 0`. -/
+theorem hasDerivAt_prod_add_mul_rpow {n : ℕ} (hn : 0 < n) {N : ℝ} (hN : 0 < N) (b : Fin n → ℝ) :
+    HasDerivAt (fun t : ℝ ↦ ∏ i, (N + t * b i)) (N ^ (n - 1) * ∑ i, b i) 0 ∧
+      HasDerivAt (fun t : ℝ ↦ (∏ i, (N + t * b i)) ^ (1 / n : ℝ)) ((∑ i, b i) / n) 0 := by
+  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
+  have h1 : HasDerivAt (fun t : ℝ ↦ ∏ i, (N + t * b i)) (N ^ (n - 1) * ∑ i, b i) 0 := by
+    have h := HasDerivAt.fun_finsetProd (u := Finset.univ) (x := (0 : ℝ))
+      (f := fun (i : Fin n) t ↦ N + t * b i) (f' := b) fun i _ ↦ by
+        simpa using ((hasDerivAt_id (0 : ℝ)).mul_const (b i)).const_add N
+    refine h.congr_deriv ?_
+    simp [Finset.mul_sum, Finset.card_erase_of_mem]
+  refine ⟨h1, ?_⟩
+  have h0 : ∏ i : Fin n, (N + 0 * b i) = N ^ n := by simp
+  have h2 := h1.rpow_const (p := (1 / n : ℝ)) (Or.inl (by rw [h0]; positivity))
+  refine h2.congr_deriv ?_
+  have hpow : (N ^ n) ^ ((1 / n : ℝ) - 1) * N ^ (n - 1) = 1 := by
+    rw [rpow_sub (by positivity), rpow_one, one_div, pow_rpow_inv_natCast hN.le hn.ne']
+    obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hn.ne'
+    simp only [Nat.succ_eq_add_one, Nat.add_sub_cancel, pow_succ]
+    field_simp
+  rw [h0]
+  linear_combination ((∑ i, b i) / n) * hpow
 
 section Scaled
 
@@ -56,22 +224,6 @@ private theorem integral_scale_sub_sq {t : ℝ} (ht : 0 ≤ t) (m : Fin n → �
   linear_combination ((s i - m i) ^ 2) * sq_sqrt ht
 
 variable [IsProbabilityMeasure μ]
-
-/-- The entropy power of noise plus signal is at most the noise power plus the signal power. -/
-private theorem entropyPower_scaledMixture_le (hn : 0 < n) (hN : 0 < N)
-    (h₂ : ∀ i, Integrable (fun s ↦ s i ^ 2) μ) {t : ℝ} (ht : 0 ≤ t) (m : Fin n → ℝ) :
-    entropyPower (scaledMixture N μ t) ≤ N + t * ((∑ i, ∫ s, (s i - m i) ^ 2 ∂μ) / n) := by
-  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
-  have hσ := measurable_scale (n := n) t
-  have h0 := (secondMoment_mixtureDensity hσ hN (integrable_scale h₂ t) 0).1
-  simp only [Pi.zero_apply, sub_zero] at h0
-  refine (entropyPower_le_of_center hn (isProbDensity_mixtureDensity hσ hN)
-    (integrable_negMulLog_mixtureDensity hσ hN (integrable_scale h₂ t)) h0
-    fun i ↦ √t * m i).trans (le_of_eq ?_)
-  rw [(secondMoment_mixtureDensity hσ hN (integrable_scale h₂ t) _).2]
-  simp_rw [integral_scale_sub_sq ht]
-  rw [← Finset.mul_sum]
-  field_simp
 
 /-- The entropy gained from a signal bounded by `K`, up to the second order in `t`. -/
 private theorem le_diffEntropy_scaledMixture_sub (hN : 0 < N) {K : ℝ}
@@ -197,10 +349,6 @@ theorem tendsto_entropyPower_gaussian_add_sub_div {n : ℕ} (hn : 0 < n) {N : �
     fun t ↦ rfl
   simp_rw [hdef]
   set V := ∑ i, variance (fun s ↦ s i) μ with hV
-  have hVe : ∑ i, ∫ s, (s i - ∫ s, s i ∂μ) ^ 2 ∂μ = V := by
-    rw [hV]
-    exact Finset.sum_congr rfl fun i _ ↦
-      (variance_eq_integral (measurable_pi_apply i).aemeasurable).symm
   refine tendsto_order.2 ⟨fun a ha ↦ ?_, fun a ha ↦ ?_⟩
   · -- the lower bound, from the part of the signal in a large cube
     obtain ⟨hw, hP⟩ := tendsto_mul_power_cond h₂i
@@ -244,13 +392,15 @@ theorem tendsto_entropyPower_gaussian_add_sub_div {n : ℕ} (hn : 0 < n) {N : �
       mul_le_mul_of_nonneg_left h6 (by positivity)
     nlinarith [mul_le_mul_of_nonneg_left (h9.trans (by linarith : 2 / n * D ≤
       exp (2 / n * D) - 1)) hN.le]
-  · -- the upper bound: the maximum entropy at given second moments
+  · -- the upper bound: the Gaussian density with the same second moments
     filter_upwards [self_mem_nhdsWithin] with t h3
     have ht : 0 < t := h3
     refine lt_of_le_of_lt ?_ ha
     rw [div_le_iff₀ ht]
-    have h := entropyPower_scaledMixture_le hn hN h₂i ht.le fun i ↦ ∫ s, s i ∂μ
-    rw [hVe] at h
+    have h : entropyPower (scaledMixture N μ t) ≤ N + t * ((∑ i, principalPower μ i) / n) :=
+      (entropyPower_gaussian_add_le_prod hn hN h₂i ht.le).trans
+        (prod_add_mul_rpow_le hn hN.le ht.le (principalPower_nonneg h₂i))
+    rw [sum_principalPower] at h
     linarith
 
 end InformationTheory

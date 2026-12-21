@@ -34,6 +34,8 @@ proportional covariances give equality in the entropy power inequality.
 * `InformationTheory.entropyPower_convDensity_le`
 * `InformationTheory.convDensity_gaussianDensity`: the convolution of two Gaussian densities is
   Gaussian, and the covariances add.
+* `InformationTheory.entropyPower_le_det_rpow`: the bound by the Gaussian density with the same
+  second moments.
 * `InformationTheory.entropyPower_gaussianDensity`: the entropy power of a Gaussian density is
   `(det Σ)^{1/n}` for its covariance `Σ`.
 * `InformationTheory.entropyPower_add_entropyPower_gaussianDensity`,
@@ -556,8 +558,35 @@ theorem entropyPower_gaussianDensity (hn : 0 < n) {a : Matrix (Fin n) (Fin n) �
     field_simp
   rw [h, exp_add, exp_log hc, mul_div_cancel_left₀ _ hc.ne']
 
+/-- The entropy power of a density on `ℝⁿ` is at most `(det M)^{1/n}`, the entropy power of the
+Gaussian density with the same matrix `M` of second moments about a point `c`. -/
+theorem entropyPower_le_det_rpow (hn : 0 < n) {p : (Fin n → ℝ) → ℝ} (hp : IsProbDensity p)
+    (hint : Integrable fun x ↦ negMulLog (p x)) {c : Fin n → ℝ} {M : Matrix (Fin n) (Fin n) ℝ}
+    (hM : M.PosDef) (hi : ∀ i j, Integrable fun x ↦ (x i - c i) * (x j - c j) * p x)
+    (hm : ∀ i j, ∫ x, (x i - c i) * (x j - c j) * p x = M i j) :
+    entropyPower p ≤ M.det ^ (1 / n : ℝ) := by
+  have hp' : IsProbDensity fun y ↦ p (y + c) :=
+    ⟨fun y ↦ hp.1 _, hp.2.1.comp_add_right c, by rw [integral_add_right_eq_self p, hp.2.2]⟩
+  have hint' : Integrable fun y ↦ negMulLog (p (y + c)) := hint.comp_add_right c
+  have hent : diffEntropy (fun y ↦ p (y + c)) = diffEntropy p :=
+    integral_add_right_eq_self (fun x ↦ negMulLog (p x)) c
+  have hi' : ∀ i j, Integrable fun y : Fin n → ℝ ↦ y i * y j * p (y + c) := fun i j ↦ by
+    simpa using (hi i j).comp_add_right c
+  have hm' : ∀ i j, ∫ y : Fin n → ℝ, y i * y j * p (y + c) = M i j := fun i j ↦ by
+    have h := integral_add_right_eq_self (μ := volume)
+      (fun x : Fin n → ℝ ↦ (x i - c i) * (x j - c j) * p x) c
+    simp only [Pi.add_apply, add_sub_cancel_right] at h
+    rw [h, hm]
+  have h := diffEntropy_le_diffEntropy_gaussianDensity hp' hint' hi' hm'
+  rw [hent] at h
+  have h1 := entropyPower_gaussianDensity hn hM.inv
+  rw [Matrix.nonsing_inv_nonsing_inv _ (isUnit_iff_ne_zero.2 hM.det_pos.ne')] at h1
+  rw [← h1]
+  exact entropyPowerOf_mono (div_le_div_of_nonneg_right h (Nat.cast_nonneg n))
+
 /-- Two Gaussian densities give equality in the entropy power inequality exactly when their
-quadratic forms are proportional. -/
+quadratic forms are proportional: the equality case of Minkowski's determinant inequality for their
+covariances. -/
 theorem entropyPower_add_entropyPower_gaussianDensity_eq_iff (hn : 0 < n)
     {A B : Matrix (Fin n) (Fin n) ℝ} (hA : A.PosDef) (hB : B.PosDef) :
     entropyPower (gaussianDensity A) + entropyPower (gaussianDensity B) =

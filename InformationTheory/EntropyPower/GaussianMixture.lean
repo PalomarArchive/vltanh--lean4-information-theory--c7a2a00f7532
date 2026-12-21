@@ -19,7 +19,7 @@ the mixture with respect to white noise about `c` is at most its `χ²` divergen
 ## Main statements
 
 * `InformationTheory.integrable_and_integral_mixture`
-* `InformationTheory.secondMoment_mixtureDensity`
+* `InformationTheory.secondMoment_mixtureDensity`, `InformationTheory.crossMoments_mixtureDensity`
 * `InformationTheory.diffEntropy_whiteNoiseDensity_le_mixture`
 * `InformationTheory.le_diffEntropy_mixture_of_bounded`
 * `InformationTheory.mul_le_diffEntropy_mixture_sub`: restriction to a part of the signal.
@@ -104,6 +104,34 @@ theorem moments_whiteNoiseDensity (hN : 0 < N) (i : Fin n) :
   simp only [h4, Pi.neg_apply, neg_mul] at h3
   rw [integral_neg] at h3
   linarith
+
+/-- The coordinates of white noise of variance `N` are uncorrelated. -/
+theorem crossMoments_whiteNoiseDensity (hN : 0 < N) (i j : Fin n) :
+    Integrable (fun x : Fin n → ℝ ↦ x i * x j * whiteNoiseDensity N x) ∧
+      ∫ x : Fin n → ℝ, x i * x j * whiteNoiseDensity N x =
+        N * (1 : Matrix (Fin n) (Fin n) ℝ) i j := by
+  constructor
+  · have h := ((moments_whiteNoiseDensity (n := n) hN i).1.add
+      (moments_whiteNoiseDensity hN j).1)
+    refine h.mono' (((measurable_pi_apply i).mul (measurable_pi_apply j)).mul
+      (measurable_whiteNoiseDensity N)).aestronglyMeasurable
+      (Filter.Eventually.of_forall fun x ↦ ?_)
+    have hx := (whiteNoiseDensity_pos hN x).le
+    rw [norm_mul, Real.norm_eq_abs, Real.norm_eq_abs, abs_of_nonneg hx, abs_mul]
+    simp only [Pi.add_apply]
+    rw [← add_mul]
+    refine mul_le_mul_of_nonneg_right ?_ hx
+    nlinarith [sq_nonneg (|x i| - |x j|), sq_abs (x i), sq_abs (x j), sq_nonneg (x i),
+      sq_nonneg (x j)]
+  · have hpos : (N⁻¹ • (1 : Matrix (Fin n) (Fin n) ℝ)).PosDef :=
+      Matrix.PosDef.one.smul (inv_pos.2 hN)
+    have h := integral_mul_mul_gaussianDensity hpos i j
+    rw [gaussianDensity_inv_smul_one hN] at h
+    have hinv : (N⁻¹ • (1 : Matrix (Fin n) (Fin n) ℝ))⁻¹ = N • 1 := by
+      refine Matrix.inv_eq_right_inv ?_
+      rw [Matrix.smul_mul, Matrix.mul_smul, smul_smul, inv_mul_cancel₀ hN.ne', one_smul, one_mul]
+    rw [hinv, Matrix.smul_apply, smul_eq_mul] at h
+    exact h
 
 theorem secondMoment_whiteNoiseDensity (hN : 0 < N) :
     Integrable (fun x : Fin n → ℝ ↦ (∑ i, x i ^ 2) * whiteNoiseDensity N x) ∧
@@ -271,6 +299,57 @@ theorem secondMoment_mixtureDensity (hσ : Measurable σ) (hN : 0 < N)
   rw [integral_finsetSum _ fun i _ ↦ (key i).1]
   simp_rw [fun i ↦ (key i).2]
   rw [Finset.sum_add_distrib]
+  simp
+
+/-- The matrix of second moments of noise plus signal about the mean `c` of the signal is the sum of
+that of the noise, `N I`, and that of the signal. -/
+theorem crossMoments_mixtureDensity (hσ : Measurable σ) (hN : 0 < N)
+    (h₂ : ∀ i, Integrable (fun w ↦ σ w i ^ 2) ρ) {c : Fin n → ℝ}
+    (hc : ∀ i, ∫ w, σ w i ∂ρ = c i) (i j : Fin n) :
+    Integrable (fun x ↦ (x i - c i) * (x j - c j) *
+        mixtureDensity (whiteNoiseDensity N) σ ρ x) ∧
+      ∫ x, (x i - c i) * (x j - c j) * mixtureDensity (whiteNoiseDensity N) σ ρ x =
+        N * (1 : Matrix (Fin n) (Fin n) ℝ) i j + ∫ w, (σ w i - c i) * (σ w j - c j) ∂ρ := by
+  have hg := isProbDensity_whiteNoiseDensity (n := n) hN
+  have hgm := measurable_whiteNoiseDensity (n := n) N
+  have hL : ∀ i, MemLp (fun w ↦ σ w i) 2 ρ := fun i ↦
+    (memLp_two_iff_integrable_sq
+      ((measurable_pi_apply i).comp hσ).aestronglyMeasurable).2 (h₂ i)
+  have hd : ∀ i, MemLp (fun w ↦ σ w i - c i) 2 ρ := fun i ↦ (hL i).sub (memLp_const _)
+  have hd1 : ∀ i, Integrable (fun w ↦ σ w i - c i) ρ := fun i ↦ (hd i).integrable one_le_two
+  have hd0 : ∀ i, ∫ w, (σ w i - c i) ∂ρ = 0 := fun i ↦ by
+    rw [integral_sub ((hL i).integrable one_le_two) (integrable_const _), hc i]; simp
+  have hd2 : Integrable (fun w ↦ (σ w i - c i) * (σ w j - c j)) ρ := (hd i).integrable_mul (hd j)
+  obtain ⟨m1, m2⟩ := crossMoments_whiteNoiseDensity (n := n) hN i j
+  obtain ⟨a1, b1⟩ := integrable_and_integral_mixture hσ
+    (f := fun x ↦ x i * x j * whiteNoiseDensity N x)
+    (((measurable_pi_apply i).mul (measurable_pi_apply j)).mul hgm) m1
+    (integrable_const (μ := ρ) (1 : ℝ))
+  obtain ⟨a2, b2⟩ := integrable_and_integral_mixture hσ
+    (f := fun x ↦ x i * whiteNoiseDensity N x) ((measurable_pi_apply i).mul hgm)
+    (moments_whiteNoiseDensity hN i).2.2.1 (hd1 j)
+  obtain ⟨a3, b3⟩ := integrable_and_integral_mixture hσ
+    (f := fun x ↦ x j * whiteNoiseDensity N x) ((measurable_pi_apply j).mul hgm)
+    (moments_whiteNoiseDensity hN j).2.2.1 (hd1 i)
+  obtain ⟨a4, b4⟩ := integrable_and_integral_mixture hσ hgm hg.2.1 hd2
+  have hi := ((a1.add a2).add a3).add a4
+  have he : ∀ x, (x i - c i) * (x j - c j) * mixtureDensity (whiteNoiseDensity N) σ ρ x =
+      ∫ w, ((((x - σ w) i * (x - σ w) j * whiteNoiseDensity N (x - σ w) * 1 +
+        (x - σ w) i * whiteNoiseDensity N (x - σ w) * (σ w j - c j)) +
+          (x - σ w) j * whiteNoiseDensity N (x - σ w) * (σ w i - c i)) +
+            whiteNoiseDensity N (x - σ w) * ((σ w i - c i) * (σ w j - c j))) ∂ρ := fun x ↦ by
+    rw [mixtureDensity, ← integral_const_mul]
+    refine integral_congr_ae (Filter.Eventually.of_forall fun w ↦ ?_)
+    simp only [Pi.sub_apply]; ring
+  simp_rw [he]
+  refine ⟨hi.integral_prod_left, ?_⟩
+  have h1 := integral_prod _ hi
+  have h2 := integral_add ((a1.add a2).add a3) a4
+  have h3 := integral_add (a1.add a2) a3
+  have h4 := integral_add a1 a2
+  simp only [Pi.add_apply] at h1 h2 h3 h4
+  rw [← h1, h2, h3, h4, integral_prod _ a1, integral_prod _ a2, integral_prod _ a3,
+    integral_prod _ a4, b1, b2, b3, b4, m2, hd0, hd0, hg.2.2]
   simp
 
 theorem integrable_negMulLog_mixtureDensity (hσ : Measurable σ) (hN : 0 < N)
