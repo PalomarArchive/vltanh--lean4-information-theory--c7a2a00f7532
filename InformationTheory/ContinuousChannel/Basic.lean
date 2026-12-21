@@ -77,8 +77,9 @@ theorem mutualInfoMeasure_le_channelCapacity {U V : Type*} [MeasurableSpace U] [
     (μ : Measure U) [IsProbabilityMeasure μ] (enc : Kernel U X) (κ : Kernel X Y)
     (dec : Kernel Y V) [IsMarkovKernel enc] [IsMarkovKernel κ] [IsMarkovKernel dec]
     {S : Set (Measure X)} (hS : enc ∘ₘ μ ∈ S) :
-    mutualInfoMeasure (μ ⊗ₘ (dec ∘ₖ (κ ∘ₖ enc))) ≤ channelCapacity κ S := by
-  sorry
+    mutualInfoMeasure (μ ⊗ₘ (dec ∘ₖ (κ ∘ₖ enc))) ≤ channelCapacity κ S :=
+  (mutualInfoMeasure_compProd_comp_le μ enc κ dec).trans
+    (le_biSup (fun ν ↦ mutualInfoMeasure (ν ⊗ₘ κ)) hS)
 
 /-- The capacity is the least upper bound of the capacities of the discrete channels obtained by
 dividing the input space and the output space into finitely many measurable cells. -/
@@ -87,7 +88,20 @@ theorem channelCapacity_eq_iSup_partitionMutualInfo (κ : Kernel X Y) [IsMarkovK
     channelCapacity κ S =
       ⨆ (k : ℕ) (l : ℕ) (f : X → Fin k) (g : Y → Fin l) (_ : Measurable f) (_ : Measurable g),
         ⨆ μ ∈ S, ENNReal.ofReal (partitionMutualInfo (μ ⊗ₘ κ) f g) := by
-  sorry
+  unfold channelCapacity
+  apply le_antisymm
+  · refine iSup₂_le fun μ hμ ↦ ?_
+    have := hS μ hμ
+    rw [← iSupPartitionMutualInfo_eq]
+    refine iSup_mono fun k ↦ iSup_mono fun l ↦ iSup_mono fun f ↦ iSup_mono fun g ↦
+      iSup_mono fun hf ↦ iSup_mono fun hg ↦ ?_
+    exact le_iSup₂ (f := fun μ (_ : μ ∈ S) ↦ ENNReal.ofReal (partitionMutualInfo (μ ⊗ₘ κ) f g))
+      μ hμ
+  · refine iSup_le fun k ↦ iSup_le fun l ↦ iSup_le fun f ↦ iSup_le fun g ↦ iSup_le fun hf ↦
+      iSup_le fun hg ↦ iSup₂_le fun μ hμ ↦ ?_
+    have := hS μ hμ
+    exact (ofReal_partitionMutualInfo_le (μ ⊗ₘ κ) hf hg).trans
+      (le_iSup₂ (f := fun μ (_ : μ ∈ S) ↦ mutualInfoMeasure (μ ⊗ₘ κ)) μ hμ)
 
 end Capacity
 
@@ -134,13 +148,35 @@ def HasCapacityPerSample (κ : (n : ℕ) → Kernel (Fin n → ℝ) (Fin n → �
     (S : (n : ℕ) → Set (Measure (Fin n → ℝ))) (c : ℝ) : Prop :=
   0 ≤ c ∧ Tendsto (fun n : ℕ ↦ channelCapacity (κ n) (S n) / n) atTop (𝓝 (ENNReal.ofReal c))
 
+/-- If `a n / n → c`, then with `n = ⌊2WT⌋` samples in the time `T`, `a n / T → 2W c`. -/
+theorem tendsto_div_time_of_tendsto_div {a : ℕ → ℝ≥0∞} {c : ℝ} (hc : 0 ≤ c)
+    (h : Tendsto (fun n : ℕ ↦ a n / n) atTop (𝓝 (ENNReal.ofReal c))) {W : ℝ} (hW : 0 < W) :
+    Tendsto (fun T : ℝ ↦ a ⌊2 * W * T⌋₊ / ENNReal.ofReal T) atTop
+      (𝓝 (ENNReal.ofReal (2 * W * c))) := by
+  have hn : Tendsto (fun T : ℝ ↦ ⌊2 * W * T⌋₊) atTop atTop :=
+    tendsto_nat_floor_atTop.comp (tendsto_id.const_mul_atTop (by positivity))
+  have h1 : Tendsto (fun T : ℝ ↦ a ⌊2 * W * T⌋₊ / (⌊2 * W * T⌋₊ : ℝ≥0∞)) atTop
+      (𝓝 (ENNReal.ofReal c)) := h.comp hn
+  have h2 : Tendsto (fun T : ℝ ↦ ENNReal.ofReal ((⌊2 * W * T⌋₊ : ℝ) / T)) atTop
+      (𝓝 (ENNReal.ofReal (2 * W))) :=
+    ENNReal.tendsto_ofReal (tendsto_nat_floor_mul_div_atTop (by positivity))
+  have h3 := ENNReal.Tendsto.mul h1 (Or.inr ENNReal.ofReal_ne_top) h2
+    (Or.inr ENNReal.ofReal_ne_top)
+  rw [← ENNReal.ofReal_mul hc, mul_comm c] at h3
+  refine h3.congr' ?_
+  have hpos : ∀ᶠ T : ℝ in atTop, 1 ≤ ⌊2 * W * T⌋₊ := hn.eventually_ge_atTop 1
+  filter_upwards [hpos, eventually_gt_atTop 0] with T hT hT0
+  have hn0 : (⌊2 * W * T⌋₊ : ℝ≥0∞) ≠ 0 := by exact_mod_cast (Nat.one_le_iff_ne_zero.1 hT)
+  rw [ENNReal.ofReal_div_of_pos hT0, ENNReal.ofReal_natCast, ENNReal.div_mul_div_cancel hn0
+    (ENNReal.natCast_ne_top _)]
+
 /-- With `2W` samples per unit of time, a capacity `c` per sample is a capacity `2W c` per unit
 of time. -/
 theorem HasCapacityPerSample.hasCapacityPerTime {κ : (n : ℕ) → Kernel (Fin n → ℝ) (Fin n → ℝ)}
     {S : (n : ℕ) → Set (Measure (Fin n → ℝ))} {c : ℝ} (h : HasCapacityPerSample κ S c)
     {W : ℝ} (hW : 0 < W) :
-    HasCapacityPerTime κ S W (2 * W * c) := by
-  sorry
+    HasCapacityPerTime κ S W (2 * W * c) :=
+  ⟨by have := h.1; positivity, tendsto_div_time_of_tendsto_div h.1 h.2 hW⟩
 
 end Blocks
 
@@ -160,14 +196,22 @@ instance [MeasurableAdd₂ X] (ν : Measure X) [IsProbabilityMeasure ν] :
 /-- The law of the received signal when `x` is sent is the noise law translated by `x`. -/
 theorem additiveNoiseKernel_apply [MeasurableAdd₂ X] (ν : Measure X) [IsProbabilityMeasure ν]
     (x : X) : additiveNoiseKernel ν x = ν.map (x + ·) := by
-  sorry
+  rw [additiveNoiseKernel, Kernel.map_apply _ measurable_add, Kernel.prod_apply, Kernel.id_apply,
+    Kernel.const_apply, Measure.dirac_prod, Measure.map_map measurable_add measurable_prodMk_left]
+  rfl
 
 /-- For the additive noise channel, the joint law of the signal `x` and of the received signal
 `y = x + n` is the image of the law of `(x, n)`, with `n` independent of `x`. -/
 theorem compProd_additiveNoiseKernel [MeasurableAdd₂ X] (μ ν : Measure X) [IsProbabilityMeasure μ]
     [IsProbabilityMeasure ν] :
     μ ⊗ₘ additiveNoiseKernel ν = (μ.prod ν).map fun p ↦ (p.1, p.1 + p.2) := by
-  sorry
+  have hg : Measurable fun p : X × X ↦ (p.1, p.1 + p.2) := measurable_fst.prodMk measurable_add
+  ext s hs
+  rw [Measure.compProd_apply hs, Measure.map_apply hg hs, Measure.prod_apply (hg hs)]
+  refine lintegral_congr fun x ↦ ?_
+  rw [additiveNoiseKernel_apply, Measure.map_apply (measurable_const_add x)
+    (measurable_prodMk_left hs)]
+  rfl
 
 end AdditiveNoise
 
@@ -192,14 +236,27 @@ def IsMemorylessKernel (κ₁ : Kernel X Y) [IsMarkovKernel κ₁] {n : ℕ}
 /-- Every kernel for one sample gives a memoryless channel on the blocks of `n` samples. -/
 theorem exists_isMemorylessKernel (κ₁ : Kernel X Y) [IsMarkovKernel κ₁] (n : ℕ) :
     ∃ κ : Kernel (Fin n → X) (Fin n → Y), IsMarkovKernel κ ∧ IsMemorylessKernel κ₁ κ := by
-  sorry
+  have hm : Measurable fun x : Fin n → X ↦ Measure.pi fun i ↦ κ₁ (x i) := by
+    refine Measurable.measure_of_isPiSystem_of_isProbabilityMeasure generateFrom_pi.symm
+      isPiSystem_pi ?_
+    rintro _ ⟨t, ht, rfl⟩
+    simp_rw [Measure.pi_pi]
+    exact Finset.measurable_prod _ fun i _ ↦
+      (κ₁.measurable_coe (ht i (Set.mem_univ i))).comp (measurable_pi_apply i)
+  refine ⟨⟨fun x ↦ Measure.pi fun i ↦ κ₁ (x i), hm⟩, ⟨fun x ↦ ?_⟩, fun x ↦ rfl⟩
+  change IsProbabilityMeasure (Measure.pi fun i ↦ κ₁ (x i))
+  infer_instance
 
 /-- The channel adding white Gaussian noise is memoryless: it adds an independent Gaussian noise
 to each sample. -/
 theorem isMemorylessKernel_additiveNoiseKernel_whiteNoise (n : ℕ) (N : ℝ) :
     IsMemorylessKernel (additiveNoiseKernel (gaussianReal 0 N.toNNReal))
       (additiveNoiseKernel (whiteNoise n N)) := by
-  sorry
+  intro x
+  rw [additiveNoiseKernel_apply, whiteNoise]
+  have : (x + ·) = fun (y : Fin n → ℝ) i ↦ (x i + ·) (y i) := rfl
+  rw [this, Measure.pi_map_pi fun i ↦ (measurable_const_add (x i)).aemeasurable]
+  simp_rw [additiveNoiseKernel_apply]
 
 /-- The capacity of a memoryless channel used `n` times under the additive cost
 `∑ᵢ b(xᵢ) ≤ n β` is `n` times the capacity of one use under the cost `b(x) ≤ β`. -/
@@ -219,7 +276,12 @@ theorem hasCapacityPerTime_of_isMemorylessKernel {κ₁ : Kernel ℝ ℝ} [IsMar
     (hc₀ : 0 ≤ c) {W : ℝ} (hW : 0 < W) :
     HasCapacityPerTime κ (fun n ↦ costConstraint (fun x ↦ ∑ i, b (x i)) (n * β)) W
       (2 * W * c) := by
-  sorry
+  refine HasCapacityPerSample.hasCapacityPerTime ⟨hc₀, ?_⟩ hW
+  refine tendsto_const_nhds.congr' ?_
+  filter_upwards [eventually_ge_atTop 1] with n hn
+  have hn0 : (n : ℝ≥0∞) ≠ 0 := by exact_mod_cast (Nat.one_le_iff_ne_zero.1 hn)
+  rw [channelCapacity_costConstraint_pi (hκ n) hb hβ, hc, mul_comm,
+    ENNReal.mul_div_cancel_right hn0 (ENNReal.natCast_ne_top _)]
 
 end Memoryless
 
