@@ -68,7 +68,8 @@ instance : IsProbabilityMeasure (stdGaussLaw N) := by
 
 theorem lintegral_stdGaussLaw {F : (Fin N → ℝ) → ENNReal} (hF : Measurable F) :
     ∫⁻ v, F v ∂stdGaussLaw N = ∫⁻ v, ENNReal.ofReal (∏ i, stdGauss (v i)) * F v := by
-  rw [stdGaussLaw, lintegral_withDensity_eq_lintegral_mul _ measurable_prod_stdGauss.ennreal_ofReal hF]
+  rw [stdGaussLaw,
+    lintegral_withDensity_eq_lintegral_mul _ measurable_prod_stdGauss.ennreal_ofReal hF]
   rfl
 
 theorem lintegral_gaussBlock {f : (Fin N → ℝ) → ℝ} (hf : Measurable f) :
@@ -90,8 +91,9 @@ theorem lintegral_gaussBlock_le {f : (Fin N → ℝ) → ℝ} (hf : Measurable f
     (hC : ∀ v, |f v| ≤ C) (h : ∫ v, exp (f v) ∂stdGaussLaw N ≤ 1) :
     ∫⁻ v, ENNReal.ofReal (gaussBlock f v) ≤ 1 := by
   have hi : Integrable (fun v ↦ exp (f v)) (stdGaussLaw N) :=
-    Integrable.of_bound (measurable_exp.comp hf).aestronglyMeasurable (exp C) (ae_of_all _ fun v ↦ by
-      rw [Real.norm_eq_abs, abs_exp]; exact exp_le_exp.2 ((le_abs_self _).trans (hC v)))
+    Integrable.of_bound (measurable_exp.comp hf).aestronglyMeasurable (exp C)
+      (ae_of_all _ fun v ↦ by
+        rw [Real.norm_eq_abs, abs_exp]; exact exp_le_exp.2 ((le_abs_self _).trans (hC v)))
   rw [lintegral_gaussBlock hf, ← ofReal_integral_eq_lintegral_ofReal hi
     (ae_of_all _ fun _ ↦ (exp_pos _).le), ← ENNReal.ofReal_one]
   exact ENNReal.ofReal_le_ofReal h
@@ -283,7 +285,8 @@ private theorem HasGaussBound.mul_integral_le (hw : HasGaussBound T w c μ)
     (measurable_log.comp hUm) ⟨_, fun v ↦ (wordMixture_mem hC hP0 hP1 v).2⟩
     (lintegral_wordMixture_le hG hC hG1 hP0 hP1)
   set g : Ω → ℝ := fun ω ↦ G (orbitBlock T w N ω) (fun i ↦ ξ (T^[i] ω)) with hg
-  have hgk : ∀ a ∈ (Finset.univ : Finset (Fin k)), Integrable (fun ω ↦ g (T^[N * a] ω)) μ := fun a _ ↦
+  have hgk : ∀ a ∈ (Finset.univ : Finset (Fin k)),
+      Integrable (fun ω ↦ g (T^[N * a] ω)) μ := fun a _ ↦
     (hT.iterate _).integrable_comp_of_integrable hgi
   have hle : ∀ᵐ ω ∂μ, ∑ a : Fin k, g (T^[N * a] ω) + log (μ.real (Y ⁻¹' {Y ω})) ≤
       log (wordMixture G k P (orbitBlock T w (k * N) ω)) := by
@@ -573,7 +576,8 @@ theorem HasGaussBound.le_diffEntropy (h : IsShiftAction σ μ) (hw : HasGaussBou
         have hm : Measurable fun y : Fin N → ℝ ↦ ENNReal.ofReal (u (y, a)) :=
           (hum.comp (measurable_id.prodMk measurable_const)).ennreal_ofReal
         rw [lintegral_stdGaussLaw hm]
-        have h2 : ∀ y : Fin N → ℝ, ENNReal.ofReal (∏ i, stdGauss (y i)) * ENNReal.ofReal (u (y, a)) =
+        have h2 : ∀ y : Fin N → ℝ,
+            ENNReal.ofReal (∏ i, stdGauss (y i)) * ENNReal.ofReal (u (y, a)) =
             ENNReal.ofReal (p N (y + a)) := fun y ↦ by
           rw [← ENNReal.ofReal_mul (prod_stdGauss_pos y).le]
           simp only [hu]
@@ -596,6 +600,17 @@ theorem HasGaussBound.le_diffEntropy (h : IsShiftAction σ μ) (hw : HasGaussBou
   simp only [integral_zero, sub_zero] at key
   rw [h3]
   linarith
+
+/-- If `y` is, up to a singular sequence, a variable `y'` with the bound that corresponds to the
+entropy `e` per sample, and has block densities `q n` of finite entropy, then `H(q N) ≥ N e`. -/
+theorem HasGaussBound.le_diffEntropy_add (h : IsShiftAction σ μ) {y y' : Ω → ℝ} {e : ℝ}
+    (hw : HasGaussBound (σ 1) y' (1 / 2 * log (2 * π) + (∫ ω, y' ω ^ 2 ∂μ) / 2 - e) μ)
+    (hy' : MemLp y' 2 μ) (hy'm : Measurable y') (hy : MemLp y 2 μ)
+    (hsing : IsSingularSequence σ (fun ω ↦ y ω - y' ω) μ) {q : (n : ℕ) → (Fin n → ℝ) → ℝ}
+    (hq : IsOrbitDensity (σ 1) y q μ) {N : ℕ} (hN : 0 < N) : N * e ≤ diffEntropy (q N) := by
+  refine le_trans (le_of_eq ?_) (hw.le_diffEntropy h hy' hy'm (s := fun ω ↦ y ω - y' ω)
+    (hy.sub hy') (hq.measurable_sample.sub hy'm) hsing (fun ω ↦ by ring) hq hN)
+  ring
 
 end Singular
 
@@ -675,26 +690,6 @@ theorem hasGaussBound_of_tendsto_filter (h : IsShiftAction σ μ) {x y' : Ω →
   have h8 := log_nonpos (integral_nonneg fun v ↦ (exp_pos (f v)).le)
     (integral_exp_stdGaussLaw_le hf hf1)
   linarith
-
-/-- **Entropy of a limit of filters.** Let `x` have block densities `p n`, and suppose that
-`H(p n) / n ≥ a` for infinitely many `n`. Let `y = y' + s` have block densities `q n`, where `s` is
-singular and `y'` is the limit in `L²` of outputs of finite filters `A m`, without zeros on the
-circle, of mean logarithmic gain at least `J`, up to shifts. Then `H(q N) ≥ N (a + J)` for every
-`N ≥ 1`. -/
-theorem le_diffEntropy_of_tendsto_filter (h : IsShiftAction σ μ) {x y y' : Ω → ℝ}
-    {p q : (n : ℕ) → (Fin n → ℝ) → ℝ} (hp : IsOrbitDensity (σ 1) x p μ) (hx : MemLp x 2 μ)
-    (hq : IsOrbitDensity (σ 1) y q μ) (hy : MemLp y 2 μ) (hy' : MemLp y' 2 μ) (hy'm : Measurable y')
-    (hsing : IsSingularSequence σ (fun ω ↦ y ω - y' ω) μ) {A : ℕ → Polynomial ℝ} {l : ℕ → ℤ}
-    (hA : ∀ m, NoZeroOnCircle (A m))
-    (hlim : Tendsto (fun m ↦ eLpNorm ((fun ω ↦ finiteFilter (σ 1) x (A m) (σ (l m) ω)) - y') 2 μ)
-      atTop (𝓝 0)) {a J : ℝ} (hJ : ∀ m, J ≤ logGain (A m))
-    (ha : ∃ᶠ n : ℕ in atTop, a ≤ diffEntropy (p n) / n) {N : ℕ} (hN : 0 < N) :
-    N * (a + J) ≤ diffEntropy (q N) := by
-  have hbound := hasGaussBound_of_tendsto_filter h hp hx hy' hy'm hA hlim hJ ha
-  have h9 := hbound.le_diffEntropy h hy' hy'm (s := fun ω ↦ y ω - y' ω) (hy.sub hy')
-    (hq.measurable_sample.sub hy'm) hsing (fun ω ↦ by ring) hq hN
-  refine le_trans (le_of_eq ?_) h9
-  ring
 
 /-- The entropy per sample of `x` is bounded by the power behind a finite filter: for a filter `A`
 without zeros on the circle and `V > 0` a bound of the power of its output, up to `ε`,

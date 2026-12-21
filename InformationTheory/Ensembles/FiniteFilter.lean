@@ -313,7 +313,8 @@ theorem lintegral_blockProduct_le_one {f : (Fin N → ℝ) → ℝ} (hf : Measur
     have hG : Measurable fun v : Fin (k * N + e) → ℝ ↦
         ENNReal.ofReal (blockProduct f e k (extendZero v)) :=
       ((measurable_blockProduct hf e k).comp measurable_extendZero).ennreal_ofReal
-    have h := lintegral_mul_castAdd_natAdd N (k * N + e) (measurable_gaussBlock hf).ennreal_ofReal hG
+    have h := lintegral_mul_castAdd_natAdd N (k * N + e)
+      (measurable_gaussBlock hf).ennreal_ofReal hG
     have h1 : ∀ u : Fin (N + (k * N + e)) → ℝ,
         ENNReal.ofReal (blockProduct f e (k + 1) (extendZero u)) =
         ENNReal.ofReal (gaussBlock f fun i ↦ u (Fin.castAdd _ i)) *
@@ -485,7 +486,8 @@ theorem eventually_diffEntropy_div_le_filter [IsProbabilityMeasure μ] (h : IsOr
         gaussCost f (orbitBlock T w N (T^[a * N] ω))) μ := integrable_finsetSum _ fun a _ ↦ i1 a
     have i4 : Integrable (fun ω ↦ ∑ i ∈ Finset.range e,
         (1 / 2 * log (2 * π) + v ω (k * N + i) ^ 2 / 2)) μ := integrable_finsetSum _ i2
-    have i5 : Integrable (fun ω ↦ ∑ a ∈ Finset.range k, gaussCost f (orbitBlock T w N (T^[a * N] ω)) +
+    have i5 : Integrable (fun ω ↦
+        ∑ a ∈ Finset.range k, gaussCost f (orbitBlock T w N (T^[a * N] ω)) +
         ∑ i ∈ Finset.range e, (1 / 2 * log (2 * π) + v ω (k * N + i) ^ 2 / 2)) μ := i3.add i4
     have hgi : Integrable (fun ω ↦ -log (ρ (orbitBlock T x n ω))) μ := by
       simp_rw [hlog]

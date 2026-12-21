@@ -164,8 +164,9 @@ private theorem measurable_outerPartial (h : ℤ → ℝ) (I : Set ℤ) (i : ℤ
 /-- **Densities of a filtered sequence of independent samples.** If the blocks of `X` have bounded
 densities, and the matrices `(h (i - j))` of the impulse response are invertible, the blocks of the
 output of the filter have densities of finite entropy. -/
-theorem exists_hasBlockDensities_of_isFilterOutput (hX : ∀ k, Measurable (X k)) (hind : iIndepFun X P)
-    (hstat : IsStationarySequence X P) (h₂ : Integrable (fun ω ↦ X 0 ω ^ 2) P)
+theorem exists_hasBlockDensities_of_isFilterOutput (hX : ∀ k, Measurable (X k))
+    (hind : iIndepFun X P) (hstat : IsStationarySequence X P)
+    (h₂ : Integrable (fun ω ↦ X 0 ω ^ 2) P)
     (hp : HasBlockDensities X P p) {C : ℕ → ℝ≥0} (hC : ∀ m x, p m x ≤ C m)
     (hZ : IsFilterOutput h X Z P)
     (hdet : ∀ m, (Matrix.of fun i j : Fin m ↦ h (((i : ℕ) : ℤ) - ((j : ℕ) : ℤ))).det ≠ 0) :
@@ -257,7 +258,8 @@ section Toeplitz
 `(-1/2, 1/2]` is zero. -/
 theorem eq_zero_of_infinite_zeros {m : ℕ} {v : Fin m → ℝ} {S : Set ℝ} (hS : S.Infinite)
     (hS1 : S ⊆ Set.Ioc (-1 / 2) (1 / 2))
-    (h : ∀ ν ∈ S, ∑ i : Fin m, (v i : ℂ) * Complex.exp (2 * π * Complex.I * ((i : ℕ) : ℂ) * ν) = 0) :
+    (h : ∀ ν ∈ S,
+      ∑ i : Fin m, (v i : ℂ) * Complex.exp (2 * π * Complex.I * ((i : ℕ) : ℂ) * ν) = 0) :
     v = 0 := by
   set A : Polynomial ℂ := ∑ i : Fin m, Polynomial.monomial (i : ℕ) (v i : ℂ) with hA
   set e : ℝ → ℂ := fun ν ↦ Complex.exp (2 * π * Complex.I * ν) with he
@@ -299,7 +301,8 @@ theorem eq_zero_of_infinite_zeros {m : ℕ} {v : Fin m → ℝ} {S : Set ℝ} (h
 
 private theorem norm_exp_int_mul (d : ℤ) (ν : ℝ) :
     ‖Complex.exp (2 * π * Complex.I * (d : ℂ) * ν)‖ = 1 := by
-  rw [show 2 * π * Complex.I * (d : ℂ) * ν = ((2 * π * d * ν : ℝ) : ℂ) * Complex.I by push_cast; ring,
+  rw [show 2 * π * Complex.I * (d : ℂ) * ν = ((2 * π * d * ν : ℝ) : ℂ) * Complex.I by
+      push_cast; ring,
     Complex.norm_exp_ofReal_mul_I]
 
 /-- The quadratic form of the matrices of an impulse response of nonnegative frequency response `r`
@@ -319,19 +322,21 @@ theorem det_toeplitz_impulseResponse_ne_zero {r : ℝ → ℝ} (hr0 : ∀ ν, 0 
   -- the entries of the matrix as integrals
   have hentry : ∀ i j : Fin m, (impulseResponse (fun ν ↦ (r ν : ℂ))
       (((i : ℕ) : ℤ) - ((j : ℕ) : ℤ))).re = ∫ ν, r ν *
-        (Complex.exp (2 * π * Complex.I * ((((i : ℕ) : ℤ) - ((j : ℕ) : ℤ) : ℤ) : ℂ) * ν)).re ∂vol₀ := by
+        (Complex.exp
+          (2 * π * Complex.I * ((((i : ℕ) : ℤ) - ((j : ℕ) : ℤ) : ℤ) : ℂ) * ν)).re ∂vol₀ := by
     intro i j
     have hi : Integrable (fun ν ↦ (r ν : ℂ) *
         Complex.exp (2 * π * Complex.I * ((((i : ℕ) : ℤ) - ((j : ℕ) : ℤ) : ℤ) : ℂ) * ν)) vol₀ := by
-      refine (Integrable.ofReal hr).mul_bdd (c := 1) (by fun_prop : Continuous _).aestronglyMeasurable
-        (ae_of_all _ fun ν ↦ ?_)
+      refine (Integrable.ofReal hr).mul_bdd (c := 1)
+        (by fun_prop : Continuous _).aestronglyMeasurable (ae_of_all _ fun ν ↦ ?_)
       exact (norm_exp_int_mul _ ν).le
     rw [impulseResponse, intervalIntegral.integral_of_le (by norm_num)]
     have h1 := integral_re (𝕜 := ℂ) hi
     simp only [RCLike.re_eq_complex_re, Complex.re_ofReal_mul] at h1
     exact h1.symm
   have hint : ∀ i j : Fin m, Integrable (fun ν ↦ v i * v j * (r ν *
-      (Complex.exp (2 * π * Complex.I * ((((i : ℕ) : ℤ) - ((j : ℕ) : ℤ) : ℤ) : ℂ) * ν)).re)) vol₀ := by
+      (Complex.exp
+        (2 * π * Complex.I * ((((i : ℕ) : ℤ) - ((j : ℕ) : ℤ) : ℤ) : ℂ) * ν)).re)) vol₀ := by
     intro i j
     refine Integrable.const_mul (Integrable.mul_bdd (c := 1) hr
       (Complex.continuous_re.comp (by fun_prop)).aestronglyMeasurable (ae_of_all _ fun ν ↦ ?_)) _
@@ -398,7 +403,8 @@ theorem det_toeplitz_impulseResponse_ne_zero {r : ℝ → ℝ} (hr0 : ∀ ν, 0 
       (ae_of_all _ fun ν ↦ ?_)
     rw [Real.norm_eq_abs, abs_of_nonneg (by positivity)]
     exact hK ν
-  have h0 := (integral_eq_zero_iff_of_nonneg (fun ν ↦ mul_nonneg (hr0 ν) (by positivity)) hi).1 hform
+  have h0 :=
+    (integral_eq_zero_iff_of_nonneg (fun ν ↦ mul_nonneg (hr0 ν) (by positivity)) hi).1 hform
   set S : Set ℝ := {ν ∈ Set.Ioc (-1 / 2 : ℝ) (1 / 2) | U ν = 0} with hS
   have hSinf : S.Infinite := by
     intro hfin
@@ -502,8 +508,8 @@ theorem isSpectralMeasure_gaussianSequence (hN : 0 ≤ N) :
     rw [h2, hmean, zero_mul]
     simp [hm]
 
-/-- For white noise, every real filter of square integrable frequency response `R` has an output: the
-shifts of a variable `y` whose symbol is `R`. -/
+/-- For white noise, every real filter of square integrable frequency response `R` has an output:
+the shifts of a variable `y` whose symbol is `R`. -/
 theorem exists_hasSymbol_whiteNoise (hN : 0 ≤ N) {R : ℝ → ℂ}
     (hR : MemLp R 2 (volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))))
     (hRconj : ∀ ν, R (-ν) = (starRingEnd ℂ) (R ν)) :

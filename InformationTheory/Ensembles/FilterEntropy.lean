@@ -24,7 +24,9 @@ filters too, bounds the increase.
 
 ## Main statements
 
-* `InformationTheory.le_diffEntropy_of_hasSymbol`
+* `InformationTheory.exists_hasGaussBound_of_hasSymbol`,
+  `InformationTheory.le_diffEntropy_of_hasSymbol`
+* `InformationTheory.exists_hasGaussBound_output`
 * `InformationTheory.exists_symbol_of_tendsto`
 * `InformationTheory.tendsto_diffEntropy_of_hasSymbol`,
   `InformationTheory.tendsto_atBot_diffEntropy_of_hasSymbol`
@@ -44,7 +46,8 @@ theorem eLpNorm_withDensity_enorm_sq {α : Type*} [MeasurableSpace α] {ν : Mea
     (hf : Measurable f) (hG : Measurable G) :
     eLpNorm f 2 (ν.withDensity fun θ ↦ ‖G θ‖ₑ ^ 2) = eLpNorm (fun θ ↦ f θ * G θ) 2 ν := by
   have hfG : AEStronglyMeasurable (fun θ ↦ f θ * G θ) ν := (hf.mul hG).aestronglyMeasurable
-  rw [eLpNorm_eq_lintegral_rpow_eNorm_toReal two_ne_zero ENNReal.ofNat_ne_top hf.aestronglyMeasurable,
+  rw [eLpNorm_eq_lintegral_rpow_eNorm_toReal two_ne_zero ENNReal.ofNat_ne_top
+      hf.aestronglyMeasurable,
     eLpNorm_eq_lintegral_rpow_eNorm_toReal two_ne_zero ENNReal.ofNat_ne_top hfG,
     lintegral_withDensity_eq_lintegral_mul _ (hG.eNorm.pow_const 2) (hf.eNorm.pow_const _)]
   congr 1
@@ -132,7 +135,8 @@ theorem isSingularSequence_of_hasSymbol (h : IsShiftAction σ μ) (hx : MemLp x 
     ((integrable_zero _ _ _).congr (by
       filter_upwards [hTae] with θ hθ
       simp [hθ])) (half_pos hε)
-  have hq1 : eLpNorm (trigPoly q - T) 2 (ν.withDensity fun θ ↦ ‖D θ‖ₑ ^ 2) ≤ ENNReal.ofReal (ε / 2) :=
+  have hq1 : eLpNorm (trigPoly q - T) 2 (ν.withDensity fun θ ↦ ‖D θ‖ₑ ^ 2) ≤
+      ENNReal.ofReal (ε / 2) :=
     (eLpNorm_mono_measure _ (Measure.le_add_right le_rfl)).trans hq
   have hq2 : eLpNorm (trigPoly q - T) 2 circleMeasure ≤ ENNReal.ofReal (ε / 2) :=
     (eLpNorm_mono_measure _ (Measure.le_add_left le_rfl)).trans hq
@@ -193,29 +197,28 @@ theorem isSingularSequence_of_hasSymbol (h : IsShiftAction σ μ) (hx : MemLp x 
     refine h2.trans ?_
     nlinarith
 
-/-- **The inequality for a limit of filters.** Let `a` and `b` have block densities `p n` and `q n`,
-and symbols `Gₐ` and `G_b`, with `G_b = T Gₐ` outside a set of Lebesgue measure zero, for a function
-`T` without zeros on the circle that satisfies the conditions of `exists_trigPoly_close`. If
-`H(p n) / n ≥ r` for infinitely many `n`, then `H(q N) ≥ N (r + ∫ log |T|)` for every `N ≥ 1`. -/
-theorem le_diffEntropy_of_hasSymbol (h : IsShiftAction σ μ) (hx : MemLp x 2 μ)
-    (hν : IsSpectralMeasure σ x μ ν) {a b : Ω → ℝ} {p q : (n : ℕ) → (Fin n → ℝ) → ℝ}
-    (hp : IsOrbitDensity (σ 1) a p μ) (hq : IsOrbitDensity (σ 1) b q μ) {Ga Gb T : UnitAddCircle → ℂ}
+/-- **The bound for a limit of filters.** Let `a` have block densities `p n` and symbol `Gₐ`, and
+let `b` have the symbol `G_b`, with `G_b = T Gₐ` outside a set of Lebesgue measure zero, for a
+function `T` without zeros on the circle that satisfies the conditions of `exists_trigPoly_close`.
+If `H(p n) / n ≥ r` for infinitely many `n`, then `b` is, up to a singular sequence, a limit `y'` of
+outputs of finite filters, and `y'` has the bound that corresponds to the entropy
+`r + ∫ log |T| - η` per sample, for every `η > 0`. No density of `b` is assumed. -/
+theorem exists_hasGaussBound_of_hasSymbol (h : IsShiftAction σ μ) (hx : MemLp x 2 μ)
+    (hν : IsSpectralMeasure σ x μ ν) {a b : Ω → ℝ} {p : (n : ℕ) → (Fin n → ℝ) → ℝ}
+    (hp : IsOrbitDensity (σ 1) a p μ) {Ga Gb T : UnitAddCircle → ℂ}
     (hGam : Measurable Ga) (hGbm : Measurable Gb) (ha : HasSymbol σ x μ ν a Ga)
     (hb : HasSymbol σ x μ ν b Gb) (hTm : Measurable T) (hT0 : ∀ θ, T θ ≠ 0)
     (hTc : ∀ θ, T (-θ) = conj (T θ)) (hTr : ∀ θ, (fourier 1 θ : ℂ).im = 0 → T θ = ‖T θ‖)
     (hT2 : MemLp (fun θ ↦ T θ * Ga θ) 2 ν) (hlog : Integrable (fun θ ↦ log ‖T θ‖) circleMeasure)
     {S : Set UnitAddCircle} (hS : MeasurableSet S) (hS0 : circleMeasure S = 0)
     (hSn : ∀ θ, -θ ∈ S ↔ θ ∈ S) (hG : ∀ θ ∉ S, Gb θ = T θ * Ga θ) {r : ℝ}
-    (hr : ∃ᶠ n : ℕ in atTop, r ≤ diffEntropy (p n) / n) {N : ℕ} (hN : 0 < N) :
-    N * (r + meanLog T) ≤ diffEntropy (q N) := by
-  have hN' : (0 : ℝ) < N := by exact_mod_cast hN
+    (hr : ∃ᶠ n : ℕ in atTop, r ≤ diffEntropy (p n) / n) {η : ℝ} (hη : 0 < η) :
+    ∃ y' : Ω → ℝ, Measurable y' ∧ MemLp y' 2 μ ∧ IsSingularSequence σ (fun ω ↦ b ω - y' ω) μ ∧
+      HasGaussBound (σ 1) y'
+        (1 / 2 * log (2 * π) + (∫ ω, y' ω ^ 2 ∂μ) / 2 - (r + (meanLog T - η))) μ := by
   have haL := (ha.eLpNorm_eq hν h hx).1
-  have hbL := (hb.eLpNorm_eq hν h hx).1
   have hGaL := (ha.eLpNorm_eq hν h hx).2.1
   have := isFiniteMeasure_withDensity_enorm_sq hGaL
-  refine le_of_forall_pos_le_add fun ε hε ↦ ?_
-  set η := ε / N with hη
-  have hη0 : 0 < η := by positivity
   -- trigonometric polynomials close to `T`
   have hT2' : MemLp T 2 (ν.withDensity fun θ ↦ ‖Ga θ‖ₑ ^ 2) := by
     rw [MemLp, eLpNorm_withDensity_enorm_sq hTm hGam]; exact hT2
@@ -243,20 +246,41 @@ theorem le_diffEntropy_of_hasSymbol (h : IsShiftAction σ μ) (hx : MemLp x 2 μ
   -- the limit of the outputs of the finite filters
   obtain ⟨y', hy'm, hy's, hy'lim⟩ := exists_hasSymbol_of_tendsto hν h hx
     (fun m ↦ ha.shiftSum h hx (c m)) hTGm.aestronglyMeasurable hlim
-  have hy'L := (hy's.eLpNorm_eq hν h hx).1
   have hsing : IsSingularSequence σ (fun ω ↦ b ω - y' ω) μ :=
     isSingularSequence_of_hasSymbol h hx hν (hGbm.sub hTGm) (hb.sub hy's) hS hS0 hSn fun θ hθ ↦ by
       rw [Pi.sub_apply, hG θ hθ, sub_self]
   choose A l hA0 hA1 hA2 using fun m ↦ exists_finiteFilter_eq h a (hc0 m)
-  have key := le_diffEntropy_of_tendsto_filter h hp haL hq hbL hy'L hy'm hsing hA0 (l := l) (by
+  exact ⟨y', hy'm, (hy's.eLpNorm_eq hν h hx).1, hsing,
+    hasGaussBound_of_tendsto_filter h hp haL (hy's.eLpNorm_eq hν h hx).1 hy'm hA0 (l := l) (by
       refine hy'lim.congr fun m ↦ ?_
       congr 2
       ext ω
-      exact hA2 m ω) (J := meanLog T - η) (fun m ↦ by
+      exact hA2 m ω) (fun m ↦ by
         rw [hA1]
         have := (abs_le.1 ((hc2 m).trans (min_le_left _ _))).1
-        linarith) hr hN
-  have h2 : (N : ℝ) * η = ε := by rw [hη]; field_simp
+        linarith) hr⟩
+
+/-- **The inequality for a limit of filters.** Under the conditions of
+`exists_hasGaussBound_of_hasSymbol`, if `b` has the block densities `q n` of finite entropy, then
+`H(q N) ≥ N (r + ∫ log |T|)` for every `N ≥ 1`. -/
+theorem le_diffEntropy_of_hasSymbol (h : IsShiftAction σ μ) (hx : MemLp x 2 μ)
+    (hν : IsSpectralMeasure σ x μ ν) {a b : Ω → ℝ} {p q : (n : ℕ) → (Fin n → ℝ) → ℝ}
+    (hp : IsOrbitDensity (σ 1) a p μ) (hq : IsOrbitDensity (σ 1) b q μ)
+    {Ga Gb T : UnitAddCircle → ℂ} (hGam : Measurable Ga) (hGbm : Measurable Gb)
+    (ha : HasSymbol σ x μ ν a Ga) (hb : HasSymbol σ x μ ν b Gb) (hTm : Measurable T)
+    (hT0 : ∀ θ, T θ ≠ 0) (hTc : ∀ θ, T (-θ) = conj (T θ))
+    (hTr : ∀ θ, (fourier 1 θ : ℂ).im = 0 → T θ = ‖T θ‖)
+    (hT2 : MemLp (fun θ ↦ T θ * Ga θ) 2 ν) (hlog : Integrable (fun θ ↦ log ‖T θ‖) circleMeasure)
+    {S : Set UnitAddCircle} (hS : MeasurableSet S) (hS0 : circleMeasure S = 0)
+    (hSn : ∀ θ, -θ ∈ S ↔ θ ∈ S) (hG : ∀ θ ∉ S, Gb θ = T θ * Ga θ) {r : ℝ}
+    (hr : ∃ᶠ n : ℕ in atTop, r ≤ diffEntropy (p n) / n) {N : ℕ} (hN : 0 < N) :
+    N * (r + meanLog T) ≤ diffEntropy (q N) := by
+  have hN' : (0 : ℝ) < N := by exact_mod_cast hN
+  refine le_of_forall_pos_le_add fun ε hε ↦ ?_
+  obtain ⟨y', hy'm, hy'L, hsing, hbound⟩ := exists_hasGaussBound_of_hasSymbol h hx hν hp hGam hGbm
+    ha hb hTm hT0 hTc hTr hT2 hlog hS hS0 hSn hG hr (div_pos hε hN')
+  have h1 := hbound.le_diffEntropy_add h hy'L hy'm (hb.eLpNorm_eq hν h hx).1 hsing hq hN
+  have h2 : (N : ℝ) * (ε / N) = ε := by field_simp
   nlinarith
 
 omit [IsProbabilityMeasure μ] in
@@ -266,7 +290,8 @@ circle, then `y` has a symbol equal to `R` almost everywhere for the Lebesgue me
 `F` with `F(-θ) = conj (F θ)`. -/
 theorem exists_symbol_of_tendsto (h : IsShiftAction σ μ) (hx : MemLp x 2 μ)
     (hν : IsSpectralMeasure σ x μ ν) {y : Ω → ℝ} (hy : MemLp y 2 μ) {c : ℕ → ℤ →₀ ℝ}
-    (hc : Tendsto (fun m ↦ eLpNorm (shiftSum σ x (c m) - y) 2 μ) atTop (𝓝 0)) {R : UnitAddCircle → ℂ}
+    (hc : Tendsto (fun m ↦ eLpNorm (shiftSum σ x (c m) - y) 2 μ) atTop (𝓝 0))
+    {R : UnitAddCircle → ℂ}
     (hR : Tendsto (fun m ↦ eLpNorm (trigPoly (c m) - R) 2 circleMeasure) atTop (𝓝 0)) :
     ∃ F : UnitAddCircle → ℂ, Measurable F ∧ (∀ θ, F (-θ) = conj (F θ)) ∧ F =ᵐ[circleMeasure] R ∧
       HasSymbol σ x μ ν y F := by
@@ -284,7 +309,8 @@ theorem exists_symbol_of_tendsto (h : IsShiftAction σ μ) (hx : MemLp x 2 μ)
   have hcL : ∀ m, MemLp (trigPoly (c m)) 2 ρ := fun m ↦ memLp_trigPoly _ _
   -- the trigonometric polynomials are Cauchy in `L²(ν + λ)`
   have hyc : CauchySeq fun m ↦ (memLp_shiftSum h hx (c m)).toLp :=
-    ((Lp.tendsto_Lp_iff_tendsto_eLpNorm'' _ (fun m ↦ memLp_shiftSum h hx (c m)) _ hy).2 hc).cauchySeq
+    ((Lp.tendsto_Lp_iff_tendsto_eLpNorm'' _
+      (fun m ↦ memLp_shiftSum h hx (c m)) _ hy).2 hc).cauchySeq
   have hRL : MemLp R 2 circleMeasure :=
     (tendsto_eLpNorm_of_tendsto_sub hR fun m ↦ memLp_trigPoly _ _).1
   have hRc : CauchySeq fun m ↦ (memLp_trigPoly (ν := circleMeasure) (c m) 2).toLp :=
@@ -305,21 +331,25 @@ theorem exists_symbol_of_tendsto (h : IsShiftAction σ μ) (hx : MemLp x 2 μ)
     rw [e1, ← hν.eLpNorm_eq h hx] at h1
     rw [e2] at h2 ⊢
     have h3 : eLpNorm (trigPoly (c m - c k)) 2 ν ≠ ⊤ := (memLp_trigPoly _ _).eLpNorm_ne_top
-    have h4 : eLpNorm (trigPoly (c m - c k)) 2 circleMeasure ≠ ⊤ := (memLp_trigPoly _ _).eLpNorm_ne_top
+    have h4 : eLpNorm (trigPoly (c m - c k)) 2 circleMeasure ≠ ⊤ :=
+      (memLp_trigPoly _ _).eLpNorm_ne_top
     have h5 := ENNReal.toReal_mono (ENNReal.add_ne_top.2 ⟨h3, h4⟩)
       (hadd _ (continuous_trigPoly (c m - c k)))
     rw [ENNReal.toReal_add h3 h4] at h5
     linarith
   obtain ⟨F₀, hF₀⟩ := cauchySeq_tendsto_of_complete hC
   have hF₀L := Lp.memLp F₀
-  have hlim : Tendsto (fun m ↦ eLpNorm (trigPoly (c m) - (F₀ : UnitAddCircle → ℂ)) 2 ρ) atTop (𝓝 0) := by
+  have hlim : Tendsto (fun m ↦ eLpNorm (trigPoly (c m) - (F₀ : UnitAddCircle → ℂ)) 2 ρ)
+      atTop (𝓝 0) := by
     have h1 := (Lp.tendsto_Lp_iff_tendsto_eLpNorm' _ F₀).1 hF₀
     refine h1.congr fun m ↦ eLpNorm_congr_ae ?_
     filter_upwards [(hcL m).coeFn_toLp] with θ a1
     rw [Pi.sub_apply, Pi.sub_apply, a1]
-  obtain ⟨ns, -, hns⟩ := (tendstoInMeasure_of_tendsto_eLpNorm two_ne_zero hlim).exists_seq_tendsto_ae
+  obtain ⟨ns, -, hns⟩ :=
+    (tendstoInMeasure_of_tendsto_eLpNorm two_ne_zero hlim).exists_seq_tendsto_ae
   -- the pointwise limit along a subsequence
-  set S : Set UnitAddCircle := {θ | ∃ l, Tendsto (fun k ↦ trigPoly (c (ns k)) θ) atTop (𝓝 l)} with hS
+  set S : Set UnitAddCircle :=
+    {θ | ∃ l, Tendsto (fun k ↦ trigPoly (c (ns k)) θ) atTop (𝓝 l)} with hS
   have hSm : MeasurableSet S := measurableSet_exists_tendsto fun k ↦
     (continuous_trigPoly _).measurable
   have hSn : ∀ θ l, Tendsto (fun k ↦ trigPoly (c (ns k)) θ) atTop (𝓝 l) →
@@ -332,7 +362,8 @@ theorem exists_symbol_of_tendsto (h : IsShiftAction σ μ) (hx : MemLp x 2 μ)
     simp only [hF, hθ, dite_true]
     exact tendsto_nhds_unique hθ.choose_spec hl
   have hFm : Measurable F := by
-    refine measurable_of_tendsto_metrizable (f := fun k θ ↦ if θ ∈ S then trigPoly (c (ns k)) θ else 1)
+    refine measurable_of_tendsto_metrizable
+      (f := fun k θ ↦ if θ ∈ S then trigPoly (c (ns k)) θ else 1)
       (fun k ↦ Measurable.ite hSm (continuous_trigPoly _).measurable measurable_const)
       (tendsto_pi_nhds.2 fun θ ↦ ?_)
     by_cases hθ : θ ∈ S
@@ -396,6 +427,67 @@ theorem circleMeasure_im_eq_zero : circleMeasure {θ | (fourier 1 θ : ℂ).im =
     exact this.measure_zero _
   exact measure_mono_null h1 (measure_union_null (h2 _) (h2 _))
 
+/-- For a function `F` on the circle with `F(-θ) = conj (F θ)` and almost no zero: a set of measure
+zero, invariant under `θ ↦ -θ`, that contains the zeros of `F` and the points `θ = -θ`. -/
+theorem exists_exceptionalSet {F : UnitAddCircle → ℂ} (hFm : Measurable F)
+    (hFc : ∀ θ, F (-θ) = conj (F θ)) (hF0 : ∀ᵐ θ ∂circleMeasure, F θ ≠ 0) :
+    ∃ S : Set UnitAddCircle, MeasurableSet S ∧ circleMeasure S = 0 ∧ (∀ θ, -θ ∈ S ↔ θ ∈ S) ∧
+      (∀ θ ∉ S, F θ ≠ 0) ∧ ∀ θ, (fourier 1 θ : ℂ).im = 0 → θ ∈ S := by
+  have him : Measurable fun θ : UnitAddCircle ↦ (fourier 1 θ : ℂ).im :=
+    (Complex.continuous_im.comp (fourier 1).continuous).measurable
+  refine ⟨{θ | F θ = 0} ∪ {θ | (fourier 1 θ : ℂ).im = 0},
+    (hFm (measurableSet_singleton 0)).union (him (measurableSet_singleton 0)),
+    measure_union_null (measure_eq_zero_iff_ae_notMem.2 hF0) circleMeasure_im_eq_zero, fun θ ↦ ?_,
+    fun θ hθ h0 ↦ hθ (Or.inl h0), fun θ hθ ↦ Or.inr hθ⟩
+  have h1 : (fourier 1 (-θ) : ℂ) = conj (fourier 1 θ : ℂ) := by
+    rw [← fourier_neg]; simp [fourier_apply]
+  simp only [Set.mem_union, Set.mem_ofPred_eq, h1, hFc, Complex.conj_im, neg_eq_zero,
+    map_eq_zero]
+
+/-- **The bound for the output of a filter.** Let `x` have block densities `p n` with
+`H(p n) / n ≥ r` for infinitely many `n`, and let `y` be the output of the filter of characteristic
+`F`, with almost no zero and with `log |F|` integrable over the circle. Then `y` is, up to a
+singular sequence, a variable `y'` with the bound that corresponds to the entropy
+`r + ∫ log |F| - η` per sample, for every `η > 0`. No density of `y` is assumed. -/
+theorem exists_hasGaussBound_output (h : IsShiftAction σ μ) (hx : MemLp x 2 μ)
+    (hν : IsSpectralMeasure σ x μ ν) {y : Ω → ℝ} {p : (n : ℕ) → (Fin n → ℝ) → ℝ}
+    (hp : IsOrbitDensity (σ 1) x p μ) {F : UnitAddCircle → ℂ} (hFm : Measurable F)
+    (hFc : ∀ θ, F (-θ) = conj (F θ)) (hy : HasSymbol σ x μ ν y F)
+    (hF0 : ∀ᵐ θ ∂circleMeasure, F θ ≠ 0) (hlog : Integrable (fun θ ↦ log ‖F θ‖) circleMeasure)
+    {r : ℝ} (hr : ∃ᶠ n : ℕ in atTop, r ≤ diffEntropy (p n) / n) {η : ℝ} (hη : 0 < η) :
+    ∃ y' : Ω → ℝ, Measurable y' ∧ MemLp y' 2 μ ∧ IsSingularSequence σ (fun ω ↦ y ω - y' ω) μ ∧
+      HasGaussBound (σ 1) y'
+        (1 / 2 * log (2 * π) + (∫ ω, y' ω ^ 2 ∂μ) / 2 - (r + (meanLog F - η))) μ := by
+  classical
+  have hFL : MemLp F 2 ν := (hy.eLpNorm_eq hν h hx).2.1
+  obtain ⟨S, hSm, hS0, hSn, hSne, hSim⟩ := exists_exceptionalSet hFm hFc hF0
+  set T : UnitAddCircle → ℂ := fun θ ↦ if θ ∈ S then 1 else F θ with hT
+  have hTm : Measurable T := Measurable.ite hSm measurable_const hFm
+  have hl : (fun θ ↦ log ‖T θ‖) =ᵐ[circleMeasure] fun θ ↦ log ‖F θ‖ := by
+    filter_upwards [measure_eq_zero_iff_ae_notMem.1 hS0] with θ hθ
+    simp [hT, hθ]
+  have hm : meanLog T = meanLog F := integral_congr_ae hl
+  rw [← hm]
+  exact exists_hasGaussBound_of_hasSymbol h hx hν hp measurable_const hFm
+    (hasSymbol_self (ν := ν) h hx) hy hTm
+    (fun θ ↦ by
+      by_cases hθ : θ ∈ S
+      · simp [hT, hθ]
+      · simpa [hT, hθ] using hSne θ hθ)
+    (fun θ ↦ by
+      by_cases hθ : θ ∈ S
+      · simp [hT, hθ, (hSn θ).2 hθ]
+      · simp [hT, hθ, mt (hSn θ).1 hθ, hFc])
+    (fun θ hθ ↦ by simp [hT, hSim θ hθ])
+    (by
+      refine ((memLp_const (1 : ℝ)).add hFL.norm).mono
+        (hTm.mul measurable_const).aestronglyMeasurable (ae_of_all _ fun θ ↦ ?_)
+      rw [mul_one, Real.norm_eq_abs, Pi.add_apply, abs_of_nonneg (by positivity)]
+      by_cases hθ : θ ∈ S
+      · simp [hT, hθ]
+      · simp [hT, hθ])
+    (hlog.congr hl.symm) hSm hS0 hSn (fun θ hθ ↦ by simp [hT, hθ]) hr hη
+
 /-- **The entropy per sample behind a filter.** Let `y` be the output of the filter of
 characteristic `F` applied to `x`, both with block densities of finite entropy. If `F` has almost no
 zero, `log |F|` is integrable over the circle, and `H(p n) / n → H`, then `H(q n) / n → H + ∫ log
@@ -404,39 +496,19 @@ theorem tendsto_diffEntropy_of_hasSymbol (h : IsShiftAction σ μ) (hx : MemLp x
     (hν : IsSpectralMeasure σ x μ ν) {y : Ω → ℝ} {p q : (n : ℕ) → (Fin n → ℝ) → ℝ}
     (hp : IsOrbitDensity (σ 1) x p μ) (hq : IsOrbitDensity (σ 1) y q μ) {F : UnitAddCircle → ℂ}
     (hFm : Measurable F) (hFc : ∀ θ, F (-θ) = conj (F θ)) (hy : HasSymbol σ x μ ν y F)
-    (hF0 : ∀ᵐ θ ∂circleMeasure, F θ ≠ 0) (hlog : Integrable (fun θ ↦ log ‖F θ‖) circleMeasure) {H : ℝ}
-    (hH : Tendsto (fun n : ℕ ↦ diffEntropy (p n) / n) atTop (𝓝 H)) :
+    (hF0 : ∀ᵐ θ ∂circleMeasure, F θ ≠ 0) (hlog : Integrable (fun θ ↦ log ‖F θ‖) circleMeasure)
+    {H : ℝ} (hH : Tendsto (fun n : ℕ ↦ diffEntropy (p n) / n) atTop (𝓝 H)) :
     Tendsto (fun n : ℕ ↦ diffEntropy (q n) / n) atTop (𝓝 (H + meanLog F)) := by
   classical
   have hFL : MemLp F 2 ν := (hy.eLpNorm_eq hν h hx).2.1
-  -- the exceptional set of frequencies
-  have him : Measurable fun θ : UnitAddCircle ↦ (fourier 1 θ : ℂ).im :=
-    (Complex.continuous_im.comp (fourier 1).continuous).measurable
-  set S : Set UnitAddCircle := {θ | F θ = 0} ∪ {θ | (fourier 1 θ : ℂ).im = 0} with hS
-  have hSm : MeasurableSet S := (hFm (measurableSet_singleton 0)).union
-    (him (measurableSet_singleton 0))
-  have hS0 : circleMeasure S = 0 := measure_union_null
-    (measure_eq_zero_iff_ae_notMem.2 hF0) circleMeasure_im_eq_zero
-  have hSn : ∀ θ, -θ ∈ S ↔ θ ∈ S := fun θ ↦ by
-    have h1 : (fourier 1 (-θ) : ℂ) = conj (fourier 1 θ : ℂ) := by
-      rw [← fourier_neg]; simp [fourier_apply]
-    simp only [hS, Set.mem_union, Set.mem_ofPred_eq, h1, hFc, Complex.conj_im, neg_eq_zero,
-      map_eq_zero]
-  have hSne : ∀ θ ∉ S, F θ ≠ 0 := fun θ hθ h0 ↦ hθ (Or.inl h0)
-  have hSim : ∀ θ, (fourier 1 θ : ℂ).im = 0 → θ ∈ S := fun θ hθ ↦ Or.inr hθ
-  -- the characteristics of the filter and of its inverse
-  set T₁ : UnitAddCircle → ℂ := fun θ ↦ if θ ∈ S then 1 else F θ with hT₁
+  obtain ⟨S, hSm, hS0, hSn, hSne, hSim⟩ := exists_exceptionalSet hFm hFc hF0
+  -- the characteristic of the inverse filter
   set T₂ : UnitAddCircle → ℂ := fun θ ↦ if θ ∈ S then 1 else (F θ)⁻¹ with hT₂
-  have hT₁m : Measurable T₁ := Measurable.ite hSm measurable_const hFm
   have hT₂m : Measurable T₂ := Measurable.ite hSm measurable_const hFm.inv
   have hae : ∀ᵐ θ ∂circleMeasure, θ ∉ S := measure_eq_zero_iff_ae_notMem.1 hS0
-  have hl₁ : (fun θ ↦ log ‖T₁ θ‖) =ᵐ[circleMeasure] fun θ ↦ log ‖F θ‖ := by
-    filter_upwards [hae] with θ hθ
-    simp [hT₁, hθ]
   have hl₂ : (fun θ ↦ log ‖T₂ θ‖) =ᵐ[circleMeasure] fun θ ↦ -log ‖F θ‖ := by
     filter_upwards [hae] with θ hθ
     simp [hT₂, hθ]
-  have hm₁ : meanLog T₁ = meanLog F := integral_congr_ae hl₁
   have hm₂ : meanLog T₂ = -meanLog F := (integral_congr_ae hl₂).trans (integral_neg _)
   have hself := hasSymbol_self (ν := ν) h hx
   have hbound : MemLp (fun θ ↦ 1 + ‖F θ‖) 2 ν := (memLp_const (1 : ℝ)).add hFL.norm
@@ -445,27 +517,12 @@ theorem tendsto_diffEntropy_of_hasSymbol (h : IsShiftAction σ μ) (hx : MemLp x
     intro N hN
     have hN' : (0 : ℝ) < N := by exact_mod_cast hN
     refine le_of_forall_pos_le_add fun ε hε ↦ ?_
-    have h1 : ∃ᶠ n : ℕ in atTop, H - ε ≤ diffEntropy (p n) / n :=
-      ((hH.eventually (lt_mem_nhds (sub_lt_self H hε))).mono fun n hn ↦ hn.le).frequently
-    have h2 := le_diffEntropy_of_hasSymbol h hx hν hp hq measurable_const hFm hself hy hT₁m
-      (fun θ ↦ by
-        by_cases hθ : θ ∈ S
-        · simp [hT₁, hθ]
-        · simpa [hT₁, hθ] using hSne θ hθ)
-      (fun θ ↦ by
-        by_cases hθ : θ ∈ S
-        · simp [hT₁, hθ, (hSn θ).2 hθ]
-        · simp [hT₁, hθ, mt (hSn θ).1 hθ, hFc])
-      (fun θ hθ ↦ by simp [hT₁, hSim θ hθ])
-      (by
-        refine hbound.mono (hT₁m.mul measurable_const).aestronglyMeasurable (ae_of_all _ fun θ ↦ ?_)
-        rw [mul_one, Real.norm_eq_abs, abs_of_nonneg (by positivity)]
-        by_cases hθ : θ ∈ S
-        · simp [hT₁, hθ]
-        · simp [hT₁, hθ])
-      (hlog.congr hl₁.symm) hSm hS0 hSn (fun θ hθ ↦ by simp [hT₁, hθ]) h1 hN
-    rw [hm₁] at h2
-    have h3 : H - ε + meanLog F ≤ diffEntropy (q N) / N := by
+    have h1 : ∃ᶠ n : ℕ in atTop, H - ε / 2 ≤ diffEntropy (p n) / n :=
+      ((hH.eventually (lt_mem_nhds (sub_lt_self H (half_pos hε)))).mono fun n hn ↦ hn.le).frequently
+    obtain ⟨y', hy'm, hy'L, hsing, hbound⟩ :=
+      exists_hasGaussBound_output h hx hν hp hFm hFc hy hF0 hlog h1 (half_pos hε)
+    have h2 := hbound.le_diffEntropy_add h hy'L hy'm (hy.eLpNorm_eq hν h hx).1 hsing hq hN
+    have h3 : H - ε / 2 + (meanLog F - ε / 2) ≤ diffEntropy (q N) / N := by
       rw [le_div_iff₀ hN']; linarith
     linarith
   -- upper bound, by the inverse filter

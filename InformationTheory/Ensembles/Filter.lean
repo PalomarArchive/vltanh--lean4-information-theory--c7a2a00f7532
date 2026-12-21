@@ -119,7 +119,8 @@ theorem fourierCoeff_liftIoc_eq_impulseResponse (R : ℝ → ℂ) (n : ℤ) :
 
 /-- The coefficients of the symmetric partial sums of a filter, on the powers of the shift. -/
 noncomputable def filterPartial (h : ℤ → ℝ) (M : ℕ) : ℤ →₀ ℝ :=
-  Finsupp.onFinset (Finset.Icc (-(M : ℤ)) M) (fun j ↦ if j ∈ Finset.Icc (-(M : ℤ)) M then h (-j) else 0)
+  Finsupp.onFinset (Finset.Icc (-(M : ℤ)) M)
+    (fun j ↦ if j ∈ Finset.Icc (-(M : ℤ)) M then h (-j) else 0)
     fun j hj ↦ by
       by_contra hcon
       simp [hcon] at hj
@@ -421,8 +422,43 @@ theorem exists_output [IsProbabilityMeasure P] (hX : ∀ k, Measurable (X k))
   filter_upwards [(eLpNorm_eq_zero_iff two_ne_zero).1 h3] with ω hω
   exact sub_eq_zero.1 hω
 
-/-- The data of a filtered sequence on the space of input sequences: the block densities of the
-input and of the output, a spectral measure of the input, and the symbol of the output. -/
+/-- The output of a filter on the space of input sequences: a variable `ζ`, whose shifts have the
+law of the output, a spectral measure of the input, and the symbol of `ζ`. -/
+theorem exists_pathOutput [IsProbabilityMeasure P] {R : ℝ → ℂ}
+    (hX : ∀ k, Measurable (X k)) (hstat : IsStationarySequence X P)
+    (h₂ : Integrable (fun ω ↦ X 0 ω ^ 2) P)
+    (hR : MemLp R 2 (volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))))
+    (hRconj : ∀ ν, R (-ν) = (starRingEnd ℂ) (R ν))
+    (hZ : IsFilterOutput (fun j ↦ (impulseResponse R j).re) X Z P) :
+    ∃ (ζ : (ℤ → ℝ) → ℝ) (ν : Measure UnitAddCircle) (F : UnitAddCircle → ℂ), Measurable ζ ∧
+      (∀ n, (sampleLaw X P).map (orbitBlock (pathShift 1) ζ n) = P.map (sampleBlock Z n)) ∧
+      IsFiniteMeasure ν ∧
+      IsSpectralMeasure pathShift (fun ω : ℤ → ℝ ↦ ω 0) (sampleLaw X P) ν ∧ Measurable F ∧
+      (∀ θ, F (-θ) = (starRingEnd ℂ) (F θ)) ∧
+      F =ᵐ[circleMeasure] AddCircle.liftIoc (1 : ℝ) (-1 / 2) R ∧
+      HasSymbol pathShift (fun ω : ℤ → ℝ ↦ ω 0) (sampleLaw X P) ν ζ F := by
+  have : IsProbabilityMeasure (sampleLaw X P) := inferInstanceAs (IsProbabilityMeasure (P.map _))
+  have hx := memLp_coord hX h₂
+  have hσ := isShiftAction_pathShift hstat
+  have hπ := measurePreserving_path (P := P) hX
+  obtain ⟨ζ, hζm, hζL, hζlim, hZζ⟩ := exists_output hX hstat h₂ hZ
+  obtain ⟨ν, hνf, hν⟩ := exists_spectralMeasure hσ hx
+  obtain ⟨F, hFm, hFc, hFR, hFs⟩ := exists_symbol_of_tendsto hσ hx hν hζL hζlim
+    (tendsto_trigPoly_filterPartial hR hRconj).2
+  refine ⟨ζ, ν, F, hζm, fun n ↦ ?_, hνf, hν, hFm, hFc, hFR, hFs⟩
+  have hm : Measurable (orbitBlock (pathShift 1) ζ n) :=
+    Measurable.of_eval fun i ↦ hζm.comp ((measurable_pathShift 1).iterate i)
+  rw [sampleLaw, Measure.map_map hm hπ.measurable]
+  refine Measure.map_congr ?_
+  have h1 : ∀ᵐ ω ∂P, ∀ k, Z k ω = ζ (pathShift k fun k ↦ X k ω) := ae_all_iff.2 hZζ
+  filter_upwards [h1] with ω hω
+  ext i
+  simp only [Function.comp_apply, orbitBlock, sampleBlock]
+  rw [hσ.iterate, hω]
+
+/-- The data of a filtered sequence on the space of input sequences, when the output has block
+densities `q n` of finite entropy: the variable, the spectral measure and the symbol of
+`exists_pathOutput`, and block densities of the variable. -/
 theorem exists_pathModel [IsProbabilityMeasure P] {q : (n : ℕ) → (Fin n → ℝ) → ℝ} {R : ℝ → ℂ}
     (hX : ∀ k, Measurable (X k)) (hstat : IsStationarySequence X P)
     (h₂ : Integrable (fun ω ↦ X 0 ω ^ 2) P)
@@ -439,27 +475,11 @@ theorem exists_pathModel [IsProbabilityMeasure P] {q : (n : ℕ) → (Fin n → 
       F =ᵐ[circleMeasure] AddCircle.liftIoc (1 : ℝ) (-1 / 2) R ∧
       HasSymbol pathShift (fun ω : ℤ → ℝ ↦ ω 0) (sampleLaw X P) ν ζ F := by
   have : IsProbabilityMeasure (sampleLaw X P) := inferInstanceAs (IsProbabilityMeasure (P.map _))
-  have hx := memLp_coord hX h₂
-  have hσ := isShiftAction_pathShift hstat
-  have hπ := measurePreserving_path (P := P) hX
-  obtain ⟨ζ, hζm, hζL, hζlim, hZζ⟩ := exists_output hX hstat h₂ hZ
-  obtain ⟨ν, hνf, hν⟩ := exists_spectralMeasure hσ hx
-  obtain ⟨F, hFm, hFc, hFR, hFs⟩ := exists_symbol_of_tendsto hσ hx hν hζL hζlim
-    (tendsto_trigPoly_filterPartial hR hRconj).2
-  -- the block densities of the output
-  have hb : ∀ n, IsDensityOf (q n) (orbitBlock (pathShift 1) ζ n) (sampleLaw X P) volume := by
-    intro n
-    refine ⟨(hq n).1, (hq n).2.1, ?_⟩
-    have hm : Measurable (orbitBlock (pathShift 1) ζ n) :=
-      Measurable.of_eval fun i ↦ hζm.comp ((measurable_pathShift 1).iterate i)
-    rw [← (hq n).2.2, sampleLaw, Measure.map_map hm hπ.measurable]
-    refine Measure.map_congr ?_
-    have h1 : ∀ᵐ ω ∂P, ∀ k, Z k ω = ζ (pathShift k fun k ↦ X k ω) := ae_all_iff.2 hZζ
-    filter_upwards [h1] with ω hω
-    ext i
-    simp only [Function.comp_apply, orbitBlock, sampleBlock]
-    rw [hσ.iterate, hω]
-  obtain ⟨q', hq', -, hqe⟩ := HasBlockDensities.exists_isOrbitDensity (hσ.preserving 1) hζm hb hqint
+  obtain ⟨ζ, ν, F, hζm, hζZ, hνf, hν, hFm, hFc, hFR, hFs⟩ :=
+    exists_pathOutput hX hstat h₂ hR hRconj hZ
+  obtain ⟨q', hq', -, hqe⟩ := HasBlockDensities.exists_isOrbitDensity
+    ((isShiftAction_pathShift hstat).preserving 1) hζm
+    (fun n ↦ ⟨(hq n).1, (hq n).2.1, (hζZ n).trans (hq n).2.2⟩) hqint
   exact ⟨ζ, q', ν, F, hνf, hν, hq', hqe, hFm, hFc, hFR, hFs⟩
 
 end PathSpace
@@ -693,7 +713,8 @@ theorem ae_comp_mul_band {W : ℝ} (hW : 0 < W) {p : ℝ → Prop} :
   have h2W : 2 * W ≠ 0 := by positivity
   have h1 := (MeasurableEquiv.mulLeft₀ (2 * W) h2W).measurableEmbedding.ae_map_iff (p := p)
     (μ := volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2)))
-  have h2 : (volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))).map (MeasurableEquiv.mulLeft₀ (2 * W) h2W) =
+  have h2 : (volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))).map
+      (MeasurableEquiv.mulLeft₀ (2 * W) h2W) =
       ENNReal.ofReal (2 * W)⁻¹ • volume.restrict (Set.Ioc (-W) W) := map_mul_band hW
   rw [h2, Measure.ae_ennreal_smul_measure_iff (ENNReal.ofReal_pos.2 (by positivity)).ne'] at h1
   exact h1.symm
