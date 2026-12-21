@@ -1,6 +1,11 @@
 module
 
 public import InformationTheory.ContinuousChannel.AdditiveNoise
+public import InformationTheory.ContinuousChannel.CodingConverse
+public import InformationTheory.ContinuousChannel.CodingFeinstein
+public import InformationTheory.ContinuousChannel.CodingMemoryless
+public import InformationTheory.ContinuousChannel.CodingRandom
+public import InformationTheory.ContinuousChannel.CodingSpectral
 public import Mathlib.MeasureTheory.Measure.LogLikelihoodRatio
 public import Mathlib.Probability.HasLaw
 public import Mathlib.Probability.Independence.Basic
@@ -56,6 +61,8 @@ the frequency of errors at most `ε`, then `lim_{ε → 0} lim_{T → ∞} log M
   with a spectral density.
 * `InformationTheory.sum_sq_lt_iff_prod_gaussianPDFReal_lt`: minimum distance is maximum
   likelihood for white Gaussian noise.
+* `InformationTheory.eventually_le_avgErrorProb_whiteNoise`: the strong converse for white
+  Gaussian noise.
 * `InformationTheory.ae_tendsto_log_maxGoodPrefix`: random codes.
 -/
 
@@ -114,7 +121,21 @@ theorem exists_pos_le_avgErrorProb_of_hasCapacityPerTime {b : ℝ → ℝ} (hb :
       exp (R * T) ≤ M → (∀ m, MeasurableSet (code.decodingSet m)) →
       ∑ m, ∑ i, b (code.codeword m i) ≤ M * (⌊2 * W * T⌋₊ * β) →
       ENNReal.ofReal δ ≤ code.avgErrorProb (κ ⌊2 * W * T⌋₊) := by
-  sorry
+  obtain ⟨δ, hδ, h⟩ := exists_pos_le_error_of_hasCapacityPerTime hC hR
+  refine ⟨δ, hδ, ?_⟩
+  filter_upwards [h] with T hT M code hM hD hcost
+  have hM0 : 0 < M := by exact_mod_cast (exp_pos _).trans_le hM
+  have hu := isProbabilityMeasure_uniformMessage hM0
+  have hc : Measurable code.codeword := measurable_of_countable _
+  have hb' : Measurable fun x : Fin ⌊2 * W * T⌋₊ → ℝ ↦ ∑ i, b (x i) :=
+    Finset.measurable_sum _ fun i _ ↦ hb.comp (measurable_pi_apply i)
+  refine hT M code.codeword code.decodingSet hM hD code.pairwise_disjoint
+    ⟨inferInstance, ?_, ?_⟩
+  · rw [integrable_map_measure hb'.aestronglyMeasurable hc.aemeasurable]
+    exact .of_finite
+  · rw [integral_map hc.aemeasurable hb'.aestronglyMeasurable, integral_uniformMessage,
+      div_le_iff₀ (by exact_mod_cast hM0)]
+    exact hcost.trans_eq (mul_comm _ _)
 
 /-- **The coding theorem under information stability** (Feinstein's lemma, Feinstein 1954; in the
 form of Verdú and Han 1994). Let the signals `A n` be allowed as codewords, and let the channels be
@@ -136,7 +157,24 @@ theorem eventually_exists_channelCode_of_informationStable {A : (n : ℕ) → Se
       exp (R * T) ≤ M ∧ (∀ m, MeasurableSet (code.decodingSet m)) ∧
       (∀ m, code.codeword m ∈ A ⌊2 * W * T⌋₊) ∧
       code.maxErrorProb (κ ⌊2 * W * T⌋₊) ≤ ENNReal.ofReal ε := by
-  sorry
+  have hne : ∀ᶠ n in atTop, (A n).Nonempty := by
+    obtain ⟨μ, hμ, hμA, -⟩ := hstab (C - 1) (by linarith)
+    filter_upwards [hμA.eventually_lt_const one_pos] with n hn
+    by_contra hemp
+    rw [Set.not_nonempty_iff_eq_empty.1 hemp, Set.compl_empty, measure_univ] at hn
+    exact lt_irrefl _ hn
+  have h := eventually_exists_codewords_of_testSet (κ := κ) hW hne (fun R' hR0 hR' ↦ by
+    obtain ⟨μ, hμ, hμA, hac, hlim⟩ := hstab R' hR'
+    refine ⟨μ, hμ, hμA, fun n ↦ {z | R' / (2 * W) * n <
+      llr (μ n ⊗ₘ κ n) ((μ n).prod (κ n ∘ₘ μ n)) z}, fun n ↦ ?_, fun n ↦ ?_, ?_⟩
+    · exact measurableSet_lt measurable_const (measurable_llr _ _)
+    · exact ae_comp_section_llr_le _ (μ n) (Measure.fst_compProd _ _) _ (hac n) (by positivity)
+    · refine hlim.congr fun n ↦ ?_
+      congr 1
+      ext z
+      simp [not_lt]) hR hε
+  filter_upwards [h] with T ⟨M, c, D, h1, h2, h3, h4, h5⟩
+  exact ⟨M, ⟨c, D, h3⟩, h1, h2, h4, iSup_le h5⟩
 
 end General
 
@@ -158,7 +196,22 @@ theorem eventually_exists_channelCode_of_lt (hκ : ∀ n, IsMemorylessKernel κ�
       exp (R * T) ≤ M ∧ (∀ m, MeasurableSet (code.decodingSet m)) ∧
       (∀ m, ∑ i, b (code.codeword m i) ≤ ⌊2 * W * T⌋₊ * β) ∧
       code.maxErrorProb (κ ⌊2 * W * T⌋₊) ≤ ENNReal.ofReal ε := by
-  sorry
+  have hmk : ∀ n, IsMarkovKernel (κ n) := fun n ↦ ⟨fun x ↦ by rw [hκ n x]; infer_instance⟩
+  obtain ⟨x₀, hx₀⟩ := hβ
+  have h := eventually_exists_codewords_of_testSet (κ := κ) (C := 2 * W * c)
+    (A := fun n ↦ {x | ∑ i, b (x i) ≤ n * β}) hW
+    (Eventually.of_forall fun n ↦ ⟨fun _ ↦ x₀, by
+      change ∑ _i : Fin n, b x₀ ≤ n * β
+      rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
+      gcongr⟩)
+    (fun R' hR0 hR' ↦ exists_testSet_of_isMemorylessKernel hκ hb (hc ▸ ENNReal.ofReal_ne_top)
+      (by positivity) (by
+        rw [hc]
+        have h1 : R' / (2 * W) < c := by rw [div_lt_iff₀ (by positivity)]; linarith
+        exact (ENNReal.ofReal_lt_ofReal_iff ((by positivity : 0 < R' / (2 * W)).trans h1)).2 h1))
+    hR hε
+  filter_upwards [h] with T ⟨M, c, D, h1, h2, h3, h4, h5⟩
+  exact ⟨M, ⟨c, D, h3⟩, h1, h2, h4, iSup_le h5⟩
 
 /-- **The converse of the coding theorem for memoryless channels.** For a memoryless channel whose
 capacity per sample under the cost `b(x) ≤ β` is `c`, at a rate `R > 2Wc` the frequency of errors
@@ -173,7 +226,21 @@ theorem exists_pos_le_avgErrorProb_of_lt (hκ : ∀ n, IsMemorylessKernel κ₁ 
       exp (R * T) ≤ M → (∀ m, MeasurableSet (code.decodingSet m)) →
       ∑ m, ∑ i, b (code.codeword m i) ≤ M * (⌊2 * W * T⌋₊ * β) →
       ENNReal.ofReal δ ≤ code.avgErrorProb (κ ⌊2 * W * T⌋₊) := by
-  sorry
+  have hmk : ∀ n, IsMarkovKernel (κ n) := fun n ↦ ⟨fun x ↦ by rw [hκ n x]; infer_instance⟩
+  by_cases hβ : ∃ x, b x ≤ β
+  · exact exists_pos_le_avgErrorProb_of_hasCapacityPerTime hb hW
+      (hasCapacityPerTime_of_isMemorylessKernel hκ hb hβ hc hc₀ hW) hR
+  · push Not at hβ
+    refine ⟨1, one_pos, ?_⟩
+    filter_upwards [(tendsto_floor_two_mul_mul_atTop hW).eventually_gt_atTop 0] with T hT M code hM
+      _ hcost
+    have hM0 : 0 < M := by exact_mod_cast (exp_pos _).trans_le hM
+    refine absurd hcost (not_le.2 ?_)
+    have : Nonempty (Fin M) := ⟨⟨0, hM0⟩⟩
+    have : Nonempty (Fin ⌊2 * W * T⌋₊) := ⟨⟨0, hT⟩⟩
+    calc (M : ℝ) * (⌊2 * W * T⌋₊ * β) = ∑ _m : Fin M, ∑ _i : Fin ⌊2 * W * T⌋₊, β := by simp
+      _ < _ := Finset.sum_lt_sum_of_nonempty Finset.univ_nonempty fun m _ ↦
+        Finset.sum_lt_sum_of_nonempty Finset.univ_nonempty fun i _ ↦ hβ _
 
 end Memoryless
 
@@ -188,9 +255,9 @@ power `P`: for every rate `R < C` and `ε > 0`, for all large `T`, there is a co
 samples of the time `T` with at least `exp (RT)` codewords, each of mean squared sample at most
 `P`, measurable decoding sets and maximal error probability at most `ε`. Proof: Gaussian inputs
 with the water-filling spectrum for a power `P' < P` are information stable, the information
-density being a sum of two quadratic forms in Gaussian vectors of variance `O(n)` whose mean per
-sample tends to the capacity for `P'` (Szegő's limit theorem); the capacity is continuous in the
-power. -/
+density being, in the coordinates of the eigenvectors of the covariance of the noise, a sum of `n`
+independent terms of bounded variance; its mean is within `n (P - P') / 2P'` of the capacity of the
+block for the power `P`. -/
 theorem eventually_exists_channelCode_spectralGaussian {Z : ℤ → Ω → ℝ} {S : ℝ → ℝ}
     (hS₀ : ∀ ν, 0 ≤ S ν) (hSpos : ∀ᵐ ν ∂(volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))), 0 < S ν)
     (hS : IntervalIntegrable S volume (-1 / 2) (1 / 2))
@@ -205,7 +272,100 @@ theorem eventually_exists_channelCode_spectralGaussian {Z : ℤ → Ω → ℝ} 
       (∀ m, ∑ i, code.codeword m i ^ 2 ≤ ⌊2 * W * T⌋₊ * P) ∧
       code.maxErrorProb (additiveNoiseKernel (prob.map (sampleBlock Z ⌊2 * W * T⌋₊))) ≤
         ENNReal.ofReal ε := by
-  sorry
+  set A : (n : ℕ) → Set (Fin n → ℝ) := fun n ↦ {x | ∑ i, x i ^ 2 ≤ n * P} with hA
+  have h2W : 0 < 2 * W := by positivity
+  have h := eventually_exists_codewords_of_testSet
+    (κ := fun n ↦ additiveNoiseKernel (prob.map (sampleBlock Z n))) (C := C) (A := A) hW
+    (Eventually.of_forall fun n ↦ ⟨0, by
+      change ∑ i : Fin n, (0 : Fin n → ℝ) i ^ 2 ≤ n * P
+      simp only [Pi.zero_apply, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow,
+        Finset.sum_const_zero]
+      positivity⟩)
+    (fun R' hR0 hR' ↦ by
+      set r := R' / (2 * W) with hr
+      set ρ := (C / (2 * W) - r) / 4 with hρ
+      have hr0 : 0 < r := by positivity
+      have hρ0 : 0 < ρ := by
+        have : r < C / (2 * W) := (div_lt_div_iff_of_pos_right h2W).2 hR'
+        simp only [hρ]; linarith
+      set P' := P / (1 + 2 * ρ) with hP'
+      have hP'0 : 0 < P' := by positivity
+      have hPP' : P = P' * (1 + 2 * ρ) := by simp only [hP']; field_simp
+      have hP'P : P' < P := by rw [hPP']; nlinarith
+      have hgap : (P - P') / (2 * P') = ρ := by
+        rw [div_eq_iff (by positivity)]
+        linarith
+      set K₂ := (P' + spectralCovariance S 0) * P' * gaussianFourthMoment with hK₂
+      -- the input laws and the test sets, block by block
+      have hblock : ∀ n : ℕ, ∃ (μ : Measure (Fin n → ℝ))
+          (B : Set ((Fin n → ℝ) × (Fin n → ℝ))), IsProbabilityMeasure μ ∧ MeasurableSet B ∧
+          (∀ x, (additiveNoiseKernel (prob.map (sampleBlock Z n)) ∘ₘ μ) (Prod.mk x ⁻¹' B) ≤
+            ENNReal.ofReal (exp (-(r * n)))) ∧
+          (0 < n → μ (A n)ᶜ ≤ ENNReal.ofReal (n * K₂ / (n * (P - P')) ^ 2) ∧
+            (ENNReal.ofReal (n * (C / (2 * W) - ρ)) ≤
+              channelCapacity (additiveNoiseKernel (prob.map (sampleBlock Z n)))
+                (powerConstraint n P) →
+              (μ ⊗ₘ additiveNoiseKernel (prob.map (sampleBlock Z n))) Bᶜ ≤
+                ENNReal.ofReal (n * gaussianFourthMoment / (n * ρ) ^ 2))) := by
+        intro n
+        rcases Nat.eq_zero_or_pos n with rfl | hn
+        · exact ⟨Measure.dirac 0, ∅, inferInstance, .empty, by simp, fun h ↦ absurd h (lt_irrefl _)⟩
+        have hn' : (0 : ℝ) < n := by exact_mod_cast hn
+        obtain ⟨μ, L, hμ, hcap, hpow, htest⟩ := exists_testSet_gaussian hn
+          (posDef_spectralToeplitz hS₀ hSpos hS n) (hq n).2.2 hP'0 hP'P
+        obtain ⟨B, hB, hsec, hjoint⟩ := htest (r * n)
+        have htr : (spectralToeplitz S n).trace / n = spectralCovariance S 0 := by
+          simp only [Matrix.trace, Matrix.diag, spectralToeplitz, sub_self, Finset.sum_const,
+            Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
+          field_simp
+        rw [htr] at hpow
+        refine ⟨μ, B, hμ, hB, hsec, fun _ ↦ ⟨hpow, fun hlow ↦ hjoint (n * ρ) (by positivity) ?_⟩⟩
+        have h1 := hlow.trans hcap
+        rw [hgap] at h1
+        have h2 : 0 < n * (C / (2 * W) - ρ) := by
+          refine mul_pos hn' ?_
+          have : C / (2 * W) = r + 4 * ρ := by simp only [hρ]; ring
+          rw [this]; linarith
+        have h3 := (ENNReal.ofReal_le_ofReal_iff'.1 h1).resolve_right (not_le.2 h2)
+        have h4 : C / (2 * W) = r + 4 * ρ := by simp only [hρ]; ring
+        rw [h4] at h3
+        nlinarith
+      choose μ B hμ hB hsec hrest using hblock
+      refine ⟨μ, hμ, ?_, B, hB, fun n ↦ Eventually.of_forall (hsec n), ?_⟩
+      · have hlim := ENNReal.tendsto_ofReal
+          (tendsto_natCast_mul_div_sq K₂ (sub_pos.2 hP'P))
+        rw [ENNReal.ofReal_zero] at hlim
+        refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hlim
+          (Eventually.of_forall fun _ ↦ zero_le) ?_
+        filter_upwards [eventually_gt_atTop 0] with n hn
+        exact (hrest n hn).1
+      · have hlim := ENNReal.tendsto_ofReal
+          (tendsto_natCast_mul_div_sq gaussianFourthMoment hρ0)
+        rw [ENNReal.ofReal_zero] at hlim
+        refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds hlim
+          (Eventually.of_forall fun _ ↦ zero_le) ?_
+        -- the capacity of `n` samples is at least `n (C / 2W - ρ)` for large `n`
+        have hT : Tendsto (fun n : ℕ ↦ (n : ℝ) / (2 * W)) atTop atTop :=
+          tendsto_natCast_atTop_atTop.atTop_div_const h2W
+        have hC0 : 0 < C := hR0.trans hR'
+        have hlt : ENNReal.ofReal (C - 2 * W * ρ) < ENNReal.ofReal C :=
+          (ENNReal.ofReal_lt_ofReal_iff hC0).2 (by have := mul_pos h2W hρ0; linarith)
+        filter_upwards [eventually_gt_atTop 0, (hC.2.comp hT).eventually_const_lt hlt] with n hn h1
+        refine (hrest n hn).2 ?_
+        have hn' : (0 : ℝ) < n := by exact_mod_cast hn
+        have hfl : ⌊2 * W * ((n : ℝ) / (2 * W))⌋₊ = n := by
+          rw [mul_div_cancel₀ _ h2W.ne', Nat.floor_natCast]
+        simp only [Function.comp_apply] at h1
+        rw [hfl] at h1
+        have hT0 : 0 < (n : ℝ) / (2 * W) := by positivity
+        have h2 := (ENNReal.lt_div_iff_mul_lt (Or.inl (ENNReal.ofReal_pos.2 hT0).ne')
+          (Or.inl ENNReal.ofReal_ne_top)).1 h1
+        rw [← ENNReal.ofReal_mul' hT0.le] at h2
+        refine le_trans (le_of_eq ?_) h2.le
+        congr 1
+        field_simp) hR hε
+  filter_upwards [h] with T ⟨M, c, D, h1, h2, h3, h4, h5⟩
+  exact ⟨M, ⟨c, D, h3⟩, h1, h2, h4, iSup_le h5⟩
 
 end Spectral
 
@@ -230,7 +390,78 @@ theorem sum_sq_lt_iff_prod_gaussianPDFReal_lt {N : ℝ} (hN : 0 < N) (y c c' : F
     ∑ i, (y i - c i) ^ 2 < ∑ i, (y i - c' i) ^ 2 ↔
       ∏ i, gaussianPDFReal 0 N.toNNReal (y i - c' i) <
         ∏ i, gaussianPDFReal 0 N.toNNReal (y i - c i) := by
-  sorry
+  have hv : (0 : ℝ) < (N.toNNReal : ℝ) := by rwa [Real.coe_toNNReal _ hN.le]
+  have h : ∀ c : Fin n → ℝ, ∏ i, gaussianPDFReal 0 N.toNNReal (y i - c i) =
+      (√(2 * π * N.toNNReal))⁻¹ ^ n * exp (-(1 / (2 * N.toNNReal)) * ∑ i, (y i - c i) ^ 2) := by
+    intro c
+    simp only [gaussianPDFReal, Finset.prod_mul_distrib, Finset.prod_const, Finset.card_univ,
+      Fintype.card_fin, ← exp_sum, Finset.mul_sum]
+    congr 2
+    exact Finset.sum_congr rfl fun i _ ↦ by ring
+  have hK : 0 < (√(2 * π * N.toNNReal))⁻¹ ^ n := by positivity
+  rw [h, h, mul_lt_mul_iff_right₀ hK, exp_lt_exp, neg_mul, neg_mul, neg_lt_neg_iff,
+    mul_lt_mul_iff_right₀ (by positivity)]
+
+/-- **The strong converse for white Gaussian noise** (Shannon 1959): at a rate `R` above
+`W log ((P + N) / N)` the frequency of errors tends to `1`, uniformly over the codes of `⌊2WT⌋`
+samples with at least `exp (RT)` codewords, each of mean squared sample at most `P`. Proof: the
+probabilities of correct decoding are compared with those under white Gaussian noise of power
+`P + N`, whose sum is at most `1`; the likelihood ratio at the codeword sent is bounded by
+Chebyshev's inequality. -/
+theorem eventually_le_avgErrorProb_whiteNoise {P N W : ℝ} (hP : 0 ≤ P) (hN : 0 < N) (hW : 0 < W)
+    {R : ℝ} (hR : W * log ((P + N) / N) < R) {η : ℝ} (hη : 0 < η) :
+    ∀ᶠ T in atTop, ∀ (M : ℕ)
+      (code : ChannelCode (Fin ⌊2 * W * T⌋₊ → ℝ) (Fin ⌊2 * W * T⌋₊ → ℝ) M),
+      exp (R * T) ≤ M → (∀ m, MeasurableSet (code.decodingSet m)) →
+      (∀ m, ∑ i, code.codeword m i ^ 2 ≤ ⌊2 * W * T⌋₊ * P) →
+      ENNReal.ofReal (1 - η) ≤
+        code.avgErrorProb (additiveNoiseKernel (whiteNoise ⌊2 * W * T⌋₊ N)) := by
+  have h2W : 0 < 2 * W := by positivity
+  set c := 1 / 2 * log ((P + N) / N) with hc
+  have hlog : 0 ≤ log ((P + N) / N) := log_nonneg (by rw [le_div_iff₀ hN]; linarith)
+  have hR0 : 0 < R := (mul_nonneg hW.le hlog).trans_lt hR
+  set δ := (R / (2 * W) - c) / 2 with hδ
+  have hδ0 : 0 < δ := by
+    have : c < R / (2 * W) := by
+      rw [lt_div_iff₀ h2W]; simp only [hc]; linarith
+    simp only [hδ]; linarith
+  have hfl := tendsto_floor_two_mul_mul_atTop hW
+  have hlim1 := (tendsto_natCast_mul_div_sq (2 + gaussianFourthMoment) hδ0).comp hfl
+  have hlim2 : Tendsto (fun n : ℕ ↦ exp (-(δ * n))) atTop (𝓝 0) :=
+    tendsto_exp_neg_atTop_nhds_zero.comp (tendsto_natCast_atTop_atTop.const_mul_atTop hδ0)
+  filter_upwards [hlim1.eventually_lt_const (half_pos hη),
+    (hlim2.comp hfl).eventually_lt_const (half_pos hη), hfl.eventually_gt_atTop 0,
+    eventually_ge_atTop 0] with T h1 h2 hn hT M code hM hD hpow
+  simp only [Function.comp_apply] at h1 h2
+  have hn' : (0 : ℝ) < ⌊2 * W * T⌋₊ := by exact_mod_cast hn
+  have hM0' : (0 : ℝ) < M := (exp_pos _).trans_le hM
+  have hM0 : 0 < M := by exact_mod_cast hM0'
+  have hnT : (⌊2 * W * T⌋₊ : ℝ) ≤ 2 * W * T := Nat.floor_le (by positivity)
+  set γ := (⌊2 * W * T⌋₊ : ℝ) / 2 * log ((P + N) / N) + ⌊2 * W * T⌋₊ * δ with hγ
+  refine ofReal_one_sub_le_error_of_sum_correct_le _ hM0 hD hη.le ?_
+  refine (whiteNoise_sum_correct_le hP hN code.codeword hD code.pairwise_disjoint γ).trans ?_
+  have h3 : ∑ m, additiveNoiseKernel (whiteNoise ⌊2 * W * T⌋₊ N) (code.codeword m)
+      {y | γ ≤ whiteInfo P N (code.codeword m) y} ≤ ENNReal.ofReal (η / 2 * M) := by
+    calc _ ≤ ∑ _m : Fin M, ENNReal.ofReal (η / 2) := Finset.sum_le_sum fun m _ ↦
+          (whiteNoise_gaussianInfo_ge_le hP hN (hpow m) (mul_pos hn' hδ0)).trans
+            (ENNReal.ofReal_le_ofReal h1.le)
+      _ = _ := by
+          rw [ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_natCast]
+          simp [mul_comm]
+  have h4 : exp γ ≤ η / 2 * M := by
+    have h5 : γ + δ * ⌊2 * W * T⌋₊ ≤ R * T := by
+      calc γ + δ * ⌊2 * W * T⌋₊ = R / (2 * W) * ⌊2 * W * T⌋₊ := by
+            simp only [hγ, hδ, hc]; ring
+        _ ≤ R / (2 * W) * (2 * W * T) := by gcongr
+        _ = R * T := by field_simp
+    calc exp γ = exp (-(δ * ⌊2 * W * T⌋₊)) * exp (γ + δ * ⌊2 * W * T⌋₊) := by
+          rw [← exp_add]; congr 1; ring
+      _ ≤ η / 2 * M := by
+          gcongr
+          exact (exp_le_exp.2 h5).trans hM
+  calc _ ≤ ENNReal.ofReal (η / 2 * M) + ENNReal.ofReal (η / 2 * M) :=
+        add_le_add h3 (ENNReal.ofReal_le_ofReal h4)
+    _ = _ := by rw [← ENNReal.ofReal_add (by positivity) (by positivity)]; congr 1; ring
 
 /-- The largest number `M ≥ 1` such that the first `M` terms of the sequence of codewords `s`,
 decoded by minimum distance, have a frequency of errors at most `ε` through the channel `κ`. -/
@@ -254,7 +485,83 @@ theorem ae_tendsto_log_maxGoodPrefix {Ω : Type*} [MeasurableSpace Ω] {prob : M
         log (maxGoodPrefix (additiveNoiseKernel (whiteNoise ⌊2 * W * T⌋₊ N))
           (fun k ↦ cw ⌊2 * W * T⌋₊ k ω) ε) / T) atTop (𝓝 (g ε))) ∧
       Tendsto g (𝓝[>] 0) (𝓝 (W * log ((P + N) / N))) := by
-  sorry
+  set c := 1 / 2 * log ((P + N) / N) with hc
+  have hc0 : 0 < c := by
+    refine mul_pos (by norm_num) (log_pos ?_)
+    rw [lt_div_iff₀ hN]; linarith
+  have hlaw' : ∀ n k, prob.map (cw n k) = whiteNoise n P := fun n k ↦ (hlaw n k).map_eq
+  have h1 : ∀ᵐ ω ∂prob, ∀ j k : ℕ, ∀ᶠ n : ℕ in atTop, ∀ M : ℕ,
+      M = ⌈exp (n * (c - c / (j + 2)))⌉₊ →
+      (∑ m : Fin M, additiveNoiseKernel (whiteNoise n N) (cw n m ω)
+        (nearestSet (fun k : Fin M ↦ cw n k ω) m)ᶜ) / M ≤ ENNReal.ofReal (1 / (k + 1)) := by
+    refine ae_all_iff.2 fun j ↦ ae_all_iff.2 fun k ↦ ?_
+    refine ae_eventually_random_error_le hP.le hN hcw hind hlaw' (by positivity) ?_ (by positivity)
+    exact div_lt_self hc0 (by have : (0 : ℝ) ≤ j := Nat.cast_nonneg j; linarith)
+  have h2 : ∀ᵐ ω ∂prob, ∀ j k : ℕ, ∀ᶠ n : ℕ in atTop, ∀ M : ℕ,
+      exp (n * (c + c / (j + 2))) ≤ M →
+      ENNReal.ofReal (1 - 1 / (k + 1)) ≤
+        (∑ m : Fin M, additiveNoiseKernel (whiteNoise n N) (cw n m ω)
+          (nearestSet (fun k : Fin M ↦ cw n k ω) m)ᶜ) / M :=
+    ae_all_iff.2 fun j ↦ ae_all_iff.2 fun k ↦ ae_eventually_forall_le_random_error hP.le hN hcw
+      hind hlaw' (by positivity) (by positivity)
+  filter_upwards [h1, h2] with ω hω1 hω2
+  refine ⟨fun _ ↦ W * log ((P + N) / N), fun ε hε ↦ ?_, tendsto_const_nhds⟩
+  set L : ℕ → ℝ := fun n ↦
+    log (maxGoodPrefix (additiveNoiseKernel (whiteNoise n N)) (fun k ↦ cw n k ω) ε) with hL
+  -- the exponent of the largest good prefix, per sample
+  have hbounds : ∀ j : ℕ, ∀ᶠ n : ℕ in atTop,
+      n * (c - c / (j + 2)) ≤ L n ∧ L n ≤ n * (c + c / (j + 2)) := by
+    intro j
+    obtain ⟨k₁, hk₁⟩ := exists_nat_one_div_lt hε.1
+    obtain ⟨k₂, hk₂⟩ := exists_nat_one_div_lt (sub_pos.2 hε.2)
+    filter_upwards [hω1 j k₁, hω2 j k₂] with n h3 h4
+    set G := {M : ℕ | 1 ≤ M ∧ (minDistanceCode fun m : Fin M ↦ cw n m ω).avgErrorProb
+      (additiveNoiseKernel (whiteNoise n N)) ≤ ENNReal.ofReal ε} with hG
+    have hub : ∀ M ∈ G, (M : ℝ) < exp (n * (c + c / (j + 2))) := by
+      intro M hM
+      by_contra hcon
+      have h5 : ENNReal.ofReal (1 - 1 / (k₂ + 1)) ≤ ENNReal.ofReal ε :=
+        (h4 M (not_lt.1 hcon)).trans hM.2
+      rcases ENNReal.ofReal_le_ofReal_iff'.1 h5 with h6 | h6 <;> linarith [hε.1, hε.2]
+    have hbdd : BddAbove G := ⟨⌈exp (n * (c + c / (j + 2)))⌉₊, fun M hM ↦ by
+      have := (hub M hM).le.trans (Nat.le_ceil _)
+      exact_mod_cast this⟩
+    set M₀ := ⌈exp (n * (c - c / (j + 2)))⌉₊ with hM₀
+    have hM₀G : M₀ ∈ G := ⟨Nat.ceil_pos.2 (exp_pos _),
+      (h3 M₀ rfl).trans (ENNReal.ofReal_le_ofReal hk₁.le)⟩
+    have hmem : sSup G ∈ G := Nat.sSup_mem ⟨M₀, hM₀G⟩ hbdd
+    have hpos : (0 : ℝ) < (sSup G : ℕ) := by exact_mod_cast hmem.1
+    change _ ≤ log ((sSup G : ℕ) : ℝ) ∧ log ((sSup G : ℕ) : ℝ) ≤ _
+    refine ⟨(le_log_iff_exp_le hpos).2 ?_, (log_le_iff_le_exp hpos).2 (hub _ hmem).le⟩
+    calc exp (n * (c - c / (j + 2))) ≤ M₀ := Nat.le_ceil _
+      _ ≤ _ := by exact_mod_cast le_csSup hbdd hM₀G
+  have hLlim : Tendsto (fun n : ℕ ↦ L n / n) atTop (𝓝 c) := by
+    rw [Metric.tendsto_atTop']
+    intro η hη
+    obtain ⟨j, hj⟩ := exists_nat_gt (c / η)
+    have hj' : c / (j + 2) < η := by
+      rw [div_lt_iff₀ (by positivity)]
+      rw [div_lt_iff₀ hη] at hj
+      nlinarith
+    obtain ⟨n₀, hn₀⟩ := eventually_atTop.1 (hbounds j)
+    refine ⟨n₀, fun n hn ↦ ?_⟩
+    have hn' : (0 : ℝ) < n := by exact_mod_cast (Nat.zero_le _).trans_lt hn
+    obtain ⟨h5, h6⟩ := hn₀ n hn.le
+    rw [Real.dist_eq, abs_lt]
+    constructor
+    · have : c - c / (j + 2) ≤ L n / n := by rw [le_div_iff₀ hn']; linarith
+      linarith
+    · have : L n / n ≤ c + c / (j + 2) := by rw [div_le_iff₀ hn']; linarith
+      linarith
+  have hfl := tendsto_floor_two_mul_mul_atTop hW
+  have h3 := (hLlim.comp hfl).mul (tendsto_floor_two_mul_mul_div hW)
+  rw [show c * (2 * W) = W * log ((P + N) / N) by simp only [hc]; ring] at h3
+  refine h3.congr' ?_
+  filter_upwards [hfl.eventually_gt_atTop 0] with T hT
+  have hT' : (⌊2 * W * T⌋₊ : ℝ) ≠ 0 := by exact_mod_cast hT.ne'
+  simp only [Function.comp_apply]
+  change L ⌊2 * W * T⌋₊ / _ * _ = L ⌊2 * W * T⌋₊ / T
+  rw [div_mul_div_cancel₀ hT']
 
 end MinimumDistance
 
