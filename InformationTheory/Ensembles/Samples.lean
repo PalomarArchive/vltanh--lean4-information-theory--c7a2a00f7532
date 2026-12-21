@@ -1,6 +1,7 @@
 module
 
 public import InformationTheory.EntropyPower.Basic
+public import InformationTheory.Ensembles.Density
 public import Mathlib.Dynamics.Ergodic.Ergodic
 public import Mathlib.Probability.HasLaw
 public import Mathlib.Order.Filter.AtTopBot.Basic
@@ -62,16 +63,154 @@ def IsStationarySequence (X : ℤ → Ω → ℝ) (P : Measure Ω) : Prop :=
 def IsErgodicSequence (X : ℤ → Ω → ℝ) (P : Measure Ω) : Prop :=
   Ergodic sampleShift (sampleLaw X P)
 
-/-- `p n` is a joint density of the `n` successive samples `X 0, …, X (n - 1)`, for every `n`. -/
+/-- `p n` is a joint density of the `n` successive samples `X 0, …, X (n - 1)`, for every `n`: a
+nonnegative function, measurable up to a Lebesgue null set, such that the law of the samples is
+`p n` times Lebesgue measure. Measurability is part of the meaning: `Measure.withDensity` of a
+nonmeasurable function sees only a measurable function below it. -/
 def HasBlockDensities (X : ℤ → Ω → ℝ) (P : Measure Ω) (p : (n : ℕ) → (Fin n → ℝ) → ℝ) :
     Prop :=
-  ∀ n, (∀ x, 0 ≤ p n x) ∧
+  ∀ n, (∀ x, 0 ≤ p n x) ∧ AEMeasurable (p n) volume ∧
     P.map (sampleBlock X n) = volume.withDensity fun x ↦ ENNReal.ofReal (p n x)
 
 /-- The entropy per sample of the densities `p n` of `n` successive samples is `H`:
 `H(p n) / n → H`. -/
 def HasDiffEntropyRate (p : (n : ℕ) → (Fin n → ℝ) → ℝ) (H : ℝ) : Prop :=
   Tendsto (fun n : ℕ ↦ diffEntropy (p n) / n) atTop (𝓝 H)
+
+theorem HasBlockDensities.isDensityOf {X : ℤ → Ω → ℝ} {P : Measure Ω}
+    {p : (n : ℕ) → (Fin n → ℝ) → ℝ} (h : HasBlockDensities X P p) (n : ℕ) :
+    IsDensityOf (p n) (sampleBlock X n) P volume :=
+  ⟨(h n).1, (h n).2.1, (h n).2.2⟩
+
+theorem measurable_sampleBlock {X : ℤ → Ω → ℝ} (hX : ∀ k, Measurable (X k)) (n : ℕ) :
+    Measurable (sampleBlock X n) :=
+  Measurable.of_eval fun _ ↦ hX _
+
+theorem measurable_sampleShift : Measurable sampleShift :=
+  Measurable.of_eval fun k ↦ measurable_pi_apply (k + 1)
+
+theorem iterate_sampleShift (m : ℕ) (x : ℤ → ℝ) (k : ℤ) :
+    sampleShift^[m] x k = x (k + m) := by
+  induction m generalizing k with
+  | zero => simp
+  | succ m ih =>
+    rw [Function.iterate_succ_apply', sampleShift, ih]
+    congr 1
+    push_cast
+    ring
+
+/-- For a stationary sequence, the samples shifted by `m` have the same joint law as the
+samples. -/
+theorem IsStationarySequence.identDistrib {X : ℤ → Ω → ℝ} {P : Measure Ω}
+    (hX : ∀ k, Measurable (X k)) (hstat : IsStationarySequence X P) (m : ℕ) :
+    IdentDistrib (fun ω (k : ℤ) ↦ X (k + m) ω) (fun ω k ↦ X k ω) P P := by
+  have hm : ∀ a : ℤ, Measurable fun ω (k : ℤ) ↦ X (k + a) ω := fun a ↦
+    Measurable.of_eval fun k ↦ hX _
+  have hm0 : Measurable fun ω (k : ℤ) ↦ X k ω := Measurable.of_eval fun k ↦ hX _
+  refine ⟨(hm m).aemeasurable, hm0.aemeasurable, ?_⟩
+  have h := (hstat.iterate m).map_eq
+  rw [sampleLaw, Measure.map_map (measurable_sampleShift.iterate m) hm0] at h
+  rw [← h]
+  congr 1
+  ext ω k
+  simp [iterate_sampleShift]
+
+section Product
+
+/-- The product of `n` copies of the law of density `f` has the density `x ↦ ∏ᵢ f (xᵢ)`. -/
+theorem pi_withDensity_ofReal (n : ℕ) {f : ℝ → ℝ} (hf : ∀ x, 0 ≤ f x) (hfi : Integrable f) :
+    Measure.pi (fun _ : Fin n ↦ volume.withDensity fun x ↦ ENNReal.ofReal (f x)) =
+      volume.withDensity fun x : Fin n → ℝ ↦ ENNReal.ofReal (∏ i, f (x i)) := by
+  have : IsFiniteMeasure (volume.withDensity fun x ↦ ENNReal.ofReal (f x)) :=
+    isFiniteMeasure_withDensity_ofReal hfi.2
+  refine Measure.pi_eq fun s hs ↦ ?_
+  have hint : Integrable fun x : Fin n → ℝ ↦ ∏ i, (s i).indicator f (x i) :=
+    Integrable.fintype_prod fun i ↦ hfi.indicator (hs i)
+  have hind : ∀ x : Fin n → ℝ, (Set.univ.pi s).indicator
+      (fun x ↦ ENNReal.ofReal (∏ i, f (x i))) x = ENNReal.ofReal (∏ i, (s i).indicator f (x i)) := by
+    intro x
+    by_cases hx : x ∈ Set.univ.pi s
+    · rw [Set.indicator_of_mem hx]
+      congr 1
+      exact Finset.prod_congr rfl fun i _ ↦ (Set.indicator_of_mem (hx i trivial) _).symm
+    · rw [Set.indicator_of_notMem hx]
+      simp only [Set.mem_univ_pi, not_forall] at hx
+      obtain ⟨i, hi⟩ := hx
+      rw [Finset.prod_eq_zero (Finset.mem_univ i) (Set.indicator_of_notMem hi _),
+        ENNReal.ofReal_zero]
+  rw [withDensity_apply _ (MeasurableSet.univ_pi hs),
+    ← lintegral_indicator (MeasurableSet.univ_pi hs)]
+  simp_rw [hind]
+  rw [← ofReal_integral_eq_lintegral_ofReal hint (ae_of_all _ fun x ↦
+      Finset.prod_nonneg fun i _ ↦ Set.indicator_nonneg (fun y _ ↦ hf y) _),
+    integral_fintype_prod_volume_eq_prod, ENNReal.ofReal_prod_of_nonneg fun i _ ↦
+      integral_nonneg fun y ↦ Set.indicator_nonneg (fun y _ ↦ hf y) _]
+  refine Finset.prod_congr rfl fun i _ ↦ ?_
+  rw [withDensity_apply _ (hs i), integral_indicator (hs i),
+    ofReal_integral_eq_lintegral_ofReal hfi.integrableOn (ae_of_all _ hf)]
+
+/-- Independent samples whose common law has the density `f` have the product densities. -/
+theorem hasBlockDensities_of_iIndepFun_withDensity {P : Measure Ω} [IsProbabilityMeasure P]
+    {X : ℤ → Ω → ℝ} {f : ℝ → ℝ} (hf : ∀ x, 0 ≤ f x) (hfm : AEMeasurable f)
+    (hX : ∀ k, Measurable (X k)) (hind : iIndepFun X P)
+    (hlaw : ∀ k, P.map (X k) = volume.withDensity fun x ↦ ENNReal.ofReal (f x)) :
+    HasBlockDensities X P fun _ x ↦ ∏ i, f (x i) := by
+  have hfi : Integrable f := by
+    refine ⟨hfm.aestronglyMeasurable, (hasFiniteIntegral_iff_ofReal (ae_of_all _ hf)).2 ?_⟩
+    have h : (volume.withDensity fun x ↦ ENNReal.ofReal (f x)) Set.univ = 1 := by
+      rw [← hlaw 0, Measure.map_apply (hX 0) MeasurableSet.univ, Set.preimage_univ, measure_univ]
+    rw [withDensity_apply _ MeasurableSet.univ, setLIntegral_univ] at h
+    rw [h]
+    exact ENNReal.one_lt_top
+  refine fun n ↦ ⟨fun x ↦ Finset.prod_nonneg fun i _ ↦ hf _,
+    (Integrable.fintype_prod (f := fun _ : Fin n ↦ f) fun _ ↦ hfi).aemeasurable, ?_⟩
+  have hinj : Function.Injective fun i : Fin n ↦ ((i : ℕ) : ℤ) := fun i j h ↦ by
+    simpa [Fin.ext_iff] using h
+  have h := (iIndepFun_iff_map_fun_eq_pi_map fun i : Fin n ↦
+    (hX ((i : ℕ) : ℤ)).aemeasurable).1 (hind.precomp hinj)
+  simp_rw [hlaw] at h
+  rw [← pi_withDensity_ofReal n hf hfi]
+  exact h
+
+/-- The product of `n` copies of a density `f` of finite entropy has the entropy `n H(f)`. -/
+theorem diffEntropy_fintype_prod (n : ℕ) {f : ℝ → ℝ} (hfi : Integrable f) (h1 : ∫ x, f x = 1)
+    (hint : Integrable fun x ↦ negMulLog (f x)) :
+    diffEntropy (fun x : Fin n → ℝ ↦ ∏ i, f (x i)) = n * diffEntropy f := by
+  have hprod : ∀ x : Fin n → ℝ, negMulLog (∏ i, f (x i)) =
+      ∑ i, ∏ j, (if j = i then fun y ↦ negMulLog (f y) else f) (x j) := by
+    intro x
+    by_cases h0 : ∃ i, f (x i) = 0
+    · obtain ⟨i, hi⟩ := h0
+      rw [Finset.prod_eq_zero (Finset.mem_univ i) hi, negMulLog_zero]
+      refine (Finset.sum_eq_zero fun k _ ↦ Finset.prod_eq_zero (Finset.mem_univ i) ?_).symm
+      split_ifs <;> simp [hi]
+    · push Not at h0
+      rw [negMulLog, log_prod fun i _ ↦ h0 i, Finset.mul_sum]
+      refine Finset.sum_congr rfl fun i _ ↦ ?_
+      rw [← Finset.mul_prod_erase _ _ (Finset.mem_univ i),
+        ← Finset.mul_prod_erase Finset.univ _ (Finset.mem_univ i)]
+      have he : ∏ j ∈ Finset.univ.erase i,
+          (if j = i then fun y ↦ negMulLog (f y) else f) (x j) =
+          ∏ j ∈ Finset.univ.erase i, f (x j) :=
+        Finset.prod_congr rfl fun j hj ↦ by simp [Finset.ne_of_mem_erase hj]
+      rw [he]
+      simp only [↓reduceIte, negMulLog]
+      ring
+  have hi : ∀ i : Fin n, Integrable fun x : Fin n → ℝ ↦
+      ∏ j, (if j = i then fun y ↦ negMulLog (f y) else f) (x j) := fun i ↦
+    Integrable.fintype_prod fun j ↦ by split_ifs; exacts [hint, hfi]
+  rw [diffEntropy]
+  simp_rw [hprod]
+  rw [integral_finsetSum _ fun i _ ↦ hi i]
+  have hv : ∀ i : Fin n, ∫ x : Fin n → ℝ,
+      ∏ j, (if j = i then fun y ↦ negMulLog (f y) else f) (x j) = diffEntropy f := by
+    intro i
+    rw [integral_fintype_prod_volume_eq_prod, ← Finset.mul_prod_erase _ _ (Finset.mem_univ i),
+      Finset.prod_eq_one fun j hj ↦ by simp [Finset.ne_of_mem_erase hj, h1]]
+    simp [diffEntropy]
+  simp [hv]
+
+end Product
 
 variable {P : Measure Ω} [IsProbabilityMeasure P]
 
@@ -82,27 +221,146 @@ theorem hasBlockDensities_of_iIndepFun_gaussian {X : ℤ → Ω → ℝ} {N : �
     (hX : ∀ k, Measurable (X k)) (hind : iIndepFun X P)
     (hlaw : ∀ k, HasLaw (X k) (gaussianReal 0 N.toNNReal) P) :
     HasBlockDensities X P fun _ x ↦ ∏ i, gaussianPDFReal 0 N.toNNReal (x i) := by
-  sorry
+  refine hasBlockDensities_of_iIndepFun_withDensity (gaussianPDFReal_nonneg _ _)
+    (measurable_gaussianPDFReal _ _).aemeasurable hX hind fun k ↦ ?_
+  rw [(hlaw k).map_eq, gaussianReal_of_var_ne_zero _ (Real.toNNReal_pos.2 hN).ne']
+  rfl
+
+/-- `log φ(x) = -(1/2) log (2πN) - x² / 2N` for the centred Gaussian density of variance `N`. -/
+theorem log_gaussianPDFReal_zero {N : ℝ} (hN : 0 < N) (x : ℝ) :
+    log (gaussianPDFReal 0 N.toNNReal x) = -(1 / 2 * log (2 * π * N)) - x ^ 2 / (2 * N) := by
+  rw [gaussianPDFReal, Real.coe_toNNReal N hN.le, log_mul (by positivity) (exp_pos _).ne', log_exp,
+    log_inv, log_sqrt (by positivity)]
+  ring
+
+theorem integrable_sq_mul_gaussianPDFReal_zero (v : NNReal) :
+    Integrable fun x ↦ x ^ 2 * gaussianPDFReal 0 v x := by
+  by_cases hv : v = 0
+  · simp [hv]
+  have h := (memLp_id_gaussianReal (μ := 0) (v := v) 2).integrable_sq
+  rw [gaussianReal_of_var_ne_zero _ hv, integrable_withDensity_iff
+    (measurable_gaussianPDF 0 v) (ae_of_all _ fun _ ↦ gaussianPDF_lt_top)] at h
+  simpa using h
+
+/-- The Gaussian density has finite entropy. -/
+theorem integrable_negMulLog_gaussianPDFReal {N : ℝ} (hN : 0 < N) :
+    Integrable fun x ↦ negMulLog (gaussianPDFReal 0 N.toNNReal x) := by
+  have h : (fun x ↦ negMulLog (gaussianPDFReal 0 N.toNNReal x)) = fun x ↦
+      1 / 2 * log (2 * π * N) * gaussianPDFReal 0 N.toNNReal x +
+        1 / (2 * N) * (x ^ 2 * gaussianPDFReal 0 N.toNNReal x) := by
+    ext x
+    rw [negMulLog, log_gaussianPDFReal_zero hN]
+    ring
+  rw [h]
+  exact ((integrable_gaussianPDFReal _ _).const_mul _).add
+    ((integrable_sq_mul_gaussianPDFReal_zero _).const_mul _)
 
 /-- The product of `n` centred Gaussian densities of variance `N` has entropy
 `n log √(2πeN)`. -/
 theorem diffEntropy_prod_gaussianPDFReal (n : ℕ) {N : ℝ} (hN : 0 < N) :
     diffEntropy (fun x : Fin n → ℝ ↦ ∏ i, gaussianPDFReal 0 N.toNNReal (x i)) =
       n * log √(2 * π * exp 1 * N) := by
-  sorry
+  rw [diffEntropy_fintype_prod n (integrable_gaussianPDFReal _ _)
+    (integral_gaussianPDFReal_eq_one 0 (Real.toNNReal_pos.2 hN).ne')
+    (integrable_negMulLog_gaussianPDFReal hN)]
+  have h := diffEntropy_gaussianPDFReal 0 (sqrt_pos.2 hN)
+  rw [sq_sqrt hN.le] at h
+  rw [h, ← sqrt_mul (by positivity)]
 
 /-- Independent centred Gaussian samples of variance `N` have the entropy `log √(2πeN)` per
 sample. -/
 theorem hasDiffEntropyRate_prod_gaussianPDFReal {N : ℝ} (hN : 0 < N) :
     HasDiffEntropyRate (fun _ x ↦ ∏ i, gaussianPDFReal 0 N.toNNReal (x i))
       (log √(2 * π * exp 1 * N)) := by
-  sorry
+  refine tendsto_const_nhds.congr' ?_
+  filter_upwards [eventually_gt_atTop 0] with n hn
+  rw [diffEntropy_prod_gaussianPDFReal n hN]
+  have : (n : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
+  field_simp
+
+/-- `-log ∏ᵢ φ(xᵢ) = ∑ᵢ ((1/2) log (2πN) + xᵢ² / 2N)` for the centred Gaussian density `φ` of
+variance `N`. -/
+theorem neg_log_prod_gaussianPDFReal {ι : Type*} (s : Finset ι) {N : ℝ} (hN : 0 < N) (x : ι → ℝ) :
+    -log (∏ i ∈ s, gaussianPDFReal 0 N.toNNReal (x i)) =
+      ∑ i ∈ s, (1 / 2 * log (2 * π * N) + x i ^ 2 / (2 * N)) := by
+  rw [log_prod fun i _ ↦ (gaussianPDFReal_pos _ _ _ (Real.toNNReal_pos.2 hN).ne').ne',
+    ← Finset.sum_neg_distrib]
+  refine Finset.sum_congr rfl fun i _ ↦ ?_
+  rw [log_gaussianPDFReal_zero hN]
+  ring
 
 end Gaussian
 
 section Power
 
 variable {X : ℤ → Ω → ℝ} {p : (n : ℕ) → (Fin n → ℝ) → ℝ} {H : ℝ}
+
+omit [IsProbabilityMeasure P] in
+/-- The samples of a stationary sequence have the same law. -/
+theorem IsStationarySequence.identDistrib_apply (hX : ∀ k, Measurable (X k))
+    (hstat : IsStationarySequence X P) (m : ℕ) : IdentDistrib (X m) (X 0) P P := by
+  have h := (hstat.identDistrib hX m).comp (measurable_pi_apply (0 : ℤ))
+  simpa [Function.comp_def] using h
+
+/-- The power of a sequence with a density is positive. -/
+theorem HasBlockDensities.integral_sq_pos (hX : ∀ k, Measurable (X k))
+    (hp : HasBlockDensities X P p) (h₂ : Integrable (fun ω ↦ X 0 ω ^ 2) P) :
+    0 < ∫ ω, X 0 ω ^ 2 ∂P := by
+  refine (integral_nonneg fun ω ↦ sq_nonneg _).lt_of_ne fun h ↦ ?_
+  have h1 := (integral_eq_zero_iff_of_nonneg (fun ω ↦ sq_nonneg (X 0 ω)) h₂).1 h.symm
+  have h2 : ∀ᵐ ω ∂P, sampleBlock X 1 ω ≠ 0 := by
+    refine (hp.isDensityOf 1).ae_comp (q := fun x ↦ x ≠ 0) (measurable_sampleBlock hX 1) ?_
+    have : ∀ᵐ x : Fin 1 → ℝ, x ≠ 0 := by simp [ae_iff]
+    filter_upwards [this] with x hx _ using hx
+  obtain ⟨ω, h3, h4⟩ := (h1.and h2).exists
+  refine h4 (funext fun i ↦ ?_)
+  have hi : i = 0 := Subsingleton.elim _ _
+  subst hi
+  simpa [sampleBlock] using h3
+
+/-- The entropy of `n` samples of a stationary sequence of power `E X₀² = N` is at most
+`n log √(2πeN)`. -/
+theorem diffEntropy_le_of_isStationarySequence (hX : ∀ k, Measurable (X k))
+    (hstat : IsStationarySequence X P) (hp : HasBlockDensities X P p) (n : ℕ)
+    (hint : Integrable fun x ↦ negMulLog (p n x)) (h₂ : Integrable (fun ω ↦ X 0 ω ^ 2) P) :
+    diffEntropy (p n) ≤ n * log √(2 * π * exp 1 * ∫ ω, X 0 ω ^ 2 ∂P) := by
+  have hN := hp.integral_sq_pos hX h₂
+  set N := ∫ ω, X 0 ω ^ 2 ∂P with hNdef
+  have hg0 : ∀ x : Fin n → ℝ, 0 ≤ ∏ i, gaussianPDFReal 0 N.toNNReal (x i) := fun x ↦
+    Finset.prod_nonneg fun i _ ↦ gaussianPDFReal_nonneg _ _ _
+  have hgi : Integrable fun x : Fin n → ℝ ↦ ∏ i, gaussianPDFReal 0 N.toNNReal (x i) :=
+    Integrable.fintype_prod fun _ ↦ integrable_gaussianPDFReal _ _
+  have hg1 : ∫ x : Fin n → ℝ, ∏ i, gaussianPDFReal 0 N.toNNReal (x i) = 1 := by
+    rw [integral_fintype_prod_volume_eq_prod (f := fun _ ↦ gaussianPDFReal 0 N.toNNReal)]
+    simp [integral_gaussianPDFReal_eq_one 0 (Real.toNNReal_pos.2 hN).ne']
+  have hi : ∀ i : Fin n, Integrable (fun ω ↦ X ((i : ℕ) : ℤ) ω ^ 2) P ∧
+      ∫ ω, X ((i : ℕ) : ℤ) ω ^ 2 ∂P = N := fun i ↦ by
+    have h := (hstat.identDistrib_apply hX i).comp (measurable_id.pow_const 2)
+    exact ⟨h.integrable_iff.2 h₂, h.integral_eq⟩
+  have ht : ∀ i ∈ (Finset.univ : Finset (Fin n)), Integrable (fun ω ↦
+      1 / 2 * log (2 * π * N) + X ((i : ℕ) : ℤ) ω ^ 2 / (2 * N)) P := fun i _ ↦
+    (integrable_const _).add ((hi i).1.div_const _)
+  have hsum : ∀ ω, -log (∏ i, gaussianPDFReal 0 N.toNNReal (sampleBlock X n ω i)) =
+      ∑ i : Fin n, (1 / 2 * log (2 * π * N) + X ((i : ℕ) : ℤ) ω ^ 2 / (2 * N)) :=
+    fun ω ↦ neg_log_prod_gaussianPDFReal _ hN _
+  refine ((hp.isDensityOf n).diffEntropy_le (measurable_sampleBlock hX n) hgi.aemeasurable hg0
+    ?_ (ae_of_all _ fun ω ↦ Finset.prod_pos fun i _ ↦
+      gaussianPDFReal_pos _ _ _ (Real.toNNReal_pos.2 hN).ne') hint ?_).trans_eq ?_
+  · rw [← ofReal_integral_eq_lintegral_ofReal hgi (ae_of_all _ hg0), hg1]
+    simp
+  · simp_rw [hsum]
+    exact integrable_finsetSum _ ht
+  · simp_rw [hsum]
+    rw [integral_finsetSum _ ht]
+    have : ∀ i : Fin n, ∫ ω, (1 / 2 * log (2 * π * N) + X ((i : ℕ) : ℤ) ω ^ 2 / (2 * N)) ∂P =
+        log √(2 * π * exp 1 * N) := fun i ↦ by
+      rw [integral_add (integrable_const _) ((hi i).1.div_const _), integral_div, (hi i).2,
+        log_sqrt (by positivity), show 2 * π * exp 1 * N = 2 * π * N * exp 1 by ring,
+        log_mul (by positivity) (exp_pos 1).ne', log_exp]
+      simp only [integral_const, probReal_univ, one_smul]
+      field_simp
+    rw [Finset.sum_congr rfl fun i _ ↦ this i]
+    simp
 
 /-- A stationary sequence of power `E X₀² = N` has entropy at most `log √(2πeN)` per sample, the
 entropy of independent Gaussian samples of variance `N`. -/
@@ -111,7 +369,10 @@ theorem HasDiffEntropyRate.le_log_sqrt (hH : HasDiffEntropyRate p H)
     (hint : ∀ n, Integrable fun x ↦ negMulLog (p n x))
     (h₂ : Integrable (fun ω ↦ X 0 ω ^ 2) P) :
     H ≤ log √(2 * π * exp 1 * ∫ ω, X 0 ω ^ 2 ∂P) := by
-  sorry
+  refine le_of_tendsto hH ?_
+  filter_upwards [eventually_gt_atTop 0] with n hn
+  rw [div_le_iff₀' (by exact_mod_cast hn)]
+  exact diffEntropy_le_of_isStationarySequence hX hstat hp n (hint n) h₂
 
 /-- The entropy power `exp (2H) / (2πe)` of a stationary sequence is at most its power
 `E X₀²`. -/
@@ -120,7 +381,10 @@ theorem HasDiffEntropyRate.entropyPowerOf_le (hH : HasDiffEntropyRate p H)
     (hint : ∀ n, Integrable fun x ↦ negMulLog (p n x))
     (h₂ : Integrable (fun ω ↦ X 0 ω ^ 2) P) :
     entropyPowerOf H ≤ ∫ ω, X 0 ω ^ 2 ∂P := by
-  sorry
+  rw [← entropyPowerOf_log_sqrt (hp.integral_sq_pos hX h₂)]
+  unfold entropyPowerOf
+  gcongr
+  exact hH.le_log_sqrt hX hstat hp hint h₂
 
 end Power
 
@@ -129,6 +393,15 @@ end Power
 theorem HasDiffEntropyRate.tendsto_div_time {p : (n : ℕ) → (Fin n → ℝ) → ℝ} {H : ℝ}
     (hH : HasDiffEntropyRate p H) {W : ℝ} (hW : 0 < W) :
     Tendsto (fun T : ℝ ↦ diffEntropy (p ⌊2 * W * T⌋₊) / T) atTop (𝓝 (2 * W * H)) := by
-  sorry
+  have hW2 : 0 < 2 * W := by positivity
+  have h1 : Tendsto (fun T : ℝ ↦ ⌊2 * W * T⌋₊) atTop atTop :=
+    tendsto_nat_floor_atTop.comp (tendsto_id.const_mul_atTop hW2)
+  have h2 : Tendsto (fun T : ℝ ↦ (⌊2 * W * T⌋₊ : ℝ) / T) atTop (𝓝 (2 * W)) :=
+    tendsto_nat_floor_mul_div_atTop hW2.le
+  refine (h2.mul (hH.comp h1)).congr' ?_
+  filter_upwards [h1.eventually_gt_atTop 0] with T hT
+  have : ((⌊2 * W * T⌋₊ : ℕ) : ℝ) ≠ 0 := by exact_mod_cast hT.ne'
+  simp only [Function.comp_apply]
+  field_simp
 
 end InformationTheory
