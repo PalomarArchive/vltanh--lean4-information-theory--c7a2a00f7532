@@ -1,6 +1,8 @@
 module
 
+public import InformationTheory.ContinuousChannel.AverageInput
 public import InformationTheory.MutualInfo.DataProcessing
+public import InformationTheory.MutualInfo.InputLaw
 public import InformationTheory.MutualInfo.Partition
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.Probability.Distributions.Gaussian.Real
@@ -280,14 +282,117 @@ theorem isMemorylessKernel_additiveNoiseKernel_whiteNoise (n : ℕ) (N : ℝ) :
   rw [this, Measure.pi_map_pi fun i ↦ (measurable_const_add (x i)).aemeasurable]
   simp_rw [additiveNoiseKernel_apply]
 
+/-- An input law of a block whose samples have costs of finite mean, with a mean total cost at most
+`n β`, gives a mutual information at most `n` times the capacity of one use under the cost
+`b(x) ≤ β`: the average input satisfies the constraint. -/
+private theorem mutualInfoMeasure_compProd_le_mul_channelCapacity {κ₁ : Kernel X Y}
+    [IsMarkovKernel κ₁] {n : ℕ} (hn : 0 < n) {κ : Kernel (Fin n → X) (Fin n → Y)}
+    [IsMarkovKernel κ] (hκ : IsMemorylessKernel κ₁ κ) {b : X → ℝ} (hb : Measurable b) {β : ℝ}
+    (μ : Measure (Fin n → X)) [IsProbabilityMeasure μ] (hi : ∀ i, Integrable (fun x ↦ b (x i)) μ)
+    (hβ : ∫ x, ∑ i, b (x i) ∂μ ≤ n * β) :
+    mutualInfoMeasure (μ ⊗ₘ κ) ≤ n * channelCapacity κ₁ (costConstraint b β) := by
+  refine (mutualInfoMeasure_compProd_le_averageInput hn μ hκ).trans ?_
+  gcongr
+  refine le_iSup₂ (f := fun μ (_ : μ ∈ costConstraint b β) ↦ mutualInfoMeasure (μ ⊗ₘ κ₁)) _
+    ⟨isProbabilityMeasure_averageInput hn μ, integrable_averageInput hn hb hi, ?_⟩
+  rw [integral_averageInput hb hi, div_le_iff₀ (by exact_mod_cast hn), mul_comm β]
+  exact hβ
+
 /-- The capacity of a memoryless channel used `n` times under the additive cost
-`∑ᵢ b(xᵢ) ≤ n β` is `n` times the capacity of one use under the cost `b(x) ≤ β`. -/
+`∑ᵢ b(xᵢ) ≤ n β` is `n` times the capacity of one use under the cost `b(x) ≤ β`. Proof: independent
+inputs of the same law give `n` times the rate of one use. Conversely the rate of a block is at most
+`n` times that of one use with the average input
+(`InformationTheory.mutualInfoMeasure_compProd_le_averageInput`), which satisfies the constraint
+when the cost of each sample has a finite mean. Only the total cost of a block is assumed to have one: an
+input law of a block is first given a small weight for a block of letters of cost below `β`, and
+then conditioned on the costs of the samples being bounded; if no letter has a cost below `β`, every
+sample has the cost `β` almost surely. -/
 theorem channelCapacity_costConstraint_pi {κ₁ : Kernel X Y} [IsMarkovKernel κ₁] {n : ℕ}
     {κ : Kernel (Fin n → X) (Fin n → Y)} [IsMarkovKernel κ] (hκ : IsMemorylessKernel κ₁ κ)
     {b : X → ℝ} (hb : Measurable b) {β : ℝ} (hβ : ∃ x, b x ≤ β) :
     channelCapacity κ (costConstraint (fun x ↦ ∑ i, b (x i)) (n * β)) =
       n * channelCapacity κ₁ (costConstraint b β) := by
-  sorry
+  rcases Nat.eq_zero_or_pos n with rfl | hn
+  · -- no sample
+    rw [Nat.cast_zero, Nat.cast_zero, zero_mul (channelCapacity _ _), ← nonpos_iff_eq_zero]
+    refine iSup₂_le fun μ hμ ↦ ?_
+    have := hμ.1
+    have h : μ ⊗ₘ κ = (μ ⊗ₘ κ).fst.prod (μ ⊗ₘ κ).snd := by
+      have hy : ∀ x, κ x = Measure.dirac default := fun x ↦ by
+        rw [hκ, Measure.pi_of_empty]
+        congr 1
+      have hκ' : κ = Kernel.const _ (Measure.dirac default) := by
+        ext1 x; rw [hy, Kernel.const_apply]
+      rw [hκ', Measure.compProd_const, Measure.fst_prod, Measure.snd_prod]
+    rw [mutualInfoMeasure, ← h, klDiv_self]
+  have hn' : (0 : ℝ) < n := by exact_mod_cast hn
+  have hbm : Measurable fun x : Fin n → X ↦ ∑ i, b (x i) :=
+    Finset.measurable_sum _ fun i _ ↦ hb.comp (measurable_pi_apply i)
+  apply le_antisymm
+  · refine iSup₂_le fun μ hμ ↦ ?_
+    obtain ⟨hprob, hi, hle⟩ := hμ
+    by_cases hx : ∃ x₀, b x₀ < β
+    · obtain ⟨x₀, hx₀⟩ := hx
+      refine le_of_forall_lt fun a ha ↦ ?_
+      -- a small weight for a block of cheap letters
+      obtain ⟨μ₁, hμ₁, hi₁, hlt₁, ha₁⟩ := exists_input_mean_lt κ μ hbm hi hle (x₀ := fun _ ↦ x₀)
+        (by
+          simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
+          gcongr) ha
+      -- the costs of the samples bounded
+      set E : ℕ → Set (Fin n → X) := fun K ↦ {x | ∀ i, |b (x i)| ≤ K} with hE
+      have hEm : ∀ K, MeasurableSet (E K) := fun K ↦ by
+        have : E K = ⋂ i, {x | |b (x i)| ≤ K} := by ext x; simp [hE]
+        rw [this]
+        exact .iInter fun i ↦ measurableSet_le (by fun_prop) measurable_const
+      obtain ⟨K, hK, hltK, haK⟩ := exists_input_cond κ μ₁ hi₁ hlt₁ hEm
+        (fun K L hKL x hx i ↦ (hx i).trans (by exact_mod_cast hKL))
+        (Set.eq_univ_of_forall fun x ↦ by
+          obtain ⟨K, hK⟩ := exists_nat_ge (∑ i, |b (x i)|)
+          exact Set.mem_iUnion.2 ⟨K, fun i ↦ (Finset.single_le_sum (f := fun i ↦ |b (x i)|)
+            (fun _ _ ↦ abs_nonneg _) (Finset.mem_univ i)).trans hK⟩) ha₁
+      have := cond_isProbabilityMeasure (μ := μ₁) hK
+      refine haK.trans_le (mutualInfoMeasure_compProd_le_mul_channelCapacity hn hκ hb _
+        (fun i ↦ ?_) hltK.le)
+      exact Integrable.of_bound (hb.comp (measurable_pi_apply i)).aestronglyMeasurable K
+        ((ae_cond_mem (hEm K)).mono fun x hx ↦ hx i)
+    · -- every letter costs at least `β`
+      push Not at hx
+      have h0 : 0 ≤ᵐ[μ] fun x ↦ ∑ i, b (x i) - n * β := Eventually.of_forall fun x ↦ by
+        have := Finset.sum_le_sum fun i (_ : i ∈ (Finset.univ : Finset (Fin n))) ↦ hx (x i)
+        simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul] at this
+        exact sub_nonneg.2 this
+      have h1 : ∫ x, (∑ i, b (x i) - n * β) ∂μ = 0 := by
+        refine le_antisymm ?_ (integral_nonneg_of_ae h0)
+        rw [integral_sub hi (integrable_const _)]
+        simpa using hle
+      have h2 := (integral_eq_zero_iff_of_nonneg_ae h0 (hi.sub (integrable_const _))).1 h1
+      refine mutualInfoMeasure_compProd_le_mul_channelCapacity hn hκ hb μ (fun i ↦ ?_) hle
+      refine (integrable_const β).congr ?_
+      filter_upwards [h2] with x hx'
+      have h3 : ∑ i, (b (x i) - β) = 0 := by
+        rw [Finset.sum_sub_distrib]
+        simpa using hx'
+      exact (sub_eq_zero.1 ((Finset.sum_eq_zero_iff_of_nonneg fun i _ ↦
+        sub_nonneg.2 (hx (x i))).1 h3 i (Finset.mem_univ i))).symm
+  · -- independent inputs of the same law
+    rw [channelCapacity, ENNReal.mul_iSup]
+    refine iSup_le fun μ ↦ ?_
+    rw [ENNReal.mul_iSup]
+    refine iSup_le fun hμ ↦ ?_
+    obtain ⟨hprob, hi, hle⟩ := hμ
+    have hev := fun i ↦ measurePreserving_eval (fun _ : Fin n ↦ μ) i
+    have hi' : ∀ i : Fin n, Integrable (fun x : Fin n → X ↦ b (x i)) (Measure.pi fun _ ↦ μ) :=
+      fun i ↦ (hev i).integrable_comp_of_integrable hi
+    rw [← mutualInfoMeasure_pi_compProd μ κ₁ κ hκ]
+    refine le_iSup₂ (f := fun μ
+      (_ : μ ∈ costConstraint (fun x : Fin n → X ↦ ∑ i, b (x i)) (n * β)) ↦
+        mutualInfoMeasure (μ ⊗ₘ κ)) _ ⟨inferInstance, integrable_finsetSum _ fun i _ ↦ hi' i, ?_⟩
+    rw [integral_finsetSum _ fun i _ ↦ hi' i]
+    calc _ = ∑ _i : Fin n, ∫ x, b x ∂μ := Finset.sum_congr rfl fun i _ ↦
+          integral_comp_eval hb.aestronglyMeasurable
+      _ = n * ∫ x, b x ∂μ := by simp
+      _ ≤ _ := by gcongr
 
 /-- A memoryless channel on the real line whose capacity under the cost `b(x) ≤ β` is `c` has the
 capacity `2W c` per unit of time under the additive cost, with `2W` samples per unit of time. -/

@@ -45,14 +45,13 @@ theorem lintegral_pi_prod_eval {Z : Type*} [MeasurableSpace Z] (P : ι → Measu
   refine Finset.prod_congr rfl fun i _ ↦ ?_
   rw [← (measurePreserving_eval P i).lintegral_comp (hf i)]
 
-/-- A product of laws with densities has the product of the densities. -/
-theorem pi_withDensity_eq {Z : Type*} [MeasurableSpace Z] (P : ι → Measure Z)
+/-- The integral of a product of functions of independent samples over a product of sets is the
+product of the integrals over the sets. -/
+theorem setLIntegral_pi_prod_eval {Z : Type*} [MeasurableSpace Z] (P : ι → Measure Z)
     [∀ i, IsProbabilityMeasure (P i)] {f : ι → Z → ℝ≥0∞} (hf : ∀ i, Measurable (f i))
-    [∀ i, SigmaFinite ((P i).withDensity (f i))] :
-    Measure.pi (fun i ↦ (P i).withDensity (f i)) =
-      (Measure.pi P).withDensity fun z ↦ ∏ i, f i (z i) := by
-  refine Measure.pi_eq fun s hs ↦ ?_
-  rw [withDensity_apply _ (.univ_pi hs), ← lintegral_indicator (.univ_pi hs)]
+    {s : ι → Set Z} (hs : ∀ i, MeasurableSet (s i)) :
+    ∫⁻ z in Set.univ.pi s, ∏ i, f i (z i) ∂Measure.pi P = ∏ i, ∫⁻ z in s i, f i z ∂P i := by
+  rw [← lintegral_indicator (.univ_pi hs)]
   have h : (Set.univ.pi s).indicator (fun z ↦ ∏ i, f i (z i)) =
       fun z ↦ ∏ i, (s i).indicator (f i) (z i) := by
     funext z
@@ -64,8 +63,17 @@ theorem pi_withDensity_eq {Z : Type*} [MeasurableSpace Z] (P : ι → Measure Z)
       obtain ⟨i, hi⟩ := hz
       exact (Finset.prod_eq_zero (Finset.mem_univ i) (Set.indicator_of_notMem hi _)).symm
   rw [h, lintegral_pi_prod_eval P fun i ↦ (hf i).indicator (hs i)]
-  exact Finset.prod_congr rfl fun i _ ↦ by
-    rw [lintegral_indicator (hs i), withDensity_apply _ (hs i)]
+  exact Finset.prod_congr rfl fun i _ ↦ lintegral_indicator (hs i) _
+
+/-- A product of laws with densities has the product of the densities. -/
+theorem pi_withDensity_eq {Z : Type*} [MeasurableSpace Z] (P : ι → Measure Z)
+    [∀ i, IsProbabilityMeasure (P i)] {f : ι → Z → ℝ≥0∞} (hf : ∀ i, Measurable (f i))
+    [∀ i, SigmaFinite ((P i).withDensity (f i))] :
+    Measure.pi (fun i ↦ (P i).withDensity (f i)) =
+      (Measure.pi P).withDensity fun z ↦ ∏ i, f i (z i) := by
+  refine Measure.pi_eq fun s hs ↦ ?_
+  rw [withDensity_apply _ (.univ_pi hs), setLIntegral_pi_prod_eval P hf hs]
+  exact Finset.prod_congr rfl fun i _ ↦ (withDensity_apply _ (hs i)).symm
 
 section Channel
 

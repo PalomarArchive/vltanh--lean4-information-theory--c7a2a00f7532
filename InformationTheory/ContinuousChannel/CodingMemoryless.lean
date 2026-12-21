@@ -3,7 +3,7 @@ module
 public import InformationTheory.ContinuousChannel.Basic
 public import InformationTheory.ContinuousChannel.CodingFeinstein
 public import InformationTheory.ContinuousChannel.CodingProduct
-public import InformationTheory.Entropy.Properties
+public import InformationTheory.MutualInfo.InputLaw
 
 /-! # Memoryless channels are information stable
 
@@ -29,59 +29,9 @@ open scoped ENNReal
 
 namespace InformationTheory
 
-private theorem mutualInfo_eq_entropy_add_sub {α β : Type*} [Fintype α] [Fintype β]
-    {p : α × β → ℝ} (hp : ∀ z, 0 ≤ p z) :
-    mutualInfo p = entropy (marginalFst p) + entropy (marginalSnd p) - entropy p := by
-  rw [mutualInfo, condEntropy_eq_entropy_sub (p := swapDist p) fun z ↦ hp _, entropy_swapDist,
-    marginalFst_swapDist]
-  ring
-
 section Input
 
 variable {X Y : Type*} [MeasurableSpace X] [MeasurableSpace Y]
-
-/-- The mixture `(1 - t) μ + t δ` of an input law and of the certain choice of the letter `x₀`. -/
-private noncomputable def mixDirac (μ : Measure X) (x₀ : X) (t : ℝ) : Measure X :=
-  ENNReal.ofReal (1 - t) • μ + ENNReal.ofReal t • Measure.dirac x₀
-
-private theorem isProbabilityMeasure_mixDirac (μ : Measure X) [IsProbabilityMeasure μ] (x₀ : X)
-    {t : ℝ} (h0 : 0 ≤ t) (h1 : t ≤ 1) : IsProbabilityMeasure (mixDirac μ x₀ t) := by
-  refine ⟨?_⟩
-  simp only [mixDirac, add_apply, smul_apply, measure_univ, smul_eq_mul, mul_one]
-  rw [← ENNReal.ofReal_add (by linarith) h0]
-  simp
-
-private theorem tendsto_partitionMutualInfo_mixDirac (κ : Kernel X Y) [IsMarkovKernel κ]
-    (μ : Measure X) [IsProbabilityMeasure μ] (x₀ : X) {k l : ℕ} {f : X → Fin k} {g : Y → Fin l} :
-    Tendsto (fun t ↦ partitionMutualInfo (mixDirac μ x₀ t ⊗ₘ κ) f g) (𝓝[>] 0)
-      (𝓝 (partitionMutualInfo (μ ⊗ₘ κ) f g)) := by
-  have hcell : ∀ z, Tendsto (fun t ↦ cellDist (mixDirac μ x₀ t ⊗ₘ κ) f g z) (𝓝[>] 0)
-      (𝓝 (cellDist (μ ⊗ₘ κ) f g z)) := by
-    intro z
-    set s := (f ⁻¹' {z.1}) ×ˢ (g ⁻¹' {z.2}) with hs
-    have h1 : Tendsto (fun t : ℝ ↦ (1 - t) * (μ ⊗ₘ κ).real s +
-        t * (Measure.dirac x₀ ⊗ₘ κ).real s) (𝓝[>] 0) (𝓝 ((μ ⊗ₘ κ).real s)) := by
-      have : Continuous fun t : ℝ ↦ (1 - t) * (μ ⊗ₘ κ).real s +
-          t * (Measure.dirac x₀ ⊗ₘ κ).real s := by fun_prop
-      simpa using (this.tendsto 0).mono_left nhdsWithin_le_nhds
-    refine h1.congr' ?_
-    filter_upwards [Ioo_mem_nhdsGT (zero_lt_one' ℝ)] with t ht
-    have h2 : mixDirac μ x₀ t ⊗ₘ κ = ENNReal.ofReal (1 - t) • (μ ⊗ₘ κ) +
-        ENNReal.ofReal t • (Measure.dirac x₀ ⊗ₘ κ) := by
-      rw [mixDirac, Measure.compProd_add_left, Measure.compProd_smul_left,
-        Measure.compProd_smul_left]
-    rw [cellDist, h2, measureReal_add_apply (by simp [ENNReal.mul_eq_top])
-      (by simp [ENNReal.mul_eq_top]), measureReal_ennreal_smul_apply,
-      measureReal_ennreal_smul_apply, ENNReal.toReal_ofReal (by linarith [ht.2]),
-      ENNReal.toReal_ofReal ht.1.le]
-  have hnn : ∀ (P : Measure (X × Y)) z, 0 ≤ cellDist P f g z := fun P z ↦ measureReal_nonneg
-  simp only [partitionMutualInfo, mutualInfo_eq_entropy_add_sub (hnn _)]
-  have hent : ∀ {ι : Type} [Fintype ι] {F : ℝ → ι → ℝ} {G : ι → ℝ},
-      (∀ i, Tendsto (fun t ↦ F t i) (𝓝[>] 0) (𝓝 (G i))) →
-      Tendsto (fun t ↦ entropy (F t)) (𝓝[>] 0) (𝓝 (entropy G)) := fun h ↦
-    tendsto_finsetSum _ fun i _ ↦ (continuous_negMulLog.tendsto _).comp (h i)
-  exact ((hent fun i ↦ tendsto_finsetSum _ fun j _ ↦ hcell (i, j)).add
-    (hent fun j ↦ tendsto_finsetSum _ fun i _ ↦ hcell (i, j))).sub (hent hcell)
 
 /-- Below the capacity under the cost `b(x) ≤ β` there are input laws for one sample whose blocks of
 independent samples have cost at most `n β` with probability tending to `1`. -/
@@ -98,27 +48,9 @@ theorem exists_input_law_of_lt_channelCapacity (κ₁ : Kernel X Y) [IsMarkovKer
   obtain ⟨hprob, hbint, hble⟩ := id hμ
   by_cases hx : ∃ x₀, b x₀ < β
   · obtain ⟨x₀, hx₀⟩ := hx
-    rw [← iSupPartitionMutualInfo_eq, iSupPartitionMutualInfo] at hr
-    simp only [lt_iSup_iff] at hr
-    obtain ⟨k, l, f, g, hf, hg, hr⟩ := hr
-    have h1 := (ENNReal.tendsto_ofReal (tendsto_partitionMutualInfo_mixDirac κ₁ μ x₀
-      (f := f) (g := g))).eventually_const_lt hr
-    obtain ⟨t, h2, ht⟩ := (h1.and (Ioo_mem_nhdsGT (zero_lt_one' ℝ))).exists
-    have hp := isProbabilityMeasure_mixDirac μ x₀ ht.1.le ht.2.le
-    have hdint : Integrable b (Measure.dirac x₀) :=
-      integrable_dirac' hb.stronglyMeasurable (by simp)
-    have hint : Integrable b (mixDirac μ x₀ t) :=
-      (hbint.smul_measure ENNReal.ofReal_ne_top).add_measure
-        (hdint.smul_measure ENNReal.ofReal_ne_top)
-    have hval : ∫ x, b x ∂mixDirac μ x₀ t < β := by
-      rw [mixDirac, integral_add_measure (hbint.smul_measure ENNReal.ofReal_ne_top)
-        (hdint.smul_measure ENNReal.ofReal_ne_top), integral_smul_measure, integral_smul_measure,
-        ENNReal.toReal_ofReal (by linarith [ht.2]), ENNReal.toReal_ofReal ht.1.le,
-        integral_dirac' _ _ hb.stronglyMeasurable, smul_eq_mul, smul_eq_mul]
-      nlinarith [ht.1, ht.2]
-    refine ⟨mixDirac μ x₀ t, ⟨hp, hint, hval.le⟩,
-      h2.trans_le (ofReal_partitionMutualInfo_le _ hf hg), ?_⟩
-    have h3 := tendsto_pi_sum_lt_zero (mixDirac μ x₀ t) hb.neg hint.neg (m := -β) (by
+    obtain ⟨μ', hp, hint, hval, h2⟩ := exists_input_mean_lt κ₁ μ hb hbint hble hx₀ hr
+    refine ⟨μ', ⟨hp, hint, hval.le⟩, h2, ?_⟩
+    have h3 := tendsto_pi_sum_lt_zero μ' hb.neg hint.neg (m := -β) (by
       simp only [Pi.neg_apply]
       rw [integral_neg]
       linarith)
