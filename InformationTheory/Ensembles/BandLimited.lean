@@ -6,10 +6,10 @@ public import InformationTheory.Sampling.Basic
 
 /-! # Band-limited ensembles and their samples
 
-An ensemble of functions `ℝ → ℝ` is limited to the band `W` if almost every function of the
-ensemble is the sum of its cardinal series, `f(t) = ∑ₙ f(n / 2W) sinc (π (2Wt - n))`
-(`InformationTheory.sincSeries`, the limit of the symmetric partial sums): the functions are
-determined by their samples at the points `k / 2W`. The samples of the functions of an ensemble
+An ensemble of functions `ℝ → ℝ` is limited to the band `W` if at every time `t` the function is,
+almost surely, the sum of its cardinal series, `f(t) = ∑ₙ f(n / 2W) sinc (π (2Wt - n))`, the limit
+of the symmetric partial sums: the ensemble is determined by the samples at the points `k / 2W`. The
+samples of the functions of an ensemble
 form a sequence of random variables on the ensemble, `samplesAt W k f = f (k / 2W)`; the shift by
 one sample is the time shift by `1 / 2W`, so the samples of a stationary ensemble form a stationary
 sequence.
@@ -26,7 +26,7 @@ sequence.
 
 @[expose] public section
 
-open MeasureTheory
+open MeasureTheory Real Filter Topology
 
 namespace InformationTheory
 
@@ -34,10 +34,22 @@ namespace InformationTheory
 noncomputable def samplesAt (W : ℝ) (k : ℤ) (f : ℝ → ℝ) : ℝ :=
   f (k / (2 * W))
 
-/-- An ensemble limited to the band `W`: almost every function is the sum of its cardinal series
-`∑ₙ f(n / 2W) sinc (π (2Wt - n))`. -/
+/-- An ensemble limited to the band `W`: at every time `t`, almost surely, the symmetric partial
+sums of the cardinal series `∑ₙ f(n / 2W) sinc (π (2Wt - n))` tend to `f(t)`.
+
+The quantifier over the time stands outside, as for the modifications of a stochastic process. A
+measurable set of the product σ-algebra on `ℝ → ℝ` depends on the values at countably many times, so
+no set of probability `1` consists of functions determined at all times by their samples: the
+condition with the times inside is satisfied by no nonzero measure. For an ensemble of functions
+continuous in time the two forms agree: convergence at two times that are not sample points gives
+convergence at all times, uniform on bounded intervals, so a continuous function that is the sum of
+its cardinal series at the rational times is its sum at all times.
+
+The condition is the convergence, not an equality with `sincSeries`, which is a limit chosen
+arbitrarily where the sums diverge. -/
 def IsBandLimitedEnsemble (W : ℝ) (μ : Measure (ℝ → ℝ)) : Prop :=
-  ∀ᵐ f ∂μ, f = sincSeries W fun n ↦ f (n / (2 * W))
+  ∀ t : ℝ, ∀ᵐ f ∂μ, Tendsto (fun M : ℕ ↦ ∑ n ∈ Finset.Icc (-(M : ℤ)) M,
+    f (n / (2 * W)) * sinc (π * (2 * W * t - n))) atTop (𝓝 (f t))
 
 /-- The samples at the points `k / 2W` of a stationary ensemble form a stationary sequence. -/
 theorem IsStationaryEnsemble.isStationarySequence_samplesAt {W : ℝ} (hW : 0 < W)

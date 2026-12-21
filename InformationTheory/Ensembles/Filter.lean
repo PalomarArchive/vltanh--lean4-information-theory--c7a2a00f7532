@@ -18,8 +18,8 @@ and the output is the limit in `L²` of the symmetric partial sums (`IsFilterOut
 stationary sequence of finite power with entropy `H₁` per sample, the output has entropy
 `H₁ + ∫_{-1/2}^{1/2} log |H(ν)| dν` per sample; when the integral is `-∞`, in particular when the
 filter stops a set of frequencies of positive measure, the entropy per sample tends to `-∞`. For
-Gaussian sequences this is the formula of Kolmogorov and Szegő for the entropy per sample in terms of
-the spectral density.
+Gaussian sequences this is the formula of Kolmogorov and Szegő for the entropy per sample in terms
+of the spectral density.
 
 A filter of characteristic `Y` on the band `[-W, W]` acts on the samples at the points `k / 2W` by
 the discrete convolution with `filterCoeff W Y` (`InformationTheory.hasSum_filterCoeff_mul_sample`);
@@ -510,8 +510,8 @@ theorem HasDiffEntropyRate.of_isFilterOutput {P : Measure Ω} [IsProbabilityMeas
 
 /-- The entropy per sample of a filtered stationary sequence of finite power when
 `∫_{-1/2}^{1/2} log |R(ν)| dν = -∞`: if the frequency response `R` vanishes on a set of positive
-measure, or if `log |R|` is not integrable, and the output `Z` has block densities of finite entropy,
-the entropy per sample of the output tends to `-∞`. The input need not have densities. -/
+measure, or if `log |R|` is not integrable, and the output `Z` has block densities of finite
+entropy, the entropy per sample of the output tends to `-∞`. The input need not have densities. -/
 theorem tendsto_atBot_of_isFilterOutput {P : Measure Ω} [IsProbabilityMeasure P]
     {X Z : ℤ → Ω → ℝ} {q : (n : ℕ) → (Fin n → ℝ) → ℝ} {R : ℝ → ℂ}
     (hX : ∀ k, Measurable (X k)) (hstat : IsStationarySequence X P)
@@ -624,8 +624,8 @@ theorem isFilterOutput_filterSeq {P : Measure Ω} [IsProbabilityMeasure P] {X : 
 
 /-- The entropy per sample of a filtered stationary sequence of finite power: if the input has
 entropy `H₁` per sample and the output has block densities of finite entropy, the output has
-entropy `H₁ + ∫_{-1/2}^{1/2} log |H(ν)| dν` per sample, `H` being the frequency response, with almost
-no zero and with `log |H|` integrable. -/
+entropy `H₁ + ∫_{-1/2}^{1/2} log |H(ν)| dν` per sample, `H` being the frequency response, with
+almost no zero and with `log |H|` integrable. -/
 theorem HasDiffEntropyRate.filterSeq {P : Measure Ω} [IsProbabilityMeasure P]
     {X : ℤ → Ω → ℝ} {p q : (n : ℕ) → (Fin n → ℝ) → ℝ} {H₁ : ℝ} {h : ℤ → ℝ}
     (hH₁ : HasDiffEntropyRate p H₁) (hX : ∀ k, Measurable (X k))

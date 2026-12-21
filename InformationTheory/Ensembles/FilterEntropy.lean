@@ -13,14 +13,14 @@ zero and `log |F|` is integrable over the circle, then `H(p n) / n → H` implie
 positive measure, or `log |F|` is not integrable, then `H(q n) / n → -∞`
 (`tendsto_atBot_diffEntropy_of_hasSymbol`).
 
-The main step (`le_diffEntropy_of_hasSymbol`) is an inequality. Let `a` and `b` have the symbols `Gₐ`
-and `G_b`, with `G_b = T Gₐ` outside a null set of the circle. The function `T` is a limit of
-trigonometric polynomials without zeros, with convergence of the mean logarithmic modulus; so `b`
-is a limit of outputs of finite filters applied to `a`, up to a sequence whose spectrum lies on a null
-set, which is singular. Hence the entropy per sample of `b` is at least that of `a` plus
-`∫ log |T|`. The theorem follows from this inequality for the filter and for the inverse filter: a
-limit of finite filters can only increase the entropy per sample, and the inverse filter, a limit of
-finite filters too, bounds the increase.
+The main step (`le_diffEntropy_of_hasSymbol`) is an inequality. Let `a` and `b` have the symbols
+`Gₐ` and `G_b`, with `G_b = T Gₐ` outside a null set of the circle. The function `T` is a limit of
+trigonometric polynomials without zeros, with convergence of the mean logarithmic modulus; so `b` is
+a limit of outputs of finite filters applied to `a`, up to a sequence whose spectrum lies on a null
+set, which is singular. Hence the entropy per sample of `b` is at least that of `a` plus `∫ log
+|T|`. The theorem follows from this inequality for the filter and for the inverse filter: a limit of
+finite filters can only increase the entropy per sample, and the inverse filter, a limit of finite
+filters too, bounds the increase.
 
 ## Main statements
 
@@ -260,8 +260,8 @@ theorem le_diffEntropy_of_hasSymbol (h : IsShiftAction σ μ) (hx : MemLp x 2 μ
   nlinarith
 
 omit [IsProbabilityMeasure μ] in
-/-- The symbol of a limit of finite combinations. If the combinations of coefficients `c m` tend to `y`
-in `L²(μ)`, and the trigonometric polynomials with these coefficients tend to `R` in `L²` of the
+/-- The symbol of a limit of finite combinations. If the combinations of coefficients `c m` tend to
+`y` in `L²(μ)`, and the trigonometric polynomials with these coefficients tend to `R` in `L²` of the
 circle, then `y` has a symbol equal to `R` almost everywhere for the Lebesgue measure, a function
 `F` with `F(-θ) = conj (F θ)`. -/
 theorem exists_symbol_of_tendsto (h : IsShiftAction σ μ) (hx : MemLp x 2 μ)
@@ -396,9 +396,10 @@ theorem circleMeasure_im_eq_zero : circleMeasure {θ | (fourier 1 θ : ℂ).im =
     exact this.measure_zero _
   exact measure_mono_null h1 (measure_union_null (h2 _) (h2 _))
 
-/-- **The entropy per sample behind a filter.** Let `y` be the output of the filter of characteristic
-`F` applied to `x`, both with block densities of finite entropy. If `F` has almost no zero, `log |F|` is
-integrable over the circle, and `H(p n) / n → H`, then `H(q n) / n → H + ∫ log |F|`. -/
+/-- **The entropy per sample behind a filter.** Let `y` be the output of the filter of
+characteristic `F` applied to `x`, both with block densities of finite entropy. If `F` has almost no
+zero, `log |F|` is integrable over the circle, and `H(p n) / n → H`, then `H(q n) / n → H + ∫ log
+|F|`. -/
 theorem tendsto_diffEntropy_of_hasSymbol (h : IsShiftAction σ μ) (hx : MemLp x 2 μ)
     (hν : IsSpectralMeasure σ x μ ν) {y : Ω → ℝ} {p q : (n : ℕ) → (Fin n → ℝ) → ℝ}
     (hp : IsOrbitDensity (σ 1) x p μ) (hq : IsOrbitDensity (σ 1) y q μ) {F : UnitAddCircle → ℂ}
@@ -504,9 +505,9 @@ theorem tendsto_diffEntropy_of_hasSymbol (h : IsShiftAction σ μ) (hx : MemLp x
   filter_upwards [eventually_gt_atTop 0] with N hN using ha.trans_le (hlow N hN)
 
 /-- **The entropy behind a filter that stops a set of frequencies.** Let `y` be the output of the
-filter of characteristic `F` applied to `x`, with block densities of finite entropy. If `F` vanishes on
-a set of positive measure, or if `log |F|` is not integrable over the circle, then
-`H(q n) / n → -∞`. -/
+filter of characteristic `F` applied to `x`, with block densities of finite entropy. If `F` vanishes
+on a set of positive measure, or if `log |F|` is not integrable over the circle, then `H(q n) / n →
+-∞`. -/
 theorem tendsto_atBot_diffEntropy_of_hasSymbol (h : IsShiftAction σ μ) (hx : MemLp x 2 μ)
     (hν : IsSpectralMeasure σ x μ ν) {y : Ω → ℝ} {q : (n : ℕ) → (Fin n → ℝ) → ℝ}
     (hq : IsOrbitDensity (σ 1) y q μ) {F : UnitAddCircle → ℂ}

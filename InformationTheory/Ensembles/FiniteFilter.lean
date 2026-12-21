@@ -16,9 +16,9 @@ the logarithm of the Jacobian tends to `∫₀¹ log |A(e^{2πiν})| dν` when `
 circle (`tendsto_log_det_cyclicFilter`). This is the argument of Shannon (1948) for the entropy of a
 filtered ensemble.
 
-By Gibbs's inequality with a density on `ℝⁿ` that is, in the coordinates `M u`, a product over blocks
-of length `N` of a density `γ e^f`, `γ` the standard Gaussian density, the entropy per sample of `x`
-is at most that of the filtered sequence, estimated with `γ e^f`, minus this limit
+By Gibbs's inequality with a density on `ℝⁿ` that is, in the coordinates `M u`, a product over
+blocks of length `N` of a density `γ e^f`, `γ` the standard Gaussian density, the entropy per sample
+of `x` is at most that of the filtered sequence, estimated with `γ e^f`, minus this limit
 (`eventually_diffEntropy_div_le_filter`). The filtered sequence is not assumed to have densities.
 
 ## Main definitions
@@ -369,7 +369,8 @@ theorem integrable_gaussCost [IsFiniteMeasure μ] (hT : MeasurePreserving T μ �
 
 /-- **The entropy behind a filter of finite response**, upper bound for the input. For a filter `A`
 without zeros on the circle, and `f` bounded with `∫ γ e^f ≤ 1` on `ℝᴺ`, the entropy per sample of
-the input is at most `N⁻¹ E[-log (γ e^f)(w₀, …, w_{N-1})] - ∫₀¹ log |A|`, up to `ε`, for `w` the output. -/
+the input is at most `N⁻¹ E[-log (γ e^f)(w₀, …, w_{N-1})] - ∫₀¹ log |A|`, up to `ε`, for `w` the
+output. -/
 theorem eventually_diffEntropy_div_le_filter [IsProbabilityMeasure μ] (h : IsOrbitDensity T x p μ)
     (hx : MemLp x 2 μ) {A : ℝ[X]} (hA : NoZeroOnCircle A) (hN : 0 < N) {f : (Fin N → ℝ) → ℝ}
     (hf : Measurable f) {C : ℝ} (hC : ∀ v, |f v| ≤ C)

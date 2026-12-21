@@ -9,10 +9,10 @@ public import Mathlib.MeasureTheory.Measure.Lebesgue.VolumeOfBalls
 
 /-! # Matrices with a positive quadratic form, and changes of some coordinates
 
-If a real matrix `A` satisfies `v ⬝ A v ≥ c |v|²` with `c > 0`, then `|det A| ≥ cⁿ`: the image of the
-unit ball contains the ball of radius `c`. The same bound holds for every principal submatrix. So the
-map that replaces some of the coordinates of `x` by the same coordinates of `A x`, and keeps the
-others, multiplies volumes by at least `cⁿ` when `c ≤ 1`.
+If a real matrix `A` satisfies `v ⬝ A v ≥ c |v|²` with `c > 0`, then `|det A| ≥ cⁿ`: the image of
+the unit ball contains the ball of radius `c`. The same bound holds for every principal submatrix.
+So the map that replaces some of the coordinates of `x` by the same coordinates of `A x`, and keeps
+the others, multiplies volumes by at least `cⁿ` when `c ≤ 1`.
 
 ## Main statements
 

@@ -172,36 +172,46 @@ theorem hasBlockDensities_of_iIndepFun_withDensity {P : Measure Ω} [IsProbabili
   rw [← pi_withDensity_ofReal n hf hfi]
   exact h
 
+private theorem negMulLog_fintype_prod {n : ℕ} (f : ℝ → ℝ) (x : Fin n → ℝ) :
+    negMulLog (∏ i, f (x i)) =
+      ∑ i, ∏ j, (if j = i then fun y ↦ negMulLog (f y) else f) (x j) := by
+  by_cases h0 : ∃ i, f (x i) = 0
+  · obtain ⟨i, hi⟩ := h0
+    rw [Finset.prod_eq_zero (Finset.mem_univ i) hi, negMulLog_zero]
+    refine (Finset.sum_eq_zero fun k _ ↦ Finset.prod_eq_zero (Finset.mem_univ i) ?_).symm
+    split_ifs <;> simp [hi]
+  · push Not at h0
+    rw [negMulLog, log_prod fun i _ ↦ h0 i, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun i _ ↦ ?_
+    rw [← Finset.mul_prod_erase _ _ (Finset.mem_univ i),
+      ← Finset.mul_prod_erase Finset.univ _ (Finset.mem_univ i)]
+    have he : ∏ j ∈ Finset.univ.erase i,
+        (if j = i then fun y ↦ negMulLog (f y) else f) (x j) =
+        ∏ j ∈ Finset.univ.erase i, f (x j) :=
+      Finset.prod_congr rfl fun j hj ↦ by simp [Finset.ne_of_mem_erase hj]
+    rw [he]
+    simp only [↓reduceIte, negMulLog]
+    ring
+
+private theorem integrable_prod_ite {n : ℕ} {f : ℝ → ℝ} (hfi : Integrable f)
+    (hint : Integrable fun x ↦ negMulLog (f x)) (i : Fin n) : Integrable fun x : Fin n → ℝ ↦
+      ∏ j, (if j = i then fun y ↦ negMulLog (f y) else f) (x j) :=
+  Integrable.fintype_prod fun j ↦ by split_ifs; exacts [hint, hfi]
+
+/-- The product of `n` copies of a density of finite entropy has finite entropy. -/
+theorem integrable_negMulLog_fintype_prod (n : ℕ) {f : ℝ → ℝ} (hfi : Integrable f)
+    (hint : Integrable fun x ↦ negMulLog (f x)) :
+    Integrable fun x : Fin n → ℝ ↦ negMulLog (∏ i, f (x i)) := by
+  simp_rw [negMulLog_fintype_prod]
+  exact integrable_finsetSum _ fun i _ ↦ integrable_prod_ite hfi hint i
+
 /-- The product of `n` copies of a density `f` of finite entropy has the entropy `n H(f)`. -/
 theorem diffEntropy_fintype_prod (n : ℕ) {f : ℝ → ℝ} (hfi : Integrable f) (h1 : ∫ x, f x = 1)
     (hint : Integrable fun x ↦ negMulLog (f x)) :
     diffEntropy (fun x : Fin n → ℝ ↦ ∏ i, f (x i)) = n * diffEntropy f := by
-  have hprod : ∀ x : Fin n → ℝ, negMulLog (∏ i, f (x i)) =
-      ∑ i, ∏ j, (if j = i then fun y ↦ negMulLog (f y) else f) (x j) := by
-    intro x
-    by_cases h0 : ∃ i, f (x i) = 0
-    · obtain ⟨i, hi⟩ := h0
-      rw [Finset.prod_eq_zero (Finset.mem_univ i) hi, negMulLog_zero]
-      refine (Finset.sum_eq_zero fun k _ ↦ Finset.prod_eq_zero (Finset.mem_univ i) ?_).symm
-      split_ifs <;> simp [hi]
-    · push Not at h0
-      rw [negMulLog, log_prod fun i _ ↦ h0 i, Finset.mul_sum]
-      refine Finset.sum_congr rfl fun i _ ↦ ?_
-      rw [← Finset.mul_prod_erase _ _ (Finset.mem_univ i),
-        ← Finset.mul_prod_erase Finset.univ _ (Finset.mem_univ i)]
-      have he : ∏ j ∈ Finset.univ.erase i,
-          (if j = i then fun y ↦ negMulLog (f y) else f) (x j) =
-          ∏ j ∈ Finset.univ.erase i, f (x j) :=
-        Finset.prod_congr rfl fun j hj ↦ by simp [Finset.ne_of_mem_erase hj]
-      rw [he]
-      simp only [↓reduceIte, negMulLog]
-      ring
-  have hi : ∀ i : Fin n, Integrable fun x : Fin n → ℝ ↦
-      ∏ j, (if j = i then fun y ↦ negMulLog (f y) else f) (x j) := fun i ↦
-    Integrable.fintype_prod fun j ↦ by split_ifs; exacts [hint, hfi]
   rw [diffEntropy]
-  simp_rw [hprod]
-  rw [integral_finsetSum _ fun i _ ↦ hi i]
+  simp_rw [negMulLog_fintype_prod]
+  rw [integral_finsetSum _ fun i _ ↦ integrable_prod_ite hfi hint i]
   have hv : ∀ i : Fin n, ∫ x : Fin n → ℝ,
       ∏ j, (if j = i then fun y ↦ negMulLog (f y) else f) (x j) = diffEntropy f := by
     intro i

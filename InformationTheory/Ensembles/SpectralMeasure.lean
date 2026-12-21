@@ -7,11 +7,11 @@ public import Mathlib.MeasureTheory.Measure.Prokhorov
 /-! # The spectral measure of a stationary sequence
 
 Let `σ` be an action of `ℤ` that preserves the probability measure `μ`, and let `x` be square
-integrable. There is a finite measure `ν` on the circle `ℝ / ℤ`, the spectral measure of the sequence
-`x ∘ σ j`, such that `‖∑ⱼ cⱼ x ∘ σ j‖ = ‖∑ⱼ cⱼ e^{2πij·}‖` for the norms of `L²(μ)` and `L²(ν)` and for
-all finitely supported real coefficients (`exists_spectralMeasure`; Herglotz 1911). It is a limit of
-the measures of densities `(n E x²)⁻¹ E |∑_{k<n} x ∘ σ k e^{2πik·}|²`, in the compact space of the
-probability measures on the circle.
+integrable. There is a finite measure `ν` on the circle `ℝ / ℤ`, the spectral measure of the
+sequence `x ∘ σ j`, such that `‖∑ⱼ cⱼ x ∘ σ j‖ = ‖∑ⱼ cⱼ e^{2πij·}‖` for the norms of `L²(μ)` and
+`L²(ν)` and for all finitely supported real coefficients (`exists_spectralMeasure`; Herglotz 1911).
+It is a limit of the measures of densities `(n E x²)⁻¹ E |∑_{k<n} x ∘ σ k e^{2πik·}|²`, in the
+compact space of the probability measures on the circle.
 
 A function `G` on the circle is the symbol of a random variable `y` (`HasSymbol`) if finite
 combinations of the `x ∘ σ j` tend to `y` in `L²(μ)` while the corresponding trigonometric
@@ -310,8 +310,8 @@ private theorem integral_periodogram_mul {γ : ℤ → ℝ} (hγ : ∀ m, γ (-m
   rw [card_diff, card_diff, Int.natAbs_neg]
   ring
 
-/-- **The spectral measure** (Herglotz 1911): the covariances of a stationary sequence are the Fourier
-coefficients of a finite measure on the circle. -/
+/-- **The spectral measure** (Herglotz 1911): the covariances of a stationary sequence are the
+Fourier coefficients of a finite measure on the circle. -/
 theorem exists_spectralMeasure [IsProbabilityMeasure μ] (h : IsShiftAction σ μ) (hx : MemLp x 2 μ) :
     ∃ ν : Measure UnitAddCircle, IsFiniteMeasure ν ∧ IsSpectralMeasure σ x μ ν := by
   set γ := covariance σ x μ with hγ

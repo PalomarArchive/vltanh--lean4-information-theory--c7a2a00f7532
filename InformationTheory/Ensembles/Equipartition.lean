@@ -10,9 +10,9 @@ public import Mathlib.Analysis.PSeries
 
 Let `T` preserve the probability measure `μ` and let `x` be a real random variable; the samples are
 `x (T^k ω)`, `k = 0, 1, …`. Suppose that the block of `n` samples has a density `p n` of finite
-entropy, and that `H(p n) / n → H`. Then `-log p n / n`, evaluated at the block, converges in `L¹` to a
-function that `T` leaves invariant (`exists_tendsto_integral_abs_infoRate`), and almost surely to
-`H` when `T` is ergodic (`ae_tendsto_infoRate_of_ergodic`).
+entropy, and that `H(p n) / n → H`. Then `-log p n / n`, evaluated at the block, converges in `L¹`
+to a function that `T` leaves invariant (`exists_tendsto_integral_abs_infoRate`), and almost surely
+to `H` when `T` is ergodic (`ae_tendsto_infoRate_of_ergodic`).
 
 The proof compares `p n` with the mixture of products of block densities (`blockMixture`), which has
 integral at most `1`: by Markov's inequality, `-log p n` is almost at most `-log` of the mixture.
@@ -283,8 +283,8 @@ theorem tendsto_phase_length {N : ℕ} (hN : 0 < N) :
     exact_mod_cast h2 n
 
 /-- The upper bound in `L¹`: for each `N` there is an invariant function, of integral
-`(log (N (N + 1)) + H(p N)) / N`, above which `-log p n / n` rises by a quantity that tends to `0` in
-`L¹`. -/
+`(log (N (N + 1)) + H(p N)) / N`, above which `-log p n / n` rises by a quantity that tends to `0`
+in `L¹`. -/
 theorem exists_upper [IsProbabilityMeasure μ] (h : IsOrbitDensity T x p μ) {N : ℕ} (hN : 0 < N) :
     ∃ G : Ω → ℝ, Integrable G μ ∧ (fun ω ↦ G (T ω)) =ᵐ[μ] G ∧
       ∫ ω, G ω ∂μ = (log (N * (N + 1)) + diffEntropy (p N)) / N ∧

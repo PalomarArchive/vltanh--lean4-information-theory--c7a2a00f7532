@@ -450,8 +450,8 @@ private theorem sum_predictedProb_le [Nonempty K] {ϖ : ℕ → (ℕ → K) → 
             δ / Fintype.card K) := Finset.sum_congr rfl fun z _ ↦ h1 z β
       _ = _ := by rw [← Finset.mul_sum, h2, mul_one]
 
-/-- A symbol that is, up to a null set, a function of the symbols of the strict past is a function of
-finitely many of them, except on an event of small probability. -/
+/-- A symbol that is, up to a null set, a function of the symbols of the strict past is a function
+of finitely many of them, except on an event of small probability. -/
 theorem exists_predictor [Nonempty K] (h : IsShiftAction σ μ) (hξ : Measurable ξ) {ξ' : Ω → K}
     (hξ' : Measurable[pastAlgebra σ ξ 1] ξ') (hξξ' : ξ =ᵐ[μ] ξ') {η : ℝ} (hη : 0 < η) :
     ∃ (M : ℕ) (ϖ : (Fin M → K) → K),

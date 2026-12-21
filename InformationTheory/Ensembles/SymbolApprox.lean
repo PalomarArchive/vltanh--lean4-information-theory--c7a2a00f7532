@@ -5,16 +5,16 @@ public import InformationTheory.Ensembles.SpectralMeasure
 
 /-! # Approximation of a characteristic by finite filters without zeros
 
-Let `T` be a function on the circle `ℝ / ℤ`, without zeros, with `T(-θ) = conj (T θ)`, positive at the
-points `θ = -θ`, square integrable for a finite measure `ν`, and with `log |T|` integrable for the
-Lebesgue measure. For every `ε > 0` there is a trigonometric polynomial with real coefficients and
-without zeros that is within `ε` of `T` in `L²(ν)`, and whose mean logarithmic modulus is within `ε`
-of that of `T` (`exists_trigPoly_close`). The measure `ν` may be singular.
+Let `T` be a function on the circle `ℝ / ℤ`, without zeros, with `T(-θ) = conj (T θ)`, positive at
+the points `θ = -θ`, square integrable for a finite measure `ν`, and with `log |T|` integrable for
+the Lebesgue measure. For every `ε > 0` there is a trigonometric polynomial with real coefficients
+and without zeros that is within `ε` of `T` in `L²(ν)`, and whose mean logarithmic modulus is within
+`ε` of that of `T` (`exists_trigPoly_close`). The measure `ν` may be singular.
 
-First `|T|` is cut between two positive constants, so that `T = e^{u + iφ}` with `u` and `φ` bounded, `u`
-even and `φ` odd. Then `u` and `φ` are approximated in `L¹(ν + ν' + λ)`, `ν'` the image of `ν` by
-`θ ↦ -θ`, by continuous functions, even and odd, and the exponential is approximated uniformly by
-trigonometric polynomials (Stone–Weierstrass).
+First `|T|` is cut between two positive constants, so that `T = e^{u + iφ}` with `u` and `φ`
+bounded, `u` even and `φ` odd. Then `u` and `φ` are approximated in `L¹(ν + ν' + λ)`, `ν'` the image
+of `ν` by `θ ↦ -θ`, by continuous functions, even and odd, and the exponential is approximated
+uniformly by trigonometric polynomials (Stone–Weierstrass).
 
 A trigonometric polynomial with real coefficients is, up to a shift, a polynomial in the shift
 (`exists_finiteFilter_eq`).
@@ -384,11 +384,11 @@ private theorem exists_trigPoly_close_of_bounded {ν : Measure UnitAddCircle} [I
     simp only [integral_const, probReal_univ, one_smul]
     linarith
 
-/-- **Approximation by trigonometric polynomials without zeros.** Let `T` have no zero on the circle,
-with `T(-θ) = conj (T θ)`, `T > 0` where `θ = -θ`, `T` square integrable for the finite measure `ν`,
-and `log |T|` integrable for the Lebesgue measure. For `ε > 0` there is a trigonometric polynomial
-with real coefficients and without zeros within `ε` of `T` in `L²(ν)`, whose mean logarithmic modulus
-is within `ε` of that of `T`. -/
+/-- **Approximation by trigonometric polynomials without zeros.** Let `T` have no zero on the
+circle, with `T(-θ) = conj (T θ)`, `T > 0` where `θ = -θ`, `T` square integrable for the finite
+measure `ν`, and `log |T|` integrable for the Lebesgue measure. For `ε > 0` there is a trigonometric
+polynomial with real coefficients and without zeros within `ε` of `T` in `L²(ν)`, whose mean
+logarithmic modulus is within `ε` of that of `T`. -/
 theorem exists_trigPoly_close {ν : Measure UnitAddCircle} [IsFiniteMeasure ν]
     {T : UnitAddCircle → ℂ} (hTm : Measurable T) (hT0 : ∀ θ, T θ ≠ 0)
     (hTc : ∀ θ, T (-θ) = conj (T θ))
@@ -546,8 +546,9 @@ section Polynomial
 
 open Polynomial
 
-/-- A combination of the terms `x ∘ σ j` is a filter of finite response followed by a shift; the mean
-logarithmic modulus of its trigonometric polynomial is the mean logarithmic gain of the filter. -/
+/-- A combination of the terms `x ∘ σ j` is a filter of finite response followed by a shift; the
+mean logarithmic modulus of its trigonometric polynomial is the mean logarithmic gain of the filter.
+-/
 theorem exists_finiteFilter_eq {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} {σ : ℤ → Ω → Ω}
     (h : IsShiftAction σ μ) (x : Ω → ℝ) {c : ℤ →₀ ℝ} (hc : ∀ θ, trigPoly c θ ≠ 0) :
     ∃ (A : ℝ[X]) (l : ℤ), NoZeroOnCircle A ∧ logGain A = meanLog (trigPoly c) ∧

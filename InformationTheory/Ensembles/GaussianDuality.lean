@@ -168,8 +168,8 @@ theorem integral_le_add_log_of_forall_continuous {c : ℝ}
   linarith
 
 /-- **Duality.** If `∫ f dμ₁ ≤ c` for all bounded continuous `f` with `∫ e^f dμ₂ ≤ 1`, then
-`∫ log u dμ₁ ≤ c` for every measurable `u ≥ 0` with `∫ u dμ₂ ≤ 1`, positive `μ₁`-almost everywhere and
-with `log u` integrable. -/
+`∫ log u dμ₁ ≤ c` for every measurable `u ≥ 0` with `∫ u dμ₂ ≤ 1`, positive `μ₁`-almost everywhere
+and with `log u` integrable. -/
 theorem integral_log_le_of_forall_continuous {c : ℝ}
     (h : ∀ f : E →ᵇ ℝ, ∫ x, exp (f x) ∂μ₂ ≤ 1 → ∫ x, f x ∂μ₁ ≤ c) {u : E → ℝ} (hu : Measurable u)
     (hu0 : ∀ x, 0 ≤ u x) (hu1 : ∫⁻ x, ENNReal.ofReal (u x) ∂μ₂ ≤ 1) (hpos : ∀ᵐ x ∂μ₁, 0 < u x)

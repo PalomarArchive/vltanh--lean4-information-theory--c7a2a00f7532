@@ -365,7 +365,8 @@ section Rounding
 noncomputable def gridThreshold (q : ℕ) (i : Fin (2 * q ^ 2 + 1)) : ℝ :=
   -q + i / q
 
-/-- A point near the cell of the line that `c` describes: `-q + (number of thresholds passed) / q`. -/
+/-- A point near the cell of the line that `c` describes: `-q + (number of thresholds passed) / q`.
+-/
 noncomputable def cellPoint (q : ℕ) (c : Fin (2 * q ^ 2 + 1) → Bool) : ℝ :=
   -q + ((Finset.univ.filter fun i ↦ c i = true).card : ℝ) / q
 
@@ -636,8 +637,8 @@ private theorem mul_le_integral_gaussCost (h : IsShiftAction σ μ) {x : Ω → 
   rw [← add_div, le_div_iff₀ hN'] at h5
   linarith
 
-/-- The limits in `L²` of the outputs of finite filters of mean logarithmic gain at least `J` have the
-bound that the entropy of the input gives. -/
+/-- The limits in `L²` of the outputs of finite filters of mean logarithmic gain at least `J` have
+the bound that the entropy of the input gives. -/
 theorem hasGaussBound_of_tendsto_filter (h : IsShiftAction σ μ) {x y' : Ω → ℝ}
     {p : (n : ℕ) → (Fin n → ℝ) → ℝ} (hp : IsOrbitDensity (σ 1) x p μ) (hx : MemLp x 2 μ)
     (hy' : MemLp y' 2 μ) (hy'm : Measurable y') {A : ℕ → Polynomial ℝ} {l : ℕ → ℤ}

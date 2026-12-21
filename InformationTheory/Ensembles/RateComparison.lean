@@ -5,8 +5,8 @@ public import InformationTheory.Ensembles.PositiveForm
 
 /-! # Comparison of the entropies per sample of two sequences
 
-Let `x (T^k ω)` and `y (T^k ω)` be two sequences of samples along the orbits of a map `T` preserving a
-probability measure, with block densities `p n` and `q n` of finite entropy, the `q n` being
+Let `x (T^k ω)` and `y (T^k ω)` be two sequences of samples along the orbits of a map `T` preserving
+a probability measure, with block densities `p n` and `q n` of finite entropy, the `q n` being
 continuous. Suppose that `y` is approximated in probability by finite linear combinations of the
 samples of `x` whose coefficients `g M (i - j)` form matrices of quadratic form at least `c |v|²`,
 `0 < c ≤ 1` (`IsPositiveApprox`). Then the limits in `L¹` of `-log p n / n` and `-log q n / n`
@@ -15,10 +15,10 @@ ergodicity nor a moment of the samples is assumed.
 
 The samples are cut into `k` blocks of length `N`. A block is good if the approximation is close
 there and `y` lies in a compact set on which `q N` is positive. In each configuration of good blocks
-one changes the coordinates: in the good blocks, `x` is replaced by the approximation of `y`, which is
-charged with the density `q N`; in the other blocks `x` is kept, and charged with `p 1`. The volume is
-multiplied by at least `cⁿ` whatever the configuration, since the quadratic form is bounded below on
-the coordinates of the good blocks.
+one changes the coordinates: in the good blocks, `x` is replaced by the approximation of `y`, which
+is charged with the density `q N`; in the other blocks `x` is kept, and charged with `p 1`. The
+volume is multiplied by at least `cⁿ` whatever the configuration, since the quadratic form is
+bounded below on the coordinates of the good blocks.
 
 ## Main definitions
 
@@ -55,8 +55,8 @@ structure IsPositiveApprox (T : Ω → Ω) (x y : Ω → ℝ) (μ : Measure Ω) 
     Tendsto (fun M ↦ μ {ω | δ < |filterApprox T x (g M) M ω - y (T^[M] ω)|}) atTop (𝓝 0)
 
 omit [MeasurableSpace Ω] in
-/-- At a time `i` at distance at least `M` from the ends of `[0, n)`, the row of the matrix gives the
-approximation at time `i`. -/
+/-- At a time `i` at distance at least `M` from the ends of `[0, n)`, the row of the matrix gives
+the approximation at time `i`. -/
 theorem sum_coeff_mul_eq_filterApprox {g : ℤ → ℝ} {M : ℕ} (hg : ∀ d : ℤ, (M : ℤ) ≤ |d| → g d = 0)
     {n i : ℕ} (h1 : M ≤ i) (h2 : i + M ≤ n) (ω : Ω) :
     ∑ j ∈ Finset.range n, g ((i : ℤ) - j) * x (T^[j] ω) = filterApprox T x g M (T^[i - M] ω) := by

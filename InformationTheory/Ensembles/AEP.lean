@@ -109,9 +109,9 @@ noncomputable def minVolume {n : ℕ} (μ : Measure (Fin n → ℝ)) (q : ℝ) :
 
 /-- If `-log p n / n → H` in probability at the blocks `Y n` of densities `p n` on `ℝⁿ`, then for
 `0 < q < 1` the smallest volume `V n q` of a set of probability `q` satisfies `log (V n q) / n → H`.
-The set where `p n ≥ e^{-n(H + ε)}` has probability near `1` and volume at most `e^{n(H + ε)}`; a set
-of probability `q` has probability at least `q / 2` in common with the set where
-`p n ≤ e^{-n(H - ε)}`, hence a volume at least `(q / 2) e^{n(H - ε)}`. -/
+The set where `p n ≥ e^{-n(H + ε)}` has probability near `1` and volume at most `e^{n(H + ε)}`; a
+set of probability `q` has probability at least `q / 2` in common with the set where `p n ≤ e^{-n(H
+- ε)}`, hence a volume at least `(q / 2) e^{n(H - ε)}`. -/
 theorem tendsto_log_minVolume_div_of_tendsto_measure {Y : (n : ℕ) → Ω → (Fin n → ℝ)}
     (hY : ∀ n, Measurable (Y n)) (hp : ∀ n, IsDensityOf (p n) (Y n) P volume)
     (hA : ∀ ε > 0, Tendsto (fun n : ℕ ↦ P {ω | ε ≤ |-log (p n (Y n ω)) / n - H|}) atTop (𝓝 0))

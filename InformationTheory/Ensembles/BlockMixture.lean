@@ -255,9 +255,9 @@ theorem neg_log_blockMixture_le (hp : ∀ n x, 0 ≤ p n x) {l : ℕ} (hl : 0 < 
   linarith
 
 /-- If from every good position starts a block of length at most `L` whose cost, `-log p l` and the
-logarithm of its weight, is at most `c` per term, then `-log` of the mixture is at most `c` per term,
-plus the costs `ψ` of the positions that are not good and of the last `L` positions, covered by
-blocks of length `1`. -/
+logarithm of its weight, is at most `c` per term, then `-log` of the mixture is at most `c` per
+term, plus the costs `ψ` of the positions that are not good and of the last `L` positions, covered
+by blocks of length `1`. -/
 theorem neg_log_blockMixture_le_cover (hp : ∀ n x, 0 ≤ p n x) {x : ℕ → ℝ} {c : ℝ} {L : ℕ}
     {good : ℕ → Prop} [DecidablePred good] {ψ : ℕ → ℝ} (hψ : ∀ j, 0 ≤ ψ j)
     (h1 : ∀ j, 0 < p 1 fun i ↦ x (j + i))
