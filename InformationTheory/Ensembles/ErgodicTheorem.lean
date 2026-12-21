@@ -19,9 +19,9 @@ ensemble equals, with probability `1`, its average over the time shifts of one f
 
 The proof goes through the maximal ergodic inequality. For `c > ∫ φ dμ`, the set of the points along
 whose orbits the averages exceed infinitely often some number larger than `c` is invariant, so it is
-null or of full measure; by the maximal inequality it is not of full measure. The same for `-φ` gives
-the limit. For a flow the averages over `[0, n]` are those of `x ↦ ∫₀¹ φ (S t x) dt` under the map
-`S 1`; the exceptional sets are invariant under every `S s`, since the integral over a window of
+null or of full measure; by the maximal inequality it is not of full measure. The same for `-φ`
+gives the limit. For a flow the averages over `[0, n]` are those of `x ↦ ∫₀¹ φ (S t x) dt` under the
+map `S 1`; the exceptional sets are invariant under every `S s`, since the integral over a window of
 fixed length at time `n`, divided by `n`, tends to `0` (Borel-Cantelli).
 
 ## Main statements

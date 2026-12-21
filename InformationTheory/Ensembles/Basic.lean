@@ -108,9 +108,12 @@ theorem IsStationaryUnder.map {SX : ℝ → X → X} {SY : ℝ → Y → Y} {μ 
 /-- A measurable map that intertwines the shifts maps an ergodic measure to an ergodic
 measure.
 
-If a set `S₁` of outputs, invariant under the shifts, had a probability other than `0` and `1`, then
-the set `S₂ = T⁻¹ S₁` of the inputs mapped into it would be invariant, with the same probability,
-which contradicts the ergodicity of the input. -/
+Let `S₁` be a set of outputs, invariant under the shifts `H`, of measure other than `0` and `1`, and
+let `S₂ = T⁻¹ S₁` be the set of the inputs mapped into it. Since `T` commutes with `H`, the inputs
+of `H⁻¹ S₂` are mapped into `H⁻¹ S₁ = S₁`, so `H⁻¹ S₂` is included in `S₂`, up to a null set. As
+`m[H⁻¹ S₂] = m[S₂]`, the two sets are equal, up to a null set (if the measure is infinite, by the
+inclusion in the other direction). So `S₂` is invariant, of the measure of `S₁`, which contradicts
+the ergodicity of the input. -/
 theorem IsErgodicUnder.map {SX : ℝ → X → X} {SY : ℝ → Y → Y} {μ : Measure X} {T : X → Y}
     (hT : Measurable T) (hSX : ∀ s, Measurable (SX s)) (hSY : ∀ s, Measurable (SY s))
     (hTS : ∀ s x, T (SX s x) = SY s (T x)) (hμ : IsErgodicUnder SX μ) :
@@ -118,10 +121,18 @@ theorem IsErgodicUnder.map {SX : ℝ → X → X} {SY : ℝ → Y → Y} {μ : M
   refine ⟨hμ.1.map hT hSX hSY hTS, fun S₁ hS₁ hinv ↦ ?_⟩
   by_contra hne
   have hm : μ.map T S₁ = μ (T ⁻¹' S₁) := Measure.map_apply hT hS₁
-  have hS₂ : ∀ s, SX s ⁻¹' (T ⁻¹' S₁) =ᵐ[μ] T ⁻¹' S₁ := fun s ↦ by
+  -- the inputs of `H⁻¹ S₂` are those that `T` maps into `H⁻¹ S₁ = S₁`
+  have hTinv : ∀ s, ∀ᵐ x ∂μ, x ∈ SX s ⁻¹' (T ⁻¹' S₁) ↔ x ∈ T ⁻¹' S₁ := fun s ↦ by
     rw [← preimage_shift_comm (hTS s)]
-    exact (QuasiMeasurePreserving.mk hT.aemeasurable Measure.AbsolutelyContinuous.rfl).preimage_ae_eq
-      (hinv s)
+    exact ae_of_ae_map hT.aemeasurable (hinv s)
+  have hsub : ∀ s, SX s ⁻¹' (T ⁻¹' S₁) ≤ᵐ[μ] T ⁻¹' S₁ := fun s ↦ (hTinv s).mono fun _ hx ↦ hx.1
+  have hmeas : ∀ s, μ (SX s ⁻¹' (T ⁻¹' S₁)) = μ (T ⁻¹' S₁) := fun s ↦ by
+    rw [← Measure.map_apply (hSX s) (hT hS₁), hμ.1 s]
+  have hS₂ : ∀ s, SX s ⁻¹' (T ⁻¹' S₁) =ᵐ[μ] T ⁻¹' S₁ := fun s ↦ by
+    rcases eq_or_ne (μ (T ⁻¹' S₁)) ⊤ with htop | hfin
+    · exact hTinv s
+    · exact ae_eq_of_ae_subset_of_measure_ge (hsub s) (hmeas s).ge
+        (hSX s (hT hS₁)).nullMeasurableSet hfin
   rw [hm] at hne
   exact hne (hμ.2 _ (hT hS₁) hS₂)
 

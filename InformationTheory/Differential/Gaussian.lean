@@ -33,6 +33,10 @@ of mean `a`. Each is the unique maximiser, up to a null set.
 * `InformationTheory.diffEntropy_le_diffEntropy_gaussianPDFReal`,
   `InformationTheory.diffEntropy_le_diffEntropy_gaussianDensity`,
   `InformationTheory.diffEntropy_le_log_exp_mul` and their cases of equality
+* `InformationTheory.eq_gaussianPDFReal_of_stationary`,
+  `InformationTheory.eq_gaussianDensity_of_stationary`,
+  `InformationTheory.eq_exponential_of_stationary`: the solutions of the conditions that the
+  calculus of variations gives for a stationary entropy under the constraints
 -/
 
 @[expose] public section
@@ -441,6 +445,49 @@ theorem diffEntropy_eq_diffEntropy_gaussianPDFReal_iff {p : ℝ → ℝ} {σ : �
   exact diffEntropy_eq_neg_integral_mul_log_iff hp (isProbDensity_gaussianPDFReal 0 hv)
     (Filter.Eventually.of_forall fun x hx ↦ absurd hx (gaussianPDFReal_pos 0 _ x hv).ne') hint h.1
 
+/-- The condition `-1 - log p(x) + λ x² + μ = 0` of the calculus of variations, for the entropy with
+the total mass and the second moment `σ²` fixed, has the centred Gaussian density of variance `σ²`
+as its only solution among the densities that satisfy the constraints: `p(x) = e^{μ - 1} e^{λ x²}`,
+the integrability of `p` makes `λ` negative, and the two constraints determine `μ` and `λ`. -/
+theorem eq_gaussianPDFReal_of_stationary {p : ℝ → ℝ} {σ l m : ℝ} (hp : IsProbDensity p)
+    (hpos : ∀ x, 0 < p x) (h₂ : ∫ x, x ^ 2 * p x = σ ^ 2)
+    (h : ∀ x, -1 - log (p x) + l * x ^ 2 + m = 0) :
+    p = gaussianPDFReal 0 (σ ^ 2).toNNReal := by
+  have hform : ∀ x, p x = exp (m - 1) * exp (-(-l) * x ^ 2) := fun x ↦ by
+    rw [← exp_add, ← exp_log (hpos x)]
+    congr 1
+    linarith [h x]
+  -- the integrability of `p` makes `λ` negative
+  have hl : 0 < -l := by
+    rw [← integrable_exp_neg_mul_sq_iff]
+    refine (hp.2.1.const_mul (exp (m - 1))⁻¹).congr (Filter.Eventually.of_forall fun x ↦ ?_)
+    simp only [hform x]
+    rw [inv_mul_cancel_left₀ (exp_pos _).ne']
+  set v : ℝ≥0 := ⟨(2 * -l)⁻¹, by positivity⟩ with hvdef
+  have hvl : (v : ℝ) = (2 * -l)⁻¹ := rfl
+  have hv : v ≠ 0 := by
+    rw [← NNReal.coe_ne_zero, hvl]
+    positivity
+  have hgauss : ∀ x, p x = exp (m - 1) * √(2 * π * v) * gaussianPDFReal 0 v x := fun x ↦ by
+    have hs : √(2 * π * v) ≠ 0 := by
+      have : (0 : ℝ) < v := by rw [hvl]; positivity
+      positivity
+    rw [hform x, gaussianPDFReal, mul_assoc, mul_inv_cancel_left₀ hs]
+    congr 2
+    rw [hvl, sub_zero]
+    field_simp
+  -- the total mass determines `μ`, and the second moment `λ`
+  have hC : exp (m - 1) * √(2 * π * v) = 1 := by
+    have h1 := hp.2.2
+    simp_rw [hgauss] at h1
+    rwa [integral_const_mul, integral_gaussianPDFReal_eq_one 0 hv, mul_one] at h1
+  have hpg : p = gaussianPDFReal 0 v := funext fun x ↦ by rw [hgauss x, hC, one_mul]
+  have hσ : (v : ℝ) = σ ^ 2 := by
+    have h1 := integral_sq_mul_gaussianPDFReal 0 hv
+    simp only [sub_zero] at h1
+    rw [← h1, ← h₂, hpg]
+  rw [hpg, ← hσ, Real.toNNReal_coe]
+
 /-- Among densities on `ℝⁿ` with second moments `∫ xᵢ xⱼ p = Aᵢⱼ`, the centred Gaussian of
 covariance `A` (quadratic form `A⁻¹`) has the largest entropy. -/
 theorem diffEntropy_le_diffEntropy_gaussianDensity {p : (Fin n → ℝ) → ℝ}
@@ -467,6 +514,78 @@ theorem diffEntropy_eq_diffEntropy_gaussianDensity_iff {p : (Fin n → ℝ) → 
   rw [diffEntropy_gaussianDensity hPA.inv, ← neg_neg (log _), ← h.2]
   exact diffEntropy_eq_neg_integral_mul_log_iff hp (isProbDensity_gaussianDensity hPA.inv)
     (Filter.Eventually.of_forall fun x hx ↦ absurd hx (gaussianDensity_pos hPA.inv x).ne') hint h.1
+
+/-- The condition `-1 - log p(x) + ∑ᵢⱼ λᵢⱼ xᵢ xⱼ + μ = 0` of the calculus of variations, for the
+entropy with the total mass and the second moments `Aᵢⱼ` fixed, has the centred Gaussian density of
+covariance `A` as its only solution among the densities that satisfy the constraints. By the
+condition `log p` is a combination of the constraint functions, so it has the same mean under `p`
+and under the Gaussian density `g` with the same moments; by Gibbs's inequality `H(g) ≤ H(p)`, and
+`g` is the only density of largest entropy. -/
+theorem eq_gaussianDensity_of_stationary {p : (Fin n → ℝ) → ℝ} {A : Matrix (Fin n) (Fin n) ℝ}
+    {l : Matrix (Fin n) (Fin n) ℝ} {m : ℝ} (hp : IsProbDensity p) (hpos : ∀ x, 0 < p x)
+    (hm : ∀ i j, Integrable fun x ↦ x i * x j * p x) (hA : ∀ i j, ∫ x, x i * x j * p x = A i j)
+    (h : ∀ x, -1 - log (p x) + ∑ i, ∑ j, l i j * (x i * x j) + m = 0) :
+    p = gaussianDensity A⁻¹ := by
+  have hPA := posDef_of_integral_mul_mul hp hm hA
+  have hinv : A⁻¹⁻¹ = A := Matrix.nonsing_inv_nonsing_inv _ (isUnit_iff_ne_zero.2 hPA.det_pos.ne')
+  have hg := isProbDensity_gaussianDensity hPA.inv
+  have hgm := integrable_integral_mul_mul_gaussianDensity hPA.inv
+  rw [hinv] at hgm
+  have hlog : ∀ x, log (p x) = ∑ i, ∑ j, l i j * (x i * x j) + (m - 1) := fun x ↦ by
+    linarith [h x]
+  -- the mean of `log p` depends only on the constraints
+  have key : ∀ {q : (Fin n → ℝ) → ℝ}, IsProbDensity q →
+      (∀ i j, Integrable (fun x ↦ x i * x j * q x) ∧ ∫ x, x i * x j * q x = A i j) →
+      Integrable (fun x ↦ q x * log (p x)) ∧
+        ∫ x, q x * log (p x) = ∑ i, ∑ j, l i j * A i j + (m - 1) := fun {q} hq hqm ↦ by
+    have e : (fun x ↦ q x * log (p x)) =
+        fun x ↦ ∑ i, ∑ j, l i j * (x i * x j * q x) + (m - 1) * q x := by
+      ext x
+      rw [hlog, mul_add, Finset.mul_sum]
+      congr 1
+      · refine Finset.sum_congr rfl fun i _ ↦ ?_
+        rw [Finset.mul_sum]
+        exact Finset.sum_congr rfl fun j _ ↦ by ring
+      · ring
+    have hi : ∀ i, Integrable fun x ↦ ∑ j, l i j * (x i * x j * q x) := fun i ↦
+      integrable_finsetSum _ fun j _ ↦ (hqm i j).1.const_mul _
+    have hi' : Integrable fun x ↦ ∑ i, ∑ j, l i j * (x i * x j * q x) :=
+      integrable_finsetSum _ fun i _ ↦ hi i
+    rw [e]
+    refine ⟨hi'.add (hq.2.1.const_mul _), ?_⟩
+    rw [integral_add hi' (hq.2.1.const_mul _), integral_const_mul, hq.2.2, mul_one,
+      integral_finsetSum _ fun i _ ↦ hi i]
+    congr 1
+    refine Finset.sum_congr rfl fun i _ ↦ ?_
+    rw [integral_finsetSum _ fun j _ ↦ (hqm i j).1.const_mul _]
+    exact Finset.sum_congr rfl fun j _ ↦ by rw [integral_const_mul, (hqm i j).2]
+  have hkp := key hp fun i j ↦ ⟨hm i j, hA i j⟩
+  have hkg := key hg hgm
+  have hint : Integrable fun x ↦ negMulLog (p x) :=
+    hkp.1.neg.congr (Filter.Eventually.of_forall fun x ↦ by simp [negMulLog])
+  have hintg : Integrable fun x ↦ negMulLog (gaussianDensity A⁻¹ x) :=
+    (integral_mul_log_gaussianDensity hPA.inv hg (fun i j ↦ (hgm i j).1)
+      (by rw [hinv]; exact fun i j ↦ (hgm i j).2)).1.neg.congr
+      (Filter.Eventually.of_forall fun x ↦ by simp [negMulLog])
+  have hHp : diffEntropy p = -(∑ i, ∑ j, l i j * A i j + (m - 1)) := by
+    rw [← hkp.2, diffEntropy, ← integral_neg]
+    exact integral_congr_ae (Filter.Eventually.of_forall fun x ↦ by simp [negMulLog])
+  have hle : diffEntropy (gaussianDensity A⁻¹) ≤ diffEntropy p := by
+    rw [hHp, ← hkg.2]
+    exact diffEntropy_le_neg_integral_mul_log hg hp
+      (Filter.Eventually.of_forall fun x hx ↦ absurd hx (hpos x).ne') hintg hkg.1
+  have hae := (diffEntropy_eq_diffEntropy_gaussianDensity_iff hp hint hm hA).1
+    ((diffEntropy_le_diffEntropy_gaussianDensity hp hint hm hA).antisymm hle)
+  -- both densities are continuous
+  have hcp : Continuous p := by
+    have : p = fun x ↦ exp (∑ i, ∑ j, l i j * (x i * x j) + (m - 1)) := funext fun x ↦ by
+      rw [← hlog, exp_log (hpos x)]
+    rw [this]
+    fun_prop
+  have hcg : Continuous (gaussianDensity A⁻¹) := by
+    unfold gaussianDensity
+    fun_prop
+  exact Continuous.ae_eq_iff_eq volume hcp hcg |>.1 hae
 
 end Gaussian
 
@@ -560,6 +679,57 @@ theorem diffEntropy_eq_log_exp_mul_iff {p : ℝ → ℝ} {a : ℝ} (ha : 0 < a) 
     (Filter.Eventually.of_forall fun x hx ↦ hp₀ x ?_) hint h.1
   by_contra hx'
   exact (exponentialPDFReal_pos (inv_pos.2 ha) (not_le.1 hx')).ne' hx
+
+/-- The condition `-1 - log p(x) + λ x + μ = 0` on the half line `x > 0` of the calculus of
+variations, for the entropy with the total mass and the mean `a` fixed, has the exponential density
+`(1/a) e^{-x/a}` as its only solution among the densities that satisfy the constraints:
+`p(x) = e^{μ - 1} e^{λ x}`, the integrability of `p` makes `λ` negative, and the two constraints
+determine `μ` and `λ`. -/
+theorem eq_exponential_of_stationary {p : ℝ → ℝ} {a l m : ℝ} (hp : IsProbDensity p)
+    (hp₀ : ∀ x ≤ 0, p x = 0) (hpos : ∀ x, 0 < x → 0 < p x) (h₁ : ∫ x, x * p x = a)
+    (h : ∀ x, 0 < x → -1 - log (p x) + l * x + m = 0) :
+    ∀ x, 0 < x → p x = 1 / a * exp (-(x / a)) := by
+  have hform : ∀ x, 0 < x → p x = exp (m - 1) * exp (l * x) := fun x hx ↦ by
+    rw [← exp_add, ← exp_log (hpos x hx)]
+    congr 1
+    linarith [h x hx]
+  -- the integrability of `p` makes `λ` negative
+  have hl : l < 0 := by
+    by_contra hl
+    have h1 : IntegrableOn (fun _ : ℝ ↦ exp (m - 1)) (Set.Ioi 0) := by
+      refine hp.2.1.integrableOn.mono' aestronglyMeasurable_const ?_
+      filter_upwards [ae_restrict_mem measurableSet_Ioi] with x hx
+      rw [Real.norm_of_nonneg (exp_pos _).le, hform x hx]
+      exact le_mul_of_one_le_right (exp_pos _).le
+        (one_le_exp (mul_nonneg (not_lt.1 hl) (le_of_lt hx)))
+    rw [integrableOn_const_iff (by finiteness)] at h1
+    simp [(exp_pos (m - 1)).ne'] at h1
+  set b : ℝ := (-l)⁻¹ with hb
+  have hb0 : 0 < b := inv_pos.2 (by linarith)
+  have hlb : l = -b⁻¹ := by rw [hb, inv_inv, neg_neg]
+  have hexp : p =ᵐ[volume] fun x ↦ exp (m - 1) * b * exponentialPDFReal b⁻¹ x := by
+    have h0 : ∀ᵐ x : ℝ, x ≠ 0 := by simp [ae_iff, measure_singleton]
+    filter_upwards [h0] with x hx
+    rcases hx.lt_or_gt with hx | hx
+    · rw [hp₀ x hx.le, exponentialPDFReal, gammaPDFReal, ite_eq_right hx.not_ge, mul_zero]
+    · rw [hform x hx, exponentialPDFReal_of_nonneg hx.le, hlb]
+      field_simp
+  -- the total mass determines `μ`, and the mean `λ`
+  have hC : exp (m - 1) * b = 1 := by
+    have h1 := hp.2.2
+    rwa [integral_congr_ae hexp, integral_const_mul, (isProbDensity_exponentialPDFReal hb0).2.2,
+      mul_one] at h1
+  have hab : b = a := by
+    have h1 : ∫ x, x * p x = ∫ x, x * exponentialPDFReal b⁻¹ x := by
+      refine integral_congr_ae (hexp.mono fun x hx ↦ ?_)
+      simp only [hx, hC, one_mul]
+    rw [← integral_id_mul_exponentialPDFReal hb0, ← h1, h₁]
+  intro x hx
+  rw [hform x hx, hlb, ← hab]
+  have h2 : exp (m - 1) = 1 / b := by rw [eq_div_iff hb0.ne', hC]
+  rw [h2]
+  congr 2
+  field_simp
 
 end Exponential
 

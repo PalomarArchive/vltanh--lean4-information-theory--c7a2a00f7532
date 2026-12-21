@@ -83,7 +83,8 @@ theorem ae_exists_tendsto_sum_of_iIndepFun {Y : ℕ → Ω → ℝ} (hY : ∀ n,
   have hbdd : ⨆ n, eLpNorm (f n) 1 P < ∞ := by
     refine lt_of_le_of_lt (iSup_le fun n ↦ ?_)
       (ENNReal.ofReal_lt_top (r := 1 + ∑' n, variance (Y n) P))
-    rw [eLpNorm_one_eq_lintegral_eNorm (hint n).1, ← ofReal_integral_norm_eq_lintegral_eNorm (hint n)]
+    rw [eLpNorm_one_eq_lintegral_eNorm (hint n).1,
+      ← ofReal_integral_norm_eq_lintegral_eNorm (hint n)]
     refine ENNReal.ofReal_le_ofReal ?_
     have h1 : ∫ ω, ‖f n ω‖ ∂P ≤ ∫ ω, (1 + f n ω ^ 2) ∂P := by
       refine integral_mono (hint n).norm ((integrable_const _).add (hfL n).integrable_sq) fun ω ↦ ?_

@@ -2,6 +2,7 @@ module
 
 public import InformationTheory.Ensembles.Mixing
 public import InformationTheory.Ensembles.ShotNoise
+public import Mathlib.Algebra.Order.Interval.Set.Group
 public import Mathlib.MeasureTheory.Measure.GiryMonad
 public import Mathlib.MeasureTheory.Measure.Haar.OfBasis
 public import Mathlib.Probability.Independence.Process.Basic
@@ -16,16 +17,23 @@ of an interval are independent of the counts on the translates of these subsets 
 length, so the process is ergodic. The shot noise of a measurable pulse is the image of the process
 under a measurable map that commutes with the shifts, so it is stationary and ergodic too.
 
+The mean number of points in a set is the intensity times its length, so the mean of the sum of a
+nonnegative function over the points is the intensity times its integral (Campbell's formula). The
+sum of an integrable pulse over the points therefore converges almost surely.
+
 ## Main statements
 
 * `InformationTheory.IsPoissonPointProcess.map_eq`: the intensity determines the law.
 * `InformationTheory.IsPoissonPointProcess.isErgodicUnder_map`: the process is ergodic.
 * `InformationTheory.IsPoissonPointProcess.isErgodicEnsemble_shotNoise`: shot noise is ergodic.
+* `InformationTheory.IsPoissonPointProcess.lintegral_lintegral`: Campbell's formula.
+* `InformationTheory.IsPoissonPointProcess.ae_integrable`: the shot noise of an integrable pulse
+  converges almost surely.
 -/
 
 @[expose] public section
 
-open MeasureTheory ProbabilityTheory Filter Topology
+open MeasureTheory ProbabilityTheory Real Filter Topology
 open scoped ENNReal
 
 namespace InformationTheory
@@ -391,6 +399,83 @@ theorem IsPoissonPointProcess.isErgodicEnsemble_shotNoise (hN : IsPoissonPointPr
   simp only [MeasurableEquiv.coe_addRight]
   congr 1
   ring
+
+/-- The mean of the Poisson law of parameter `r` is `r`. -/
+private theorem lintegral_natCast_poissonMeasure (r : NNReal) :
+    ∫⁻ k : ℕ, (k : ℝ≥0∞) ∂(poissonMeasure r) = r := by
+  have hexp : HasSum (fun n : ℕ ↦ exp (-r) * r ^ n / n.factorial) 1 := by
+    have h := (NormedSpace.expSeries_div_hasSum_exp (r : ℝ)).mul_left (exp (-r))
+    rw [← congrFun Real.exp_eq_exp_ℝ, ← exp_add, neg_add_cancel, exp_zero] at h
+    simpa only [mul_div_assoc] using h
+  have hterm : ∀ n : ℕ, ((n + 1 : ℕ) : ℝ≥0∞) * poissonMeasure r {n + 1} =
+      r * ENNReal.ofReal (exp (-r) * r ^ n / n.factorial) := fun n ↦ by
+    rw [poissonMeasure_singleton, ← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (by positivity),
+      ← ENNReal.ofReal_coe_nnreal, ← ENNReal.ofReal_mul (by positivity), Nat.factorial_succ]
+    congr 1
+    push_cast
+    field_simp
+    ring
+  rw [lintegral_countable', tsum_eq_zero_add' CompleteLattice.summable]
+  simp only [Nat.cast_zero, zero_mul, zero_add]
+  simp_rw [hterm]
+  rw [ENNReal.tsum_mul_left, ← ENNReal.ofReal_tsum_of_nonneg (fun n ↦ by positivity) hexp.summable,
+    hexp.tsum_eq, ENNReal.ofReal_one, mul_one]
+
+omit [IsProbabilityMeasure P] in
+/-- The mean number of points in a set is the intensity times its length. -/
+theorem IsPoissonPointProcess.lintegral_count (hN : IsPoissonPointProcess N rate P) {A : Set ℝ}
+    (hA : MeasurableSet A) : ∫⁻ ω, N ω A ∂P = rate * volume A := by
+  -- on a set of finite length, the mean of the Poisson law
+  have hfin : ∀ {B : Set ℝ}, MeasurableSet B → volume B ≠ ⊤ →
+      ∫⁻ ω, N ω B ∂P = rate * volume B := fun {B} hB hv ↦ by
+    have h := hN.hasLaw_count B hB hv
+    have h1 := lintegral_map (μ := P) (f := fun x : ℝ≥0∞ ↦ x) measurable_id
+      (hN.measurable_count B hB)
+    rw [h.map_eq, lintegral_map (f := fun x : ℝ≥0∞ ↦ x) measurable_id measurable_from_top,
+      lintegral_natCast_poissonMeasure] at h1
+    rw [← h1, ENNReal.coe_mul, ENNReal.coe_toNNReal hv]
+  have hcov : A = ⋃ k : ℤ, A ∩ Set.Ioc (k : ℝ) (k + 1) := by
+    rw [← Set.inter_iUnion, iUnion_Ioc_intCast, Set.inter_univ]
+  have hd : Pairwise (Function.onFun Disjoint fun k : ℤ ↦ A ∩ Set.Ioc (k : ℝ) (k + 1)) :=
+    fun i j hij ↦ (Set.pairwise_disjoint_Ioc_intCast ℝ hij).mono Set.inter_subset_right
+      Set.inter_subset_right
+  have hm : ∀ k : ℤ, MeasurableSet (A ∩ Set.Ioc (k : ℝ) (k + 1)) := fun k ↦
+    hA.inter measurableSet_Ioc
+  have hsum : ∀ m : Measure ℝ, m A = ∑' k : ℤ, m (A ∩ Set.Ioc (k : ℝ) (k + 1)) := fun m ↦ by
+    conv_lhs => rw [hcov]
+    exact measure_iUnion hd hm
+  simp_rw [hsum]
+  rw [lintegral_tsum fun k ↦ (hN.measurable_count _ (hm k)).aemeasurable, ← ENNReal.tsum_mul_left]
+  refine tsum_congr fun k ↦ hfin (hm k) ?_
+  exact ne_top_of_le_ne_top (by simp) (measure_mono Set.inter_subset_right)
+
+omit [IsProbabilityMeasure P] in
+/-- **Campbell's formula**: the mean of the sum of a nonnegative function over the points of a
+Poisson process is the intensity times its integral. -/
+theorem IsPoissonPointProcess.lintegral_lintegral (hN : IsPoissonPointProcess N rate P)
+    {g : ℝ → ℝ≥0∞} (hg : Measurable g) :
+    ∫⁻ ω, ∫⁻ s, g s ∂(N ω) ∂P = rate * ∫⁻ s, g s := by
+  have hjoin : (P.map N).join = (rate : ℝ≥0∞) • volume := by
+    ext A hA
+    rw [Measure.join_apply hA, lintegral_map (Measure.measurable_coe hA) hN.measurable,
+      hN.lintegral_count hA, smul_apply, smul_eq_mul]
+  rw [← lintegral_map (Measure.measurable_lintegral hg) hN.measurable,
+    ← Measure.lintegral_join hg.aemeasurable, hjoin, lintegral_smul_measure, smul_eq_mul]
+
+omit [IsProbabilityMeasure P] in
+/-- The sum of an integrable pulse over the points of a Poisson process converges absolutely, almost
+surely, at every time. -/
+theorem IsPoissonPointProcess.ae_integrable (hN : IsPoissonPointProcess N rate P) {f : ℝ → ℝ}
+    (hfm : Measurable f) (hf : Integrable f) (t : ℝ) :
+    ∀ᵐ ω ∂P, Integrable (fun s ↦ f (t + s)) (N ω) := by
+  have hg : Measurable fun s ↦ f (t + s) := hfm.comp (measurable_const_add t)
+  have hg' : Measurable fun s ↦ ENNReal.ofReal ‖f (t + s)‖ := hg.norm.ennreal_ofReal
+  have hfin : ∫⁻ ω, ∫⁻ s, ENNReal.ofReal ‖f (t + s)‖ ∂(N ω) ∂P ≠ ⊤ := by
+    rw [hN.lintegral_lintegral hg']
+    exact ENNReal.mul_ne_top ENNReal.coe_ne_top
+      ((hasFiniteIntegral_iff_norm _).1 (hf.comp_add_left t).2).ne
+  filter_upwards [ae_lt_top ((Measure.measurable_lintegral hg').comp hN.measurable) hfin] with ω hω
+  exact ⟨hg.aestronglyMeasurable, (hasFiniteIntegral_iff_norm _).2 hω⟩
 
 end Process
 

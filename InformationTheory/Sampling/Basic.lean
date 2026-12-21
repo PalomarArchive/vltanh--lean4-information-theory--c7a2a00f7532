@@ -34,7 +34,8 @@ A filter of characteristic `Y` acts on a function of spectrum `F` by multiplying
 ## Main statements
 
 * `InformationTheory.hasSum_sinc_of_isBandLimited`: the sampling theorem (Whittaker 1915,
-  Kotelnikov 1933, Shannon 1949).
+  Kotelnikov 1933, Shannon 1949). The sum of the pulses `f(n / 2W) sinc (π (2Wt - n))` has the band
+  and the samples of `f`, and the samples determine the function.
 * `InformationTheory.isBandLimited_of_fourier`: a continuous integrable function whose Fourier
   transform vanishes outside `[-W, W]` contains no frequencies over `W`.
 * `InformationTheory.eq_of_isBandLimited_of_sample_eq`,
@@ -204,34 +205,6 @@ private theorem integral_exp_mul_exp (hW : 0 < W) (a b : ℂ) (u : ℝ) (h : a +
 
 end Parseval
 
-/-- **The sampling theorem** (Whittaker 1915; Kotelnikov 1933; Shannon 1949). A function that
-contains no frequencies over `W` is the sum of the absolutely convergent series
-`∑ₙ f(n / 2W) sinc (π (2Wt - n))`.
-
-The samples are the Fourier coefficients of the spectrum on `[-W, W]`, and the pulse
-`sinc (π (2Wt - n))` is the integral of the `n`-th exponential of the Fourier series against
-`e^{2πiνt}`: the expansion is the Fourier series of the spectrum, integrated against `e^{2πiνt}`
-term by term (Parseval's identity). -/
-theorem hasSum_sinc_of_isBandLimited (hW : 0 < W) {f : ℝ → ℂ} (hf : IsBandLimited W f)
-    (t : ℝ) :
-    HasSum (fun n : ℤ ↦ f (n / (2 * W)) * (sinc (π * (2 * W * t - n)) : ℂ)) (f t) := by
-  obtain ⟨F, hF, rfl⟩ := hf
-  have hWc : (W : ℂ) ≠ 0 := by exact_mod_cast hW.ne'
-  have h := (hasSum_coeff_mul_coeff hW hF (memLp_exp (t : ℂ))).mul_left ((2 * W : ℂ)⁻¹)
-  have h2 : ∀ n : ℤ, ∫ ν in (-W)..W, Complex.exp (2 * π * Complex.I * ν * t) *
-      Complex.exp (-(2 * π * Complex.I * ν * (n / (2 * W)))) =
-      2 * W * (sinc (π * (2 * W * t - n)) : ℂ) := fun n ↦ by
-    simp_rw [← mul_neg]
-    rw [integral_exp_mul_exp hW _ _ (t - n / (2 * W)) (by push_cast; ring), sinc_shift hW]
-  simp_rw [h2] at h
-  have e : ∀ a b : ℂ, a * b = (2 * W : ℂ)⁻¹ * (a * (2 * W * b)) := fun a b ↦ by field_simp
-  convert! h using 1
-  · ext n
-    rw [bandLimitedOfSpectrum, ← e]
-    push_cast
-    rfl
-  · rw [bandLimitedOfSpectrum, inv_mul_cancel_left₀ (by simpa using hWc)]
-
 open scoped FourierTransform in
 /-- A continuous integrable function whose Fourier transform vanishes outside `[-W, W]` contains
 no frequencies over `W`. -/
@@ -335,58 +308,83 @@ theorem eq_of_isBandLimited_of_sample_eq (hW : 0 < W) {f g : ℝ → ℂ} (hf : 
   filter_upwards [h] with ν hν
   rw [hν]
 
+/-- The pulse placed at the sample `n / 2W`: its spectrum is constant in the band `[-W, W]`, up to
+the phase `e^{-2πiνn/2W}` of a delay by `n / 2W`. -/
+private theorem bandLimitedOfSpectrum_pulse (hW : 0 < W) (n : ℤ) (t : ℝ) :
+    bandLimitedOfSpectrum W
+      (fun ν ↦ (2 * W : ℂ)⁻¹ * Complex.exp (2 * π * Complex.I * ν * (-(n / (2 * W))))) t =
+      (sinc (π * (2 * W * t - n)) : ℂ) := by
+  have hWc : (2 * W : ℂ) ≠ 0 := by exact_mod_cast (by positivity : (2 * W : ℝ) ≠ 0)
+  simp only [bandLimitedOfSpectrum, mul_assoc (2 * (W : ℂ))⁻¹]
+  rw [intervalIntegral.integral_const_mul,
+    integral_exp_mul_exp hW _ _ (t - n / (2 * W)) (by push_cast; ring), sinc_shift hW,
+    inv_mul_cancel_left₀ hWc]
+
 open AddCircle in
-/-- Riesz and Fischer: every square summable sequence is the sequence of samples of a square
-integrable spectrum. -/
-private theorem exists_spectrum_of_samples (hW : 0 < W) {x : ℤ → ℂ}
+/-- The sum of the pulses with square summable heights `xₙ` converges at every time, to a function
+of the band. The spectra of the partial sums converge in `L²` (Riesz and Fischer), and the value at
+time `t` is a continuous linear function of the spectrum in `L²`. -/
+private theorem exists_hasSum_pulses (hW : 0 < W) {x : ℤ → ℂ}
     (hx : Summable fun n ↦ ‖x n‖ ^ 2) :
     ∃ F : ℝ → ℂ, MemLp F 2 (volume.restrict (Set.Ioc (-W) W)) ∧
-      ∀ n : ℤ, bandLimitedOfSpectrum W F (n / (2 * W) : ℝ) = x n := by
+      ∀ t : ℝ, HasSum (fun n : ℤ ↦ x n * (sinc (π * (2 * W * t - n)) : ℂ))
+        (bandLimitedOfSpectrum W F t) := by
   have : Fact (0 < 2 * W) := ⟨by positivity⟩
   have hW' : -W + 2 * W = W := by ring
-  have hWc : (W : ℂ) ≠ 0 := by exact_mod_cast hW.ne'
-  have hx' : Memℓp (fun n ↦ x (-n) / (2 * W)) 2 := by
+  have hx' : Memℓp (fun n ↦ x (-n)) 2 := by
     refine memℓp_gen ?_
-    have := ((Equiv.neg ℤ).summable_iff.2 hx).mul_left (‖(2 * W : ℂ)‖⁻¹ ^ 2)
-    refine this.congr fun n ↦ ?_
-    simp [div_eq_mul_inv, mul_pow, mul_comm]
+    exact ((Equiv.neg ℤ).summable_iff.2 hx).congr fun n ↦ by simp
   set g : Lp ℂ 2 (haarAddCircle (T := 2 * W)) := fourierBasis.repr.symm ⟨_, hx'⟩ with hg
-  have hrep : ∀ n : ℤ, fourierCoeff g n = x (-n) / (2 * W) := fun n ↦ by
-    rw [← fourierBasis_repr, hg, LinearIsometryEquiv.apply_symm_apply]
-  refine ⟨fun ν ↦ g (ν : AddCircle (2 * W)), ?_, fun n ↦ ?_⟩
+  have hsum : HasSum (fun n : ℤ ↦ x (-n) • fourierBasis (T := 2 * W) n) g :=
+    fourierBasis.hasSum_repr_symm ⟨_, hx'⟩
+  refine ⟨fun ν ↦ (2 * W : ℂ)⁻¹ * g (ν : AddCircle (2 * W)), ?_, fun t ↦ ?_⟩
   · have h := (Lp.memLp g).of_haarAddCircle.comp_measurePreserving
       (AddCircle.measurePreserving_mk (2 * W) (-W))
-    rwa [hW'] at h
-  · have h := hrep (-n)
-    rw [fourierCoeff_eq_intervalIntegral _ _ (-W), hW', neg_neg, Complex.real_smul] at h
-    push_cast at h
-    rw [bandLimitedOfSpectrum]
-    have h2 : x n = ∫ ν in (-W)..W,
-        fourier n (ν : AddCircle (2 * W)) • g (ν : AddCircle (2 * W)) := by
-      field_simp at h
-      exact h.symm
-    rw [h2]
-    congr 1 with ν
-    rw [fourier_coe_apply, smul_eq_mul, mul_comm]
-    congr 2
-    push_cast
-    ring
-
-/-- Every square summable sequence is the sequence of samples of a function that contains no
-frequencies over `W`: the sum of `∑ₙ xₙ sinc (π (2Wt - n))`. -/
-theorem isBandLimited_tsum_sinc (hW : 0 < W) {x : ℤ → ℂ} (hx : Summable fun n ↦ ‖x n‖ ^ 2) :
-    IsBandLimited W (fun t ↦ ∑' n, x n * (sinc (π * (2 * W * t - n)) : ℂ)) ∧
-      ∀ m : ℤ, ∑' n, x n * (sinc (π * (2 * W * (m / (2 * W)) - n)) : ℂ) = x m := by
-  obtain ⟨F, hF, hFx⟩ := exists_spectrum_of_samples hW hx
-  have hf : IsBandLimited W (bandLimitedOfSpectrum W F) := ⟨F, hF, rfl⟩
-  have h : ∀ t : ℝ, ∑' n, x n * (sinc (π * (2 * W * t - n)) : ℂ) = bandLimitedOfSpectrum W F t :=
-    fun t ↦ by
-      have := hasSum_sinc_of_isBandLimited hW hf t
-      simp_rw [hFx] at this
-      exact this.tsum_eq
-  refine ⟨by simp_rw [h]; exact hf, fun m ↦ ?_⟩
-  rw [← hFx m]
-  exact h (m / (2 * W))
+    rw [hW'] at h
+    exact h.const_mul _
+  · -- the value at time `t` as an inner product of spectra
+    have hE' : MemLp (fun ν : ℝ ↦ Complex.exp (2 * π * Complex.I * ν * (-t : ℂ))) 2
+        (volume.restrict (Set.Ioc (-W) (-W + 2 * W))) := by
+      rw [hW']; exact memLp_exp _
+    have hE := hE'.memLp_liftIoc.haarAddCircle
+    have hinner : ∀ (H : Lp ℂ 2 (haarAddCircle (T := 2 * W))) (h : AddCircle (2 * W) → ℂ),
+        H =ᵐ[haarAddCircle] h → inner ℂ hE.toLp H =
+          bandLimitedOfSpectrum W (fun ν ↦ (2 * W : ℂ)⁻¹ * h (ν : AddCircle (2 * W))) t := by
+      intro H h hH
+      rw [L2.inner_def]
+      have h1 : ∫ a, inner ℂ ((hE.toLp : Lp ℂ 2 (haarAddCircle (T := 2 * W))) a) (H a)
+          ∂haarAddCircle = ∫ a, (starRingEnd ℂ) (liftIoc (2 * W) (-W)
+            (fun ν : ℝ ↦ Complex.exp (2 * π * Complex.I * ν * (-t : ℂ))) a) * h a
+            ∂haarAddCircle := by
+        refine integral_congr_ae ?_
+        filter_upwards [hE.coeFn_toLp, hH] with a h2 h3
+        rw [h2, h3, RCLike.inner_apply']
+      rw [h1, integral_haarAddCircle, ← AddCircle.intervalIntegral_preimage (2 * W) (-W), hW',
+        Complex.real_smul, bandLimitedOfSpectrum, ← intervalIntegral.integral_const_mul]
+      refine intervalIntegral.integral_congr_ae (ae_of_all _ fun ν hν ↦ ?_)
+      rw [Set.uIoc_of_le (by linarith)] at hν
+      rw [liftIoc_coe_apply (by rwa [hW']), ← Complex.exp_conj]
+      simp only [map_mul, map_neg, Complex.conj_ofReal, Complex.conj_I, map_ofNat]
+      push_cast
+      rw [mul_assoc (2 * (W : ℂ))⁻¹, mul_comm (h _)]
+      congr 3
+      ring
+    have h1 := hsum.mapL (innerSL ℂ hE.toLp)
+    simp only [innerSL_apply_apply, inner_smul_right] at h1
+    rw [hinner g g (Filter.EventuallyEq.refl _ _)] at h1
+    have h2 : ∀ n : ℤ, inner ℂ hE.toLp (fourierBasis (T := 2 * W) n) =
+        (sinc (π * (2 * W * t - (-n : ℤ))) : ℂ) := fun n ↦ by
+      rw [coe_fourierBasis, hinner _ _ (coeFn_fourierLp 2 n), ← bandLimitedOfSpectrum_pulse hW]
+      congr 1 with ν
+      rw [fourier_coe_apply]
+      congr 2
+      push_cast
+      ring
+    simp_rw [h2] at h1
+    have h3 := (Equiv.neg ℤ).hasSum_iff.2 h1
+    convert! h3 using 1
+    ext n
+    simp only [Function.comp_apply, Equiv.neg_apply, neg_neg]
 
 private theorem sinc_pi_int (k n : ℤ) : sinc (π * (k - n)) = if n = k then 1 else 0 := by
   split_ifs with h
@@ -397,6 +395,61 @@ private theorem sinc_pi_int (k n : ℤ) : sinc (π * (k - n)) = if n = k then 1 
     have := Real.sin_int_mul_pi (k - n)
     push_cast at this
     rw [mul_comm, this, zero_div]
+
+/-- The sum of the pulses takes the heights of the pulses at the samples: each pulse is `1` at its
+own sample and `0` at the others. -/
+private theorem eq_of_hasSum_pulses (hW : 0 < W) {x : ℤ → ℂ} {m : ℤ} {y : ℂ}
+    (h : HasSum (fun n : ℤ ↦ x n * (sinc (π * (2 * W * (m / (2 * W) : ℝ) - n)) : ℂ)) y) :
+    y = x m := by
+  refine h.unique ?_
+  convert! hasSum_single (f := fun n : ℤ ↦
+    x n * (sinc (π * (2 * W * (m / (2 * W) : ℝ) - n)) : ℂ)) m fun n hn ↦ ?_ using 1
+  · rw [mul_div_cancel₀ _ (by positivity : (2 * W) ≠ 0), sinc_pi_int]
+    simp
+  · rw [mul_div_cancel₀ _ (by positivity : (2 * W) ≠ 0), sinc_pi_int]
+    simp [hn]
+
+/-- The samples of a function that contains no frequencies over `W` are square summable, since they
+are the Fourier coefficients of a square integrable spectrum. -/
+private theorem summable_norm_sq_sample (hW : 0 < W) {f : ℝ → ℂ} (hf : IsBandLimited W f) :
+    Summable fun n : ℤ ↦ ‖f (n / (2 * W))‖ ^ 2 := by
+  obtain ⟨F, hF, rfl⟩ := hf
+  have h := (hasSum_sq_fourierCoeffOn (by linarith : -W < W) hF).summable
+  have h1 := ((Equiv.neg ℤ).summable_iff.2 h).mul_left (‖(2 * W : ℂ)‖ ^ 2)
+  refine h1.congr fun n ↦ ?_
+  rw [sample_eq_fourierCoeffOn hW, norm_mul (2 * W : ℂ), mul_pow]
+  rfl
+
+/-- **The sampling theorem** (Whittaker 1915; Kotelnikov 1933; Shannon 1949). A function that
+contains no frequencies over `W` is the sum of the absolutely convergent series
+`∑ₙ f(n / 2W) sinc (π (2Wt - n))`.
+
+Proof by pulses: `sinc (π (2Wt - n))` is a pulse whose spectrum is constant in the band, up to the
+phase of the delay, and which is `1` at the sample `n / 2W` and `0` at the other samples. The sum of
+the pulses with the heights `f(n / 2W)` contains no frequencies over `W` and has the samples of `f`,
+so it is `f` (`eq_of_isBandLimited_of_sample_eq`). The sum converges: the samples are square
+summable, so the spectra of the partial sums converge in `L²`, and the value at a time `t` is
+continuous in the spectrum. -/
+theorem hasSum_sinc_of_isBandLimited (hW : 0 < W) {f : ℝ → ℂ} (hf : IsBandLimited W f)
+    (t : ℝ) :
+    HasSum (fun n : ℤ ↦ f (n / (2 * W)) * (sinc (π * (2 * W * t - n)) : ℂ)) (f t) := by
+  obtain ⟨G, hG, hsum⟩ := exists_hasSum_pulses hW (summable_norm_sq_sample hW hf)
+  have h : bandLimitedOfSpectrum W G = f :=
+    eq_of_isBandLimited_of_sample_eq hW ⟨G, hG, rfl⟩ hf fun m ↦
+      eq_of_hasSum_pulses hW (x := fun n : ℤ ↦ f (n / (2 * W))) (hsum (m / (2 * W)))
+  rw [← h]
+  rw [← h] at hsum
+  exact hsum t
+
+/-- Every square summable sequence is the sequence of samples of a function that contains no
+frequencies over `W`: the sum of `∑ₙ xₙ sinc (π (2Wt - n))`. -/
+theorem isBandLimited_tsum_sinc (hW : 0 < W) {x : ℤ → ℂ} (hx : Summable fun n ↦ ‖x n‖ ^ 2) :
+    IsBandLimited W (fun t ↦ ∑' n, x n * (sinc (π * (2 * W * t - n)) : ℂ)) ∧
+      ∀ m : ℤ, ∑' n, x n * (sinc (π * (2 * W * (m / (2 * W)) - n)) : ℂ) = x m := by
+  obtain ⟨F, hF, hsum⟩ := exists_hasSum_pulses hW hx
+  refine ⟨⟨F, hF, funext fun t ↦ (hsum t).tsum_eq⟩, fun m ↦ ?_⟩
+  have h := hsum (m / (2 * W))
+  rw [← eq_of_hasSum_pulses hW h, h.tsum_eq]
 
 /-- The series `∑ₙ xₙ sinc (π (2Wt - n))` takes the value `xₖ` at `t = k / 2W`. -/
 theorem sincSeries_div (hW : 0 < W) (x : ℤ → ℝ) (k : ℤ) : sincSeries W x (k / (2 * W)) = x k := by
