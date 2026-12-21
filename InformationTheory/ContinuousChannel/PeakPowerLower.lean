@@ -768,7 +768,7 @@ private theorem diffEntropy_output_le (ha : 0 < a) {N : ℝ} (hN : 0 < N) (hm : 
       congr 1
       exact Measure.map_fst_prod.trans (by simp)
     have hZP : (P.prod ν).map (fun p ↦ p.2) = volume.withDensity fun x ↦ ENNReal.ofReal (φ x) := by
-      rw [hφ, ← whiteNoise_eq_withDensity m hN]
+      rw [hφ, ← whiteNoise_eq_withDensity_whiteNoiseDensity (n := m) hN]
       exact Measure.map_snd_prod.trans (by rw [measure_univ, one_smul])
     exact map_add_eq_withDensity_convDensity (hYm.comp measurable_fst) measurable_snd
       (indepFun_prod hYm measurable_id) hq.1 hφd.1 hq.2.1.1.aemeasurable hφd.2.1.1.aemeasurable

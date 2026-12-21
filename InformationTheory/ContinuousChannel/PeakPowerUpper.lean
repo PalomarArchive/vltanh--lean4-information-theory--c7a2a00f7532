@@ -326,7 +326,7 @@ private theorem eventually_channelCapacity_peakConstraint_le (hW : 0 < W) (hN : 
     eventually_gt_atTop 0] with S hS hS0 n
   have hq := isProbDensity_whiteNoiseDensity (n := n) hN
   have hs : 0 < √S := sqrt_pos.2 hS0
-  rw [whiteNoise_eq_withDensity n hN, channelCapacity_additiveNoiseKernel_eq_iSup_of_subset hq
+  rw [whiteNoise_eq_withDensity_whiteNoiseDensity (n := n) hN, channelCapacity_additiveNoiseKernel_eq_iSup_of_subset hq
     (diffEntropy_whiteNoiseDensity hN).1 (secondMoment_whiteNoiseDensity hN).1
     (peakConstraint_subset_powerConstraint hW)]
   refine iSup₂_le fun μ hμ ↦ ENNReal.ofReal_le_ofReal ?_
