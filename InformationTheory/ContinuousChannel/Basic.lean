@@ -178,6 +178,28 @@ theorem HasCapacityPerSample.hasCapacityPerTime {κ : (n : ℕ) → Kernel (Fin 
     HasCapacityPerTime κ S W (2 * W * c) :=
   ⟨by have := h.1; positivity, tendsto_div_time_of_tendsto_div h.1 h.2 hW⟩
 
+/-- A capacity `C` per unit of time is `C / 2W` per sample along the blocks of `⌊2WT⌋` samples:
+`(2 / ⌊2WT⌋) C_{⌊2WT⌋} → C / W` as `T → ∞`, in real numbers. -/
+theorem HasCapacityPerTime.tendsto_toReal_div {κ : (n : ℕ) → Kernel (Fin n → ℝ) (Fin n → ℝ)}
+    {S : (n : ℕ) → Set (Measure (Fin n → ℝ))} {W C : ℝ} (h : HasCapacityPerTime κ S W C)
+    (hW : 0 < W) :
+    Tendsto (fun T : ℝ ↦ 2 / (⌊2 * W * T⌋₊ : ℝ) *
+      (channelCapacity (κ ⌊2 * W * T⌋₊) (S ⌊2 * W * T⌋₊)).toReal) atTop (𝓝 (C / W)) := by
+  have h1 : Tendsto (fun T : ℝ ↦ (channelCapacity (κ ⌊2 * W * T⌋₊) (S ⌊2 * W * T⌋₊) /
+      ENNReal.ofReal T).toReal) atTop (𝓝 C) := by
+    have := (ENNReal.tendsto_toReal ENNReal.ofReal_ne_top).comp h.2
+    rwa [ENNReal.toReal_ofReal h.1] at this
+  have h2 : Tendsto (fun T : ℝ ↦ ((⌊2 * W * T⌋₊ : ℝ) / T)⁻¹) atTop (𝓝 (2 * W)⁻¹) :=
+    (tendsto_nat_floor_mul_div_atTop (by positivity)).inv₀ (by positivity)
+  have h3 := (h2.const_mul 2).mul h1
+  rw [show 2 * (2 * W)⁻¹ * C = C / W by field_simp] at h3
+  refine h3.congr' ?_
+  filter_upwards [eventually_gt_atTop 0] with T hT
+  rw [ENNReal.toReal_div, ENNReal.toReal_ofReal hT.le, inv_div]
+  rcases eq_or_ne (⌊2 * W * T⌋₊ : ℝ) 0 with h0 | h0
+  · simp [h0]
+  · field_simp
+
 end Blocks
 
 section AdditiveNoise
