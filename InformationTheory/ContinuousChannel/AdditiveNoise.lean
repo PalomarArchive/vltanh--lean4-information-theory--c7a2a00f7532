@@ -3,9 +3,11 @@ module
 public import InformationTheory.ContinuousChannel.Basic
 public import InformationTheory.Differential.Cramer
 public import InformationTheory.Ensembles.Samples
+public import InformationTheory.Ensembles.Szego
 public import InformationTheory.EntropyPower.Basic
 public import InformationTheory.EntropyPower.SecondMoment
 public import InformationTheory.EntropyPower.GaussianMixture
+public import InformationTheory.MutualInfo.IndependentInputs
 public import Mathlib.MeasureTheory.Group.Convolution
 public import Mathlib.Probability.Distributions.Gaussian.Basic
 public import Mathlib.Probability.Distributions.Gaussian.Multivariate
@@ -78,6 +80,9 @@ integral of the theorem.
 * `InformationTheory.channelCapacity_additiveNoiseKernel_powerConstraint_mem_Icc`,
   `InformationTheory.exists_hasCapacityPerTime_additiveNoise`,
   `InformationTheory.HasCapacityPerTime.mem_Icc_of_additiveNoise`: arbitrary noise.
+* `InformationTheory.channelCapacity_additiveNoiseKernel_add_le`,
+  `InformationTheory.channelCapacity_add_le_of_isStationarySequence`: the capacities of blocks are
+  superadditive.
 * `InformationTheory.HasCapacityPerTime.entropyPowerOf_mul_exp_add_le_of_additiveNoise`,
   `InformationTheory.HasCapacityPerTime.mul_exp_liminf_le_of_additiveNoise`: the growth of the
   capacity with the power.
@@ -1760,12 +1765,107 @@ private theorem ofReal_div_two_mul_div {n : ℕ} (hn : 1 ≤ n) (L : ℝ) :
   rw [show (n : ℝ) / 2 * L = n * (1 / 2 * L) by ring, ENNReal.ofReal_mul (Nat.cast_nonneg _),
     ENNReal.ofReal_natCast, mul_comm, ENNReal.mul_div_cancel_right hn0 (ENNReal.natCast_ne_top _)]
 
-/-- **Superadditivity of the capacities of blocks** for a stationary noise of finite power and
-finite entropy: `C_m + C_k ≤ C_{m + k}`. Proof: independent inputs `x₁`, `x₂` of the two blocks,
-of laws attaining `C_m` and `C_k` up to `ε`, form an input of the block of `m + k` samples within
-the power; `I(x; y) = H(y) - H(n) = I(x₁; y₁) + I(x₂; y₂) + I(n₁; n₂) - I(y₁; y₂)`, where
-`I(y₁; y₂) ≤ I(n₁; n₂)` since `yᵢ = xᵢ + nᵢ` with `x₁`, `x₂`, `n` independent (data processing), and
-the second block of the noise has the law of the first `k` samples (stationarity). -/
+/-- An additive map `f` applied to the signal and to the received signal of the channel with
+additive noise of law `ν` gives the channel with additive noise `f n`, for the input `f x`. -/
+theorem map_prodMap_compProd_additiveNoiseKernel {X X' : Type*} [MeasurableSpace X]
+    [MeasurableSpace X'] [Add X] [Add X'] [MeasurableAdd₂ X] [MeasurableAdd₂ X'] (μ ν : Measure X)
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] {f : X → X'} (hf : Measurable f)
+    (hadd : ∀ x y, f (x + y) = f x + f y) :
+    (μ ⊗ₘ additiveNoiseKernel ν).map (Prod.map f f) =
+      μ.map f ⊗ₘ additiveNoiseKernel (ν.map f) := by
+  have := (Measure.isProbabilityMeasure_map_iff (μ := μ) hf.aemeasurable).2 inferInstance
+  have := (Measure.isProbabilityMeasure_map_iff (μ := ν) hf.aemeasurable).2 inferInstance
+  have hg : Measurable fun p : X × X ↦ (p.1, p.1 + p.2) := measurable_fst.prodMk measurable_add
+  have hg' : Measurable fun p : X' × X' ↦ (p.1, p.1 + p.2) := measurable_fst.prodMk measurable_add
+  rw [compProd_additiveNoiseKernel, compProd_additiveNoiseKernel, Measure.map_prod_map _ _ hf hf,
+    Measure.map_map (hf.prodMap hf) hg, Measure.map_map hg' (hf.prodMap hf)]
+  congr 1
+  ext p : 1
+  simp [hadd]
+
+/-- **Superadditivity of the capacities of blocks** for an additive noise of any law `ν` on the
+blocks of `m + k` samples: the capacities under the average power `P` for the noise of the first
+`m` samples and for the noise of the last `k` samples add up to at most the capacity for `ν`. Proof:
+independent inputs `x₁`, `x₂` of the two blocks form an input of the block of `m + k` samples within
+the power, and `I(x₁; y₁) + I(x₂; y₂) ≤ I((x₁, x₂); (y₁, y₂))` for independent inputs. -/
+theorem channelCapacity_additiveNoiseKernel_add_le {m k : ℕ} (ν : Measure (Fin (m + k) → ℝ))
+    [IsProbabilityMeasure ν] {P : ℝ} (hP : 0 ≤ P) :
+    channelCapacity (additiveNoiseKernel (ν.map fun x i ↦ x (Fin.castAdd k i)))
+          (powerConstraint m P) +
+        channelCapacity (additiveNoiseKernel (ν.map fun x j ↦ x (Fin.natAdd m j)))
+          (powerConstraint k P) ≤
+      channelCapacity (additiveNoiseKernel ν) (powerConstraint (m + k) P) := by
+  have hne : ∀ n, (powerConstraint n P).Nonempty := fun n ↦
+    ⟨Measure.dirac 0, inferInstance, integrable_dirac (by simp), by
+      rw [integral_dirac]; simp only [Pi.zero_apply]; simp; positivity⟩
+  refine ENNReal.biSup_add_biSup_le (hne m) (hne k) fun μ₁ hμ₁ μ₂ hμ₂ ↦ ?_
+  obtain ⟨hp₁, hi₁, hc₁⟩ := hμ₁
+  obtain ⟨hp₂, hi₂, hc₂⟩ := hμ₂
+  set π₁ : (Fin (m + k) → ℝ) → Fin m → ℝ := fun x i ↦ x (Fin.castAdd k i) with hπ₁
+  set π₂ : (Fin (m + k) → ℝ) → Fin k → ℝ := fun x j ↦ x (Fin.natAdd m j) with hπ₂
+  have h1 : Measurable π₁ := by fun_prop
+  have h2 : Measurable π₂ := by fun_prop
+  set a : (Fin m → ℝ) × (Fin k → ℝ) → Fin (m + k) → ℝ := fun x ↦ Fin.append x.1 x.2 with ha
+  have ham : Measurable a := by
+    refine Measurable.of_eval fun i ↦ ?_
+    refine Fin.addCases (fun i ↦ ?_) (fun j ↦ ?_) i
+    · simp only [ha, Fin.append_left]; fun_prop
+    · simp only [ha, Fin.append_right]; fun_prop
+  have hπa : (fun x ↦ (π₁ x, π₂ x)) ∘ a = id := by
+    ext x i <;> simp [hπ₁, hπ₂, ha]
+  -- the product input
+  set μ := (μ₁.prod μ₂).map a with hμ
+  have hμp : IsProbabilityMeasure μ :=
+    (Measure.isProbabilityMeasure_map_iff ham.aemeasurable).2 inferInstance
+  have hμπ : μ.map (fun x ↦ (π₁ x, π₂ x)) = μ₁.prod μ₂ := by
+    rw [hμ, Measure.map_map (h1.prodMk h2) ham, hπa, Measure.map_id]
+  have hμπ₁ : μ.map π₁ = μ₁ := by
+    have h := congrArg Measure.fst hμπ
+    rwa [Measure.fst_prod, Measure.fst, Measure.map_map measurable_fst (h1.prodMk h2)] at h
+  have hμπ₂ : μ.map π₂ = μ₂ := by
+    have h := congrArg Measure.snd hμπ
+    rwa [Measure.snd_prod, Measure.snd, Measure.map_map measurable_snd (h1.prodMk h2)] at h
+  -- its power
+  have hsum : ∀ x, ∑ i, a x i ^ 2 = ∑ i, x.1 i ^ 2 + ∑ j, x.2 j ^ 2 := fun x ↦ by
+    simp [ha, Fin.sum_univ_add]
+  have hF : Measurable fun x : Fin (m + k) → ℝ ↦ ∑ i, x i ^ 2 := by fun_prop
+  have hi₁' := hi₁.comp_fst μ₂
+  have hi₂' := hi₂.comp_snd μ₁
+  have hmem : μ ∈ powerConstraint (m + k) P := by
+    refine ⟨hμp, ?_, ?_⟩
+    · rw [hμ, integrable_map_measure hF.aestronglyMeasurable ham.aemeasurable]
+      exact (hi₁'.add hi₂').congr (Eventually.of_forall fun x ↦ (hsum x).symm)
+    · rw [hμ, integral_map ham.aemeasurable hF.aestronglyMeasurable]
+      simp only [hsum]
+      rw [integral_add hi₁' hi₂', integral_fun_fst (fun x : Fin m → ℝ ↦ ∑ i, x i ^ 2),
+        integral_fun_snd (fun x : Fin k → ℝ ↦ ∑ i, x i ^ 2)]
+      simp only [probReal_univ, one_smul]
+      push_cast
+      linarith
+  refine le_trans ?_ (le_biSup (fun μ ↦ mutualInfoMeasure (μ ⊗ₘ additiveNoiseKernel ν)) hmem)
+  -- the joint law, with the two blocks separated
+  set J := μ ⊗ₘ additiveNoiseKernel ν
+  have hs := (h1.prodMk h2).prodMap (h1.prodMk h2)
+  have hJ : IsProbabilityMeasure (J.map (Prod.map (fun x ↦ (π₁ x, π₂ x)) fun x ↦ (π₁ x, π₂ x))) :=
+    (Measure.isProbabilityMeasure_map_iff hs.aemeasurable).2 inferInstance
+  have hfst : (J.map (Prod.map (fun x ↦ (π₁ x, π₂ x)) fun x ↦ (π₁ x, π₂ x))).fst =
+      μ₁.prod μ₂ := by
+    rw [fst_map_prodMap _ (h1.prodMk h2) (h1.prodMk h2), Measure.fst_compProd, hμπ]
+  have key := mutualInfoMeasure_add_le_of_fst_eq_prod _ hfst
+  rw [Measure.map_map (by fun_prop) hs, Measure.map_map (by fun_prop) hs] at key
+  have e1 := map_prodMap_compProd_additiveNoiseKernel μ ν h1 fun _ _ ↦ rfl
+  have e2 := map_prodMap_compProd_additiveNoiseKernel μ ν h2 fun _ _ ↦ rfl
+  rw [hμπ₁] at e1
+  rw [hμπ₂] at e2
+  rw [← e1, ← e2]
+  exact key.trans (mutualInfoMeasure_map_prodMap_le J (h1.prodMk h2) (h1.prodMk h2))
+
+set_option linter.unusedVariables false in
+/-- **Superadditivity of the capacities of blocks** for a stationary noise:
+`C_m + C_k ≤ C_{m + k}`. Proof: independent inputs `x₁`, `x₂` of the two blocks form an input of the
+block of `m + k` samples within the power, and `I(x₁; y₁) + I(x₂; y₂) ≤ I((x₁, x₂); (y₁, y₂))` for
+independent inputs; the second block of the noise has the law of the first `k` samples
+(stationarity). -/
 theorem channelCapacity_add_le_of_isStationarySequence (hZ : ∀ k, Measurable (Z k))
     (hstat : IsStationarySequence Z prob) (hq : HasBlockDensities Z prob q)
     (hqint : ∀ n, Integrable fun x ↦ negMulLog (q n x))
@@ -1774,7 +1874,22 @@ theorem channelCapacity_add_le_of_isStationarySequence (hZ : ∀ k, Measurable (
         channelCapacity (additiveNoiseKernel (prob.map (sampleBlock Z k))) (powerConstraint k P) ≤
       channelCapacity (additiveNoiseKernel (prob.map (sampleBlock Z (m + k))))
         (powerConstraint (m + k) P) := by
-  sorry
+  have hB := measurable_sampleBlock hZ (m + k)
+  have := (Measure.isProbabilityMeasure_map_iff (μ := prob) hB.aemeasurable).2 inferInstance
+  have h := channelCapacity_additiveNoiseKernel_add_le (prob.map (sampleBlock Z (m + k))) hP
+  rw [Measure.map_map (by fun_prop) hB, Measure.map_map (by fun_prop) hB] at h
+  have h1 : (fun (x : Fin (m + k) → ℝ) i ↦ x (Fin.castAdd k i)) ∘ sampleBlock Z (m + k) =
+      sampleBlock Z m := rfl
+  have h2 : prob.map ((fun (x : Fin (m + k) → ℝ) j ↦ x (Fin.natAdd m j)) ∘
+      sampleBlock Z (m + k)) = prob.map (sampleBlock Z k) := by
+    have h3 := (hstat.identDistrib hZ m).comp
+      (u := fun (x : ℤ → ℝ) (j : Fin k) ↦ x ((j : ℕ) : ℤ))
+      (Measurable.of_eval fun _ ↦ measurable_pi_apply _)
+    refine Eq.trans ?_ h3.map_eq
+    congr 1
+    ext ω j
+    simp [sampleBlock, add_comm]
+  rwa [h1, h2] at h
 
 /-- For a stationary noise sequence of finite power and finite entropy per sample, the capacity
 per unit of time under the average power `P` exists. Proof: the capacities of blocks are
@@ -2208,8 +2323,8 @@ theorem hasDiffEntropyRate_gaussianDensity_spectralToeplitz {S : ℝ → ℝ} (h
     (hSeven : ∀ ν, S (-ν) = S ν) (hS : IntervalIntegrable S volume (-1 / 2) (1 / 2))
     (hlog : IntervalIntegrable (fun ν ↦ log (S ν)) volume (-1 / 2) (1 / 2)) :
     HasDiffEntropyRate (fun n ↦ gaussianDensity (spectralToeplitz S n)⁻¹)
-      (1 / 2 * log (2 * π * exp 1) + 1 / 2 * ∫ ν in (-1 / 2 : ℝ)..(1 / 2), log (S ν)) := by
-  sorry
+      (1 / 2 * log (2 * π * exp 1) + 1 / 2 * ∫ ν in (-1 / 2 : ℝ)..(1 / 2), log (S ν)) :=
+  hasDiffEntropyRate_gaussianDensity_toeplitz hS₀ hSpos hSeven hS hlog
 
 /-- The entropy power of the entropy `(1/2) log 2πe + (1/2) ∫ log S` per sample is the geometric
 mean `exp ∫_{-1/2}^{1/2} log S` of the spectral density. -/
