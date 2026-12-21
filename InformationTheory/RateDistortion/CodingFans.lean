@@ -128,7 +128,8 @@ samples of a stationary ergodic source, of finite mutual information `I` and of 
 `v` for a continuous nonnegative distance `d`, with a reference letter. For all `η, ξ > 0` and all
 large `K`, and for every length `N ≥ n² (K + 1)`, there are `⌊exp (n K (I + 4η))⌋` words of `n K`
 blocks such that the messages whose evaluation with each of the words exceeds `v + 3η` per block
-have a probability at most `ξ`. -/
+have a probability at most `ξ`. The letters of the words lie in a finite set `F` that depends on
+neither `K` nor `N`: the words are made of the recovered blocks of one discrete system. -/
 theorem eventually_exists_words (hX : ∀ k, Measurable (X k)) (herg : IsErgodicSequence X prob)
     {d : ℝ → ℝ → ℝ} (hd : Continuous (Function.uncurry d)) (hd₀ : ∀ x y, 0 ≤ d x y) {n : ℕ}
     (hn : 0 < n) {y₀ : Fin n → ℝ}
@@ -137,9 +138,9 @@ theorem eventually_exists_words (hX : ∀ k, Measurable (X k)) (herg : IsErgodic
     (hκ : Integrable (fun z ↦ blockDistortion d z.1 z.2) (prob.map (sampleBlock X n) ⊗ₘ κ))
     (hI : mutualInfoMeasure (prob.map (sampleBlock X n) ⊗ₘ κ) ≠ ⊤) {η ξ : ℝ} (hη : 0 < η)
     (hξ : 0 < ξ) :
-    ∀ᶠ K : ℕ in atTop, ∀ (N : ℕ) (h : n * (n * (K + 1)) ≤ N),
+    ∃ F : Finset ℝ, ∀ᶠ K : ℕ in atTop, ∀ (N : ℕ) (h : n * (n * (K + 1)) ≤ N),
       ∃ c : Fin ⌊exp (n * K * ((mutualInfoMeasure (prob.map (sampleBlock X n) ⊗ₘ κ)).toReal +
-          4 * η))⌋₊ → Fin n × Fin K → Fin n → ℝ,
+          4 * η))⌋₊ → Fin n × Fin K → Fin n → ℝ, (∀ m a j, c m a j ∈ F) ∧
         (prob.map (sampleBlock X N)).real {x | ∀ m, ¬ ∑ a, blockDistortion d (messageBlock h a x)
           (c m a) ≤ n * K * (∫ z, blockDistortion d z.1 z.2 ∂(prob.map (sampleBlock X n) ⊗ₘ κ) +
             3 * η)} ≤ ξ := by
@@ -200,6 +201,7 @@ theorem eventually_exists_words (hX : ∀ k, Measurable (X k)) (herg : IsErgodic
     simpa using (h1.add h2).add h4
   have hKlarge : Tendsto (fun K : ℕ ↦ (n : ℝ) * K) atTop atTop :=
     tendsto_natCast_atTop_atTop.const_mul_atTop hn'
+  refine ⟨Finset.univ.image fun p : Fin l × Fin n ↦ y p.1 p.2, ?_⟩
   filter_upwards [hlim.eventually (ge_mem_nhds hξ), eventually_gt_atTop 0,
     hKlarge.eventually_ge_atTop (8 * B' ^ 2 / η ^ 2)] with K hKlim hK hKB N hN
   have hK' : (0 : ℝ) < K := Nat.cast_pos.2 hK
@@ -336,7 +338,8 @@ theorem eventually_exists_words (hX : ∀ k, Measurable (X k)) (herg : IsErgodic
   obtain ⟨c, hc⟩ := exists_code_uncovered_le νN (Q := fun w : Fin n × Fin K → Fin l ↦ ∏ a, q (w a))
     (fun w ↦ Finset.prod_nonneg fun _ _ ↦ hq _) hQ1 Rel hRel hG₀m hs hs1
     ⌊exp (n * K * (I + 4 * η))⌋₊
-  refine ⟨fun m a ↦ y (c m a), hc.trans (le_trans ?_ hKlim)⟩
+  refine ⟨fun m a ↦ y (c m a), fun m a j ↦ Finset.mem_image.2 ⟨(c m a, j), Finset.mem_univ _, rfl⟩,
+    hc.trans (le_trans ?_ hKlim)⟩
   refine add_le_add hG₀ ?_
   -- the number of words is large enough
   set M := ⌊exp (n * K * (I + 4 * η))⌋₊ with hM

@@ -103,17 +103,19 @@ theorem measurePreserving_sample (hX : ∀ k, Measurable (X k))
 stationary ergodic source, of finite mutual information `I` and finite evaluation `v`, for a
 continuous nonnegative distance with a reference letter: for every `ε > 0` and every large `N`,
 there is a code of the messages of `N` samples into at most `exp (N (I / n + ε))` numbers whose
-evaluation is at most `v + ε`. -/
+evaluation is at most `v + ε`, all its recovered letters lying in a finite set `F` that does not
+depend on `N`. -/
 theorem eventually_exists_code_of_kernel (hX : ∀ k, Measurable (X k))
     (herg : IsErgodicSequence X prob) (hd : Continuous (Function.uncurry d))
     (hd₀ : ∀ x y, 0 ≤ d x y) {y₀ : ℝ} (href : Integrable (fun ω ↦ d (X 0 ω) y₀) prob) {n : ℕ}
     (hn : 0 < n) {κ : Kernel (Fin n → ℝ) (Fin n → ℝ)} [IsMarkovKernel κ]
     (hκ : Integrable (fun z ↦ blockDistortion d z.1 z.2) (prob.map (sampleBlock X n) ⊗ₘ κ))
     (hI : mutualInfoMeasure (prob.map (sampleBlock X n) ⊗ₘ κ) ≠ ⊤) {ε : ℝ} (hε : 0 < ε) :
-    ∀ᶠ N : ℕ in atTop, ∃ (M : ℕ) (f : (Fin N → ℝ) → Fin M) (g : Fin M → Fin N → ℝ),
+    ∃ F : Finset ℝ, ∀ᶠ N : ℕ in atTop,
+      ∃ (M : ℕ) (f : (Fin N → ℝ) → Fin M) (g : Fin M → Fin N → ℝ),
       (M : ℝ) ≤
         exp (N * ((mutualInfoMeasure (prob.map (sampleBlock X n) ⊗ₘ κ)).toReal / n + ε)) ∧
-      Measurable f ∧
+      Measurable f ∧ (∀ m i, g m i ∈ F) ∧
       Integrable (fun x ↦ blockDistortion d x (g (f x))) (prob.map (sampleBlock X N)) ∧
       ∫ x, blockDistortion d x (g (f x)) ∂(prob.map (sampleBlock X N)) ≤
         ∫ z, blockDistortion d z.1 z.2 ∂(prob.map (sampleBlock X n) ⊗ₘ κ) + ε := by
@@ -150,7 +152,8 @@ theorem eventually_exists_code_of_kernel (hX : ∀ k, Measurable (X k))
   have hη : 0 < η := by positivity
   set ξ := ε / (4 * (H + 1)) with hξdef
   have hξ : 0 < ξ := by positivity
-  have hwords := eventually_exists_words hX herg hd hd₀ hn href' hκ hI hη hξ
+  obtain ⟨F, hwords⟩ := eventually_exists_words hX herg hd hd₀ hn href' hκ hI hη hξ
+  refine ⟨insert y₀ F, ?_⟩
   have hKN : Tendsto (fun N : ℕ ↦ N / (n * n) - 1) atTop atTop :=
     (tendsto_sub_atTop_nat 1).comp (Nat.tendsto_div_const_atTop (by positivity))
   have hlarge1 : ∀ᶠ N : ℕ in atTop, 2 * (n : ℝ) ^ 2 * A / N ≤ ε / 4 :=
@@ -172,7 +175,7 @@ theorem eventually_exists_code_of_kernel (hX : ∀ k, Measurable (X k))
     rwa [← hK1] at this
   set νN := prob.map (sampleBlock X N) with hνN
   let M := ⌊exp (n * K * (I + 4 * η))⌋₊
-  obtain ⟨c, hc⟩ : ∃ c : Fin M → Fin n × Fin K → Fin n → ℝ,
+  obtain ⟨c, hcF, hc⟩ : ∃ c : Fin M → Fin n × Fin K → Fin n → ℝ, (∀ m a j, c m a j ∈ F) ∧
       νN.real {x | ∀ m, ¬ ∑ b, blockDistortion d (messageBlock hN b x) (c m b) ≤
         n * K * (v + 3 * η)} ≤ ξ := hw N hN
   have hbm : ∀ u : Fin n → ℝ, Measurable fun x ↦ blockDistortion d x u := fun u ↦
@@ -261,7 +264,20 @@ theorem eventually_exists_code_of_kernel (hX : ∀ k, Measurable (X k))
       div_nonneg (Finset.sum_nonneg fun _ _ ↦ hd₀ _ _) hN'.le
     rw [Real.norm_of_nonneg h0]
     exact hle x
-  refine ⟨M + 1, f, g, ?_, hf, hint, ?_⟩
+  have hgF : ∀ m i, g m i ∈ insert y₀ F := fun m i ↦ by
+    induction m using Fin.lastCases with
+    | last =>
+      simp only [g, Fin.snoc_last]
+      exact Finset.mem_insert_self _ _
+    | cast m =>
+      simp only [g, Fin.snoc_castSucc]
+      by_cases hi : ∃ z, blockIndex hN z = i
+      · obtain ⟨z, rfl⟩ := hi
+        rw [recoveredWord, (blockIndex_injective hN).extend_apply]
+        exact Finset.mem_insert_of_mem (hcF _ _ _)
+      · rw [recoveredWord, Function.extend_apply' _ _ _ hi]
+        exact Finset.mem_insert_self _ _
+  refine ⟨M + 1, f, g, ?_, hf, hgF, hint, ?_⟩
   · -- the number of messages
     have hnK : (n : ℝ) * K ≤ N / n := by
       rw [le_div_iff₀ hn']
@@ -337,16 +353,17 @@ theorem eventually_exists_code_of_kernel (hX : ∀ k, Measurable (X k))
 /-- **Codes at a rate below the capacity.** For a stationary ergodic source of rate `R` per unit of
 time for the fidelity `v`, with a continuous nonnegative distance and a reference letter, and
 `0 < C` with `R ≤ C`: for every `δ > 0` there is `C' < C` such that, for all large `T`, a code of
-the messages of the time `T` into at most `exp (C' T)` numbers has an evaluation at most `v + δ`. -/
+the messages of the time `T` into at most `exp (C' T)` numbers has an evaluation at most `v + δ`.
+The recovered letters of these codes lie in a finite set `F` that does not depend on `T`. -/
 theorem exists_lt_eventually_exists_sourceCode (hX : ∀ k, Measurable (X k))
     (herg : IsErgodicSequence X prob) (hd : Continuous (Function.uncurry d))
     (hd₀ : ∀ x y, 0 ≤ d x y) (href : ∃ y₀, Integrable (fun ω ↦ d (X 0 ω) y₀) prob) {W v R C : ℝ}
     (hW : 0 < W)
     (hR : HasRatePerTime (fun n ↦ prob.map (sampleBlock X n)) (fun _ ↦ blockDistortion d) W v R)
     (hC : 0 < C) (hRC : R ≤ C) {δ : ℝ} (hδ : 0 < δ) :
-    ∃ C' < C, ∀ᶠ T in atTop, ∃ (M : ℕ) (f : (Fin ⌊2 * W * T⌋₊ → ℝ) → Fin M)
+    ∃ C' < C, ∃ F : Finset ℝ, ∀ᶠ T in atTop, ∃ (M : ℕ) (f : (Fin ⌊2 * W * T⌋₊ → ℝ) → Fin M)
       (g : Fin M → Fin ⌊2 * W * T⌋₊ → ℝ),
-      (M : ℝ) ≤ exp (C' * T) ∧ Measurable f ∧
+      (M : ℝ) ≤ exp (C' * T) ∧ Measurable f ∧ (∀ m i, g m i ∈ F) ∧
       Integrable (fun x ↦ blockDistortion d x (g (f x))) (prob.map (sampleBlock X ⌊2 * W * T⌋₊)) ∧
       ∫ x, blockDistortion d x (g (f x)) ∂(prob.map (sampleBlock X ⌊2 * W * T⌋₊)) ≤ v + δ := by
   classical
@@ -409,7 +426,7 @@ theorem exists_lt_eventually_exists_sourceCode (hX : ∀ k, Measurable (X k))
   have hn' : (0 : ℝ) < n := Nat.cast_pos.2 hn
   have hI : mutualInfoMeasure (prob.map (sampleBlock X n) ⊗ₘ κ) ≠ ⊤ :=
     (hκI.trans ENNReal.ofReal_lt_top).ne
-  have hcode := eventually_exists_code_of_kernel hX herg hd hd₀ href hn hκi hI hε
+  obtain ⟨F, hcode⟩ := eventually_exists_code_of_kernel hX herg hd hd₀ href hn hκi hI hε
   rw [hκv] at hcode
   set I := (mutualInfoMeasure (prob.map (sampleBlock X n) ⊗ₘ κ)).toReal with hIdef
   have hIR : I / n ≤ (R + ε) / (2 * W) := by
@@ -420,7 +437,7 @@ theorem exists_lt_eventually_exists_sourceCode (hX : ∀ k, Measurable (X k))
   have hv0 : 0 ≤ v := by
     rw [← hκv]
     exact integral_nonneg fun z ↦ div_nonneg (Finset.sum_nonneg fun _ _ ↦ hd₀ _ _) hn'.le
-  refine ⟨(1 - s) * (R + ε + 2 * W * ε), hεC, ?_⟩
+  refine ⟨(1 - s) * (R + ε + 2 * W * ε), hεC, insert y₀ F, ?_⟩
   have hNT : Tendsto (fun T : ℝ ↦ ⌊2 * W * T⌋₊) atTop atTop :=
     tendsto_nat_floor_atTop.comp (tendsto_id.const_mul_atTop h2W)
   have hN'T : Tendsto (fun N : ℕ ↦ ⌊(1 - s) * N⌋₊) atTop atTop :=
@@ -439,7 +456,7 @@ theorem exists_lt_eventually_exists_sourceCode (hX : ∀ k, Measurable (X k))
   have hN'N : N' ≤ N := by
     have : (N' : ℝ) ≤ N := hN'le.trans (by nlinarith)
     exact_mod_cast this
-  obtain ⟨M, f, g, hM, hf, hint, hval⟩ := hT
+  obtain ⟨M, f, g, hM, hf, hgF, hint, hval⟩ := hT
   -- the first `N'` samples
   let p : (Fin N → ℝ) → Fin N' → ℝ := fun x j ↦ x (Fin.castLE hN'N j)
   have hpm : Measurable p := Measurable.of_eval fun _ ↦ measurable_pi_apply _
@@ -498,7 +515,12 @@ theorem exists_lt_eventually_exists_sourceCode (hX : ∀ k, Measurable (X k))
   have hi1 : Integrable (fun x ↦ (N' : ℝ) / N * blockDistortion d (p x) (g (f (p x))))
       (prob.map (sampleBlock X N)) :=
     (hp.integrable_comp_of_integrable hint).const_mul _
-  refine ⟨M, fun x ↦ f (p x), g', ?_, hf.comp hpm, ?_, ?_⟩
+  have hgF' : ∀ m i, g' m i ∈ insert y₀ F := fun m i ↦ by
+    simp only [g']
+    split_ifs with h
+    · exact Finset.mem_insert_of_mem (hgF _ _)
+    · exact Finset.mem_insert_self _ _
+  refine ⟨M, fun x ↦ f (p x), g', ?_, hf.comp hpm, hgF', ?_, ?_⟩
   · refine hM.trans (exp_le_exp.2 ?_)
     have h1 : I / n + ε ≤ (R + ε + 2 * W * ε) / (2 * W) := by
       refine (add_le_add_left hIR ε).trans_eq ?_

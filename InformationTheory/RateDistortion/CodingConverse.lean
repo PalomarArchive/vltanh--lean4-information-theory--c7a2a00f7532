@@ -17,6 +17,7 @@ bound (`rateAtFidelity_integral_sourceCode_le`).
 ## Main statements
 
 * `InformationTheory.mutualInfoMeasure_le_log`
+* `InformationTheory.exists_kernel_of_sourceCode`
 * `InformationTheory.rateAtFidelity_integral_sourceCode_le`
 -/
 
@@ -64,13 +65,15 @@ theorem mutualInfoMeasure_le_log {α : Type*} [MeasurableSpace α] {M : ℕ}
   rwa [Fintype.card_fin] at h3
 
 /-- **A code is a system of rate at most `log M`.** For a source of law `μ`, an encoder `f` into `M`
-numbers and a decoder `g`, the rate of the source for the evaluation of the code is at most
-`log M`. -/
-theorem rateAtFidelity_integral_sourceCode_le {α β : Type*} [MeasurableSpace α]
-    [MeasurableSpace β] (μ : Measure α) [IsProbabilityMeasure μ] {ρ : α → β → ℝ}
+numbers and a decoder `g`, the system that recovers `g (f x)` when `x` is sent has a mutual
+information at most `log M`, and the evaluation of the code. -/
+theorem exists_kernel_of_sourceCode {α β : Type*} [MeasurableSpace α] [MeasurableSpace β]
+    (μ : Measure α) [IsProbabilityMeasure μ] {ρ : α → β → ℝ}
     (hρ : Measurable (Function.uncurry ρ)) {M : ℕ} {f : α → Fin M} (hf : Measurable f)
     (g : Fin M → β) (hint : Integrable (fun x ↦ ρ x (g (f x))) μ) :
-    rateAtFidelity μ ρ (∫ x, ρ x (g (f x)) ∂μ) ≤ ENNReal.ofReal (log M) := by
+    ∃ κ : Kernel α β, IsMarkovKernel κ ∧ mutualInfoMeasure (μ ⊗ₘ κ) ≤ ENNReal.ofReal (log M) ∧
+      Integrable (fun z ↦ ρ z.1 z.2) (μ ⊗ₘ κ) ∧
+      ∫ z, ρ z.1 z.2 ∂(μ ⊗ₘ κ) = ∫ x, ρ x (g (f x)) ∂μ := by
   have hg : Measurable g := measurable_of_finite g
   have hgf : Measurable fun x ↦ g (f x) := hg.comp hf
   have hP : μ ⊗ₘ Kernel.deterministic _ hgf = μ.map fun x ↦ (x, g (f x)) :=
@@ -79,11 +82,7 @@ theorem rateAtFidelity_integral_sourceCode_le {α β : Type*} [MeasurableSpace �
   have hm' : Measurable fun x ↦ (x, f x) := measurable_id.prodMk hf
   have hρm : AEStronglyMeasurable (fun z : α × β ↦ ρ z.1 z.2) (μ.map fun x ↦ (x, g (f x))) :=
     Measurable.aestronglyMeasurable hρ
-  refine iInf_le_of_le (Kernel.deterministic _ hgf) (iInf_le_of_le inferInstance
-    (iInf_le_of_le ?_ (iInf_le_of_le ?_ ?_)))
-  · rw [hP, integrable_map_measure hρm hm.aemeasurable]
-    exact hint
-  · rw [hP, integral_map hm.aemeasurable hρm]
+  refine ⟨Kernel.deterministic _ hgf, inferInstance, ?_, ?_, ?_⟩
   · have : IsProbabilityMeasure (μ.map fun x ↦ (x, f x)) :=
       (Measure.isProbabilityMeasure_map_iff hm'.aemeasurable).2 inferInstance
     have e : μ.map (fun x ↦ (x, g (f x))) = (μ.map fun x ↦ (x, f x)).map (Prod.map id g) := by
@@ -91,5 +90,18 @@ theorem rateAtFidelity_integral_sourceCode_le {α β : Type*} [MeasurableSpace �
       rfl
     rw [hP, e]
     exact (mutualInfoMeasure_map_prodMap_le _ measurable_id hg).trans (mutualInfoMeasure_le_log _)
+  · rw [hP, integrable_map_measure hρm hm.aemeasurable]
+    exact hint
+  · rw [hP, integral_map hm.aemeasurable hρm]
+
+/-- For a source of law `μ`, an encoder `f` into `M` numbers and a decoder `g`, the rate of the
+source for the evaluation of the code is at most `log M`. -/
+theorem rateAtFidelity_integral_sourceCode_le {α β : Type*} [MeasurableSpace α]
+    [MeasurableSpace β] (μ : Measure α) [IsProbabilityMeasure μ] {ρ : α → β → ℝ}
+    (hρ : Measurable (Function.uncurry ρ)) {M : ℕ} {f : α → Fin M} (hf : Measurable f)
+    (g : Fin M → β) (hint : Integrable (fun x ↦ ρ x (g (f x))) μ) :
+    rateAtFidelity μ ρ (∫ x, ρ x (g (f x)) ∂μ) ≤ ENNReal.ofReal (log M) := by
+  obtain ⟨κ, hκ, hI, hi, hv⟩ := exists_kernel_of_sourceCode μ hρ hf g hint
+  exact iInf_le_of_le κ (iInf_le_of_le hκ (iInf_le_of_le hi (iInf_le_of_le hv hI)))
 
 end InformationTheory

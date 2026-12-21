@@ -525,8 +525,8 @@ theorem exists_kernel_eq_of_le (hd : Continuous (Function.uncurry d)) (hd₀ : �
       exact one_div_le_one_div_of_le (by linarith) (by linarith)
 
 /-- **The rate near a fidelity.** For a coercive distance, if the rate at the fidelity `v` is at
-least `r`, then for every `ε > 0` the rates at all the fidelities at most `v + δ` are at least `r - ε`,
-for some `δ > 0`. -/
+least `r`, then for every `ε > 0` the rates at all the fidelities at most `v + δ` are at least
+`r - ε`, for some `δ > 0`. -/
 theorem exists_pos_le_rateAtFidelity_of_coercive (hd : Continuous (Function.uncurry d))
     (hd₀ : ∀ x y, 0 ≤ d x y)
     (hcoer : ∀ B K : ℝ, ∃ r, ∀ x y, |x| ≤ B → r ≤ |y| → K ≤ d x y) {r : ℝ}

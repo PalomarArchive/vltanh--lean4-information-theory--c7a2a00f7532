@@ -79,8 +79,8 @@ variable {Λ ι : Type*} [Fintype Λ] [Fintype ι]
 
 /-- **The probability of the fan.** For independent letters `w λ` of laws `K λ`, let the likelihood
 ratios `log (K λ j / q j)` and the evaluations `a λ j` be within `B` of their averages. If the
-number of letters is at least `8 B² / ε²`, letters drawn independently from `q` have an evaluation at
-most its average for the laws `K λ` plus `ε` per letter, with a probability at least
+number of letters is at least `8 B² / ε²`, letters drawn independently from `q` have an evaluation
+at most its average for the laws `K λ` plus `ε` per letter, with a probability at least
 `(1/2) exp (-t)`, `t` being the average of the likelihood ratio plus `ε` per letter. -/
 theorem half_mul_exp_neg_le_sum_prod [DecidableEq Λ] {K : Λ → ι → ℝ} (hK : ∀ i j, 0 ≤ K i j)
     (hK1 : ∀ i, ∑ j, K i j = 1) {q : ι → ℝ} (hq : ∀ j, 0 ≤ q j) (hKq : ∀ i j, K i j ≠ 0 → q j ≠ 0)
