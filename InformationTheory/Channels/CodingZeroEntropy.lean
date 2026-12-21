@@ -135,8 +135,8 @@ namespace FiniteStateSource
 
 variable {S E L : Type*} [Fintype S] [Fintype E] [Fintype L] [DecidableEq S] [DecidableEq L]
 
-/-- **A source of zero entropy, with an irreducible chain of states whose cycles have greatest common
-divisor 1, produces one letter**, from every state. -/
+/-- **A source of zero entropy, with an irreducible chain of states whose cycles have greatest
+common divisor 1, produces one letter**, from every state. -/
 theorem exists_letter_of_entropy_eq_zero (F : FiniteStateSource S E L)
     (hF : F.stateMatrix.IsIrreducible ∧ F.stateMatrix.IsCircuitGcd 1) {μ : S → ℝ}
     (hμ : MarkovChain.IsStationary F.stateMatrix μ)
@@ -150,7 +150,7 @@ theorem exists_letter_of_entropy_eq_zero (F : FiniteStateSource S E L)
   have h1 : 0 < K.prob s₁ a s₁' := (K.prob_nonneg _ _ _).lt_of_ne' ha'
   refine ⟨a, fun s l s' hl ↦ ?_⟩
   by_contra hne
-  haveI : Nonempty S := ⟨s₁⟩
+  have : Nonempty S := ⟨s₁⟩
   obtain ⟨-, t, -, ht⟩ := (Matrix.isPrimitive_iff_isIrreducible_and_isCircuitGcd_one fun i j ↦ by
     rw [← F.hmmKernel_stateMatrix]; exact K.stateMatrix_nonneg i j).2 hF
   rw [← F.hmmKernel_stateMatrix, ← hK] at ht

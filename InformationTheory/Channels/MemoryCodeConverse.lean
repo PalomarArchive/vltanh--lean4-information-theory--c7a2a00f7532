@@ -5,13 +5,13 @@ public import InformationTheory.Channels.SourceChannel
 
 /-! # The converse for codes with a finite memory
 
-What a code with a finite memory sends, applied to a finite-state source, is a finite-state source of
-inputs of the channel: its states are the pairs (state of the memory, state of the source) at the
-start of a block, together with the place in the block. The rate of transmission of this source is
-at most the capacity `C`. The equivocation of the message is its entropy less this rate, so that it
-is at least `r H - C` per unit of time, in the limit of long messages (Shannon 1948, Section 13,
-Theorem 11, the third part: "there is no method of encoding which gives an equivocation less than
-`H - C`").
+What a code with a finite memory sends, applied to a finite-state source, is a finite-state source
+of inputs of the channel, as for every transducer (Shannon 1948, p. 400): its states are the pairs
+(state of the memory, state of the source) at the start of a block, together with the place in the
+block. The rate of transmission of this source is at most the capacity `C`. The equivocation of the
+message is its entropy less this rate, so that it is at least `r H - C` per unit of time, in the
+limit of long messages: "there is no method of encoding which gives an equivocation less than
+`H - C`" (Shannon 1948, p. 411).
 
 The source of the inputs is read off the joint kernel of the code, of the source and of a noiseless
 channel: the signal received through it is the signal sent.

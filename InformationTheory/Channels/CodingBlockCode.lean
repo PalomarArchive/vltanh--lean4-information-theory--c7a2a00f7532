@@ -90,7 +90,8 @@ theorem messageLaw_isProb (c : BlockCode A X Y k n) (ch : FiniteStateChannel Q X
   rw [Fintype.sum_prod_type]
   simp only [messageLaw, ← mul_sum]
   calc ∑ w : Fin b → Fin k → A, F.letterLaw μ (flattenBlocks w) *
-        ∑ y : Fin b → Fin n → Y, ch.blockProb α (flattenBlocks fun j ↦ c.enc (w j)) (flattenBlocks y)
+        ∑ y : Fin b → Fin n → Y,
+          ch.blockProb α (flattenBlocks fun j ↦ c.enc (w j)) (flattenBlocks y)
       = ∑ w : Fin b → Fin k → A, F.letterLaw μ (flattenBlocks w) := sum_congr rfl fun w _ ↦ by
         rw [sum_comp_flattenBlocks (fun y ↦ ch.blockProb α (flattenBlocks fun j ↦ c.enc (w j)) y),
           ch.sum_blockProb, mul_one]

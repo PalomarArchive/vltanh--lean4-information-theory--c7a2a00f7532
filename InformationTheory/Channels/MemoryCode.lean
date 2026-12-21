@@ -9,13 +9,14 @@ A code with a finite memory sends a long message block after block, and what it 
 `k` letters depends on the letters before only through the state of a finite memory: in the state
 `m : M` the block `u` is sent as the `n` inputs `enc m u`, and the state becomes `next m u`. The
 first block is sent in the state `start`. This is a finite-state transducer in the sense of Shannon
-(1948, Section 8), used block after block. The receiver has no memory: it decodes each block of `n`
-outputs as a block of `k` letters (`dec`). A block code used again and again is the case of one state
-of the memory (`BlockCode.toMemoryCode`).
+(1948, p. 399), used block after block. The receiver has no memory: it decodes each block of `n`
+outputs as a block of `k` letters (`dec`). A block code used again and again is the case of one
+state of the memory (`BlockCode.toMemoryCode`).
 
 The message source, the memory of the code and the channel form one hidden Markov kernel
-(`MemoryCode.kernel`): its states are the triples (state of the memory, state of the source, state of
-the channel) at the start of a block, and it emits the pairs (block of the message, block received).
+(`MemoryCode.kernel`): its states are the triples (state of the memory, state of the source, state
+of the channel) at the start of a block, and it emits the pairs (block of the message, block
+received).
 The message and the signal received over `b` blocks have the law of its first `b` letters
 (`MemoryCode.sum_messageLaw_eq_pairLaw`).
 
@@ -95,10 +96,10 @@ theorem outputProbFrom_eq_sum_outputProbTo (α : Q) (x : List X) (y : List Y)
 
 end FiniteStateChannel
 
-/-- A code with the finite memory `M` from `k` letters to `n` symbols: in the state `m` of the memory
-a block of `k` letters of the source is sent as the block `enc m` of `n` inputs of the channel, and
-the state moves by `next`; the first block is sent in the state `start`. A block of `n` outputs is
-decoded as the block `dec` of `k` letters, without memory. -/
+/-- A code with the finite memory `M` from `k` letters to `n` symbols: in the state `m` of the
+memory a block of `k` letters of the source is sent as the block `enc m` of `n` inputs of the
+channel, and the state moves by `next`; the first block is sent in the state `start`. A block of `n`
+outputs is decoded as the block `dec` of `k` letters, without memory. -/
 structure MemoryCode (M A X Y : Type*) (k n : ℕ) where
   /-- The block of inputs sent for a block of letters in a state of the memory. -/
   enc : M → (Fin k → A) → Fin n → X
@@ -150,8 +151,8 @@ theorem signals_zero {b : ℕ} (w : Fin (b + 1) → Fin k → A) :
 theorem tail_signals {b : ℕ} (w : Fin (b + 1) → Fin k → A) :
     Fin.tail (c.signals w) = (c.startAt (c.next c.start (w 0))).signals (Fin.tail w) := by
   funext i
-  simp only [signals, memoryAt, startAt, Fin.tail, List.ofFn_succ, Fin.val_succ, List.take_succ_cons,
-    List.foldl_cons]
+  simp only [signals, memoryAt, startAt, Fin.tail, List.ofFn_succ, Fin.val_succ,
+    List.take_succ_cons, List.foldl_cons]
   rfl
 
 theorem _root_.InformationTheory.BlockCode.signals_toMemoryCode (c : BlockCode A X Y k n) {b : ℕ}

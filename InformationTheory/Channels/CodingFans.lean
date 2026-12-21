@@ -7,7 +7,7 @@ public import InformationTheory.Sources.TypicalSet
 
 Let `J N` be the joint law of `N` inputs `x` and `N` outputs `y` of a channel, and let the inputs,
 the outputs and the pairs be equipartitioned, at the entropies `Hx`, `Hy` and `Hxy` per symbol. For
-large `N` (Shannon 1948, Section 13, items 1 to 3):
+large `N` (Shannon 1948, pp. 411-412):
 
 1. the inputs fall into a high probability group, of about `e^{N Hx}` members, each of probability
    about `e^{-N Hx}`, and a rest of small total probability;

@@ -207,8 +207,8 @@ variable {M S E Q A X Y : Type*} [Fintype M] [Fintype S] [Fintype E] [Fintype Q]
   [Fintype Y] [DecidableEq M] [DecidableEq S] [DecidableEq Q] [DecidableEq A] {k n : ℕ}
   (c : MemoryCode M A X Y k n) (ch : FiniteStateChannel Q X Y)
 
-/-- The indicator of an error among the first `k'` letters of a block: `1` when the block received is
-decoded with a wrong letter among them. -/
+/-- The indicator of an error among the first `k'` letters of a block: `1` when the block received
+is decoded with a wrong letter among them. -/
 def wrong (k' : ℕ) (l : (Fin k → A) × (Fin n → Y)) : ℝ :=
   if ∀ i : Fin k, (i : ℕ) < k' → c.dec l.2 i = l.1 i then 0 else 1
 
@@ -250,7 +250,8 @@ private theorem sum_pairLaw_mul_fst (F : FiniteStateSource S E A) {μ : S → �
   refine sum_congr rfl fun w _ ↦ ?_
   calc ∑ y : Fin b → Fin n → Y, (∑ α, ρ α * c.messageLaw ch F μ α b (w, y)) * h (w j)
       = F.letterLaw μ (flattenBlocks w) * h (w j) * ∑ α, ρ α *
-          ∑ y : Fin b → Fin n → Y, ch.blockProb α (flattenBlocks (c.signals w)) (flattenBlocks y) := by
+          ∑ y : Fin b → Fin n → Y,
+            ch.blockProb α (flattenBlocks (c.signals w)) (flattenBlocks y) := by
         simp only [messageLaw, mul_sum, sum_mul]
         rw [Finset.sum_comm]
         exact sum_congr rfl fun _ _ ↦ sum_congr rfl fun _ _ ↦ by ring

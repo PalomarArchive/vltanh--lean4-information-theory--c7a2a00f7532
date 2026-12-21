@@ -12,27 +12,40 @@ by sources whose joint process with the channel is ergodic
 (`FiniteStateChannel.HasNearCapacitySources`). An ergodic source of entropy `H` per letter produces
 `r > 0` letters per symbol of the channel. By codes with a finite memory, used block after block,
 it is sent with a frequency of errors and an equivocation as small as desired if `r H ≤ C`, and with
-an equivocation per unit of time below `r H - C + ε` if `r H > C`, over any number of blocks. This is
-Shannon's fundamental theorem for a discrete channel with noise (1948, Theorem 11, the first two
-parts).
+an equivocation per unit of time below `r H - C + ε` if `r H > C`, over any number of blocks. This
+is the direct half of Shannon's fundamental theorem for a discrete channel with noise (1948,
+p. 411).
 
 ## The argument
 
-Shannon's transducer associates the messages at random with the probable inputs of a source `S₀`
-that approaches the capacity. The memory of the code is the state of `S₀`. A block of the message
-is sent, in the state `v`, as the input associated with it in the codebook of `v`, which is drawn
-from `S₀` started in `v`; the memory moves to the state in which the path of `S₀` that emits this
-input ends. So the pair (state of `S₀`, state of the channel) at the start of a block is always one
-of the pairs that the joint process of `S₀` and the channel can reach, and the choice of the
-codebooks is good from all of them (`FiniteStateChannel.eventually_exists_codebooks`).
+The steps are those of Shannon (1948, pp. 411-413), for blocks of `n` symbols. A source `S₀` whose
+rate of transmission is close to `C` is used as input. The inputs, the outputs and the pairs fall
+into groups of high probability, and each probable output has a fan of reasonable causes. The
+probable messages are associated at random with inputs drawn from `S₀`, and an output is decoded as
+the message whose input lies in its fan. The probability that no other message lies in the fan is a
+product, at least `1 - e^{-δ n}` by Bernoulli's inequality, so that the error averaged over the
+associations is small, and some association is as good as the average.
 
-A code used again and again without memory would not do: the first block leaves the channel in a
-state that the joint process of `S₀` and the channel may never reach, when the inputs of the second
-block start again in the initial state of `S₀`.
+Three things are added.
 
-Only a fraction `θ` of the letters is sent, `θ r H < C`: a little less than all of them when
-`r H ≤ C`, a little less than `C / (r H)` when `r H > C`. A source of zero entropy needs nothing
-sent, since it repeats one letter.
+* *The memory.* Shannon's transducer runs block after block, and his estimates are for a process in
+  its stationary regime. Here the memory of the code is the state of `S₀`: a block of the message is
+  sent, in the state `v`, as the input associated with it in the codebook of `v`, drawn from `S₀`
+  started in `v`, and the memory moves to the state in which the path of `S₀` that emits this input
+  ends. So the pair (state of `S₀`, state of the channel) at the start of a block is one of the
+  pairs that the joint process of `S₀` and the channel can reach. They are finitely many, and one
+  choice of the codebooks is good from all of them
+  (`FiniteStateChannel.eventually_exists_codebooks`). A code without memory would not do for a
+  channel that remembers its initial state: the first block leaves the channel in a state that the
+  joint process may never reach together with the initial state of `S₀`.
+* *The fraction of the letters left out.* The average over the associations needs a rate below that
+  of `S₀`, itself below `C`. A fraction `θ` of the letters is sent, `θ r H < C`: a little less than
+  all of them when `r H ≤ C`, which gives the case `r H = C`, and a little less than `C / (r H)`
+  when `r H > C`, where Shannon sends `C` units per second of the information of the source and
+  neglects the rest.
+* *Zero entropy.* When `r H = C = 0` no positive fraction has `θ r H < C`. A source of zero entropy
+  whose cycles have greatest common divisor 1 repeats one letter, and needs nothing sent. This is
+  the only use of the assumption on the cycles.
 
 ## Main results
 
@@ -187,7 +200,9 @@ the channel is ergodic. For an ergodic finite-state source of entropy `H` per le
 stationary law `μ`, producing `r > 0` letters per symbol of the channel, if `r H ≤ C` then for every
 `ε > 0` there is a finite memory with which, for every long enough duration `n`, a code from `k`
 letters to `n` symbols, `r n ≤ k < r n + 1`, has a frequency of errors and an equivocation per unit
-of time below `ε` for every number of blocks. -/
+of time below `ε` for every number of blocks. Shannon's proof (1948, pp. 411-413), with a memory
+that follows the state of the source that approaches the capacity, and a small fraction of the
+letters left out so that the case `r H = C` is covered. -/
 theorem eventually_exists_errorFreqFrom_lt {ρ : Q → ℝ} (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1)
     {C : ℝ} (hgood : ch.HasNearCapacitySources ρ C)
     (hF : F.stateMatrix.IsIrreducible ∧ F.stateMatrix.IsCircuitGcd 1) {μ : S → ℝ}
@@ -219,7 +234,8 @@ theorem eventually_exists_errorFreqFrom_lt {ρ : Q → ℝ} (hρ : (∀ α, 0 �
 `MemoryCode.eventually_exists_errorFreqFrom_lt`, if `r H > C`, then for every `ε > 0` there is a
 finite memory with which, for every long enough duration `n`, a code from `k` letters to `n`
 symbols, `r n ≤ k < r n + 1`, has an equivocation per unit of time below `r H - C + ε` for every
-number of blocks. -/
+number of blocks. As in Shannon (1948, p. 413), a part of the letters, of entropy a little less than
+`C` per unit of time, is sent, and the rest is neglected. -/
 theorem eventually_exists_equivocationFrom_lt {ρ : Q → ℝ} (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1)
     {C : ℝ} (hgood : ch.HasNearCapacitySources ρ C) (hF : F.stateMatrix.IsIrreducible)
     {μ : S → ℝ} (hμ : MarkovChain.IsStationary F.stateMatrix μ) {H : ℝ}

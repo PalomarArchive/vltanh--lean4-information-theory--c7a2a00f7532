@@ -23,7 +23,7 @@ factor `#𝓡`. So the error, averaged over the codebooks, is small from every p
 state of the source of messages, and one choice of the codebooks is good for all of them
 (`FiniteStateChannel.eventually_exists_codebooks`).
 
-Shannon (1948, Section 13, Theorem 11) has one codebook, for a source and a channel in their
+Shannon (1948, pp. 411-413) has one codebook, for a source and a channel in their
 stationary regime. The codebooks depend on a state so that they can be used block after block: the
 next block is sent with the codebook of the state in which the path of the block ends.
 
@@ -197,9 +197,9 @@ private theorem sum_notMem_fan_le [DecidableEq X] (ch : FiniteStateChannel Q X Y
           · exact ch.emitFrom_feedKernel_le K hz x y
     _ = _ := by rw [mul_sum, sum_filter, Fintype.sum_prod_type]
 
-/-- **Codebooks for a set of starting pairs.** Let `F y` be a set of inputs, the reasonable causes of
-the output `y`, of probability at most `β` among the inputs when the pair of states starts with the
-uniform law on `𝓡`, and let `ζ` be the probability that the input is not among the causes of its
+/-- **Codebooks for a set of starting pairs.** Let `F y` be a set of inputs, the reasonable causes
+of the output `y`, of probability at most `β` among the inputs when the pair of states starts with
+the uniform law on `𝓡`, and let `ζ` be the probability that the input is not among the causes of its
 output. Then there are, for each state `v` of `K` and each message `w`, an input `enc v w` with the
 end of a path of `K` that emits it from `v`, and a receiver `dec`, whose probability of error is
 bounded from every pair of `𝓡` and for every law `q t` of the messages in a finite family, by
