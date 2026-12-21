@@ -2,6 +2,7 @@ module
 
 public import InformationTheory.Channels.Basic
 public import InformationTheory.Entropy.Properties
+public import InformationTheory.Sources.FiniteState
 public import InformationTheory.Sources.Unifilar
 
 /-! # A source feeding a noisy channel
@@ -56,6 +57,18 @@ stationary law for every irreducible source, and the capacity does not depend on
 @[expose] public section
 
 open Filter Topology Finset
+
+namespace MarkovChain
+
+variable {T : Type*} [Fintype T] [DecidableEq T]
+
+/-- The chain with transition matrix `P`, started with the law `ν₀`, has one reachable closed class:
+exactly one stationary law is carried by the states that can be reached from a state of positive
+initial probability. The process of the chain is then asymptotically mean stationary and ergodic. -/
+def HasOneReachableClass (P : Matrix T T ℝ) (ν₀ : T → ℝ) : Prop :=
+  ∃! ν, IsStationary P ν ∧ ∀ z, 0 < ν z → ∃ z₀ k, 0 < ν₀ z₀ ∧ 0 < (P ^ k) z₀ z
+
+end MarkovChain
 
 namespace InformationTheory
 
@@ -139,10 +152,13 @@ noncomputable def jointMatrix (ch : FiniteStateChannel Q X Y) (src : UnifilarSou
     Matrix (S × Q) (S × Q) ℝ :=
   fun z z' ↦ ∑ i with src.next z.1 i = z'.1, src.prob z.1 i * ∑ j, ch.prob z.2 i z'.2 j
 
-/-- For a stationary law `ν` of the pair, the entropies of the blocks divided by `N` converge to
-the values per symbol: `H(x)`, `H(y)`, `H(x, y)`, `H_x(y)`, `H_y(x)` and `R`. -/
-theorem tendsto_of_isStationary {ν : S × Q → ℝ}
-    (hν : MarkovChain.IsStationary (ch.jointMatrix src) ν) :
+omit [DecidableEq S] [DecidableEq Q] in
+/-- **The values per symbol exist from every initial law.** For every law `ν` of the pair
+(state of the source, state of the channel), the entropies of the blocks divided by `N` converge to
+the values per symbol: `H(x)`, `H(y)`, `H(x, y)`, `H_x(y)`, `H_y(x)` and `R`. The process of the
+symbols is asymptotically mean stationary: its limits are those of the stationary law reached by
+averaging the laws of the pair over time. -/
+theorem tendsto_of_isProb {ν : S × Q → ℝ} (hν : (∀ z, 0 ≤ ν z) ∧ ∑ z, ν z = 1) :
     Tendsto (fun N : ℕ ↦ entropy (marginalFst (ch.jointLaw src ν N)) / N) atTop
         (𝓝 (ch.inputEntropyRate src ν)) ∧
       Tendsto (fun N : ℕ ↦ entropy (marginalSnd (ch.jointLaw src ν N)) / N) atTop
@@ -185,11 +201,11 @@ theorem inputEntropyRate_eq {π : S → ℝ} (hπ : MarkovChain.IsStationary src
     ch.inputEntropyRate src ν = src.entropy π := by
   sorry
 
-/-- For a stationary law of the pair, the values per symbol satisfy
+omit [DecidableEq S] [DecidableEq Q] in
+/-- For every law `ν` of the pair, the values per symbol satisfy
 `H(x, y) = H(x) + H_x(y) = H(y) + H_y(x)` and `R = H(x) - H_y(x) = H(y) - H_x(y)
 = H(x) + H(y) - H(x, y)`. -/
-theorem rates_eq_of_isStationary {ν : S × Q → ℝ}
-    (hν : MarkovChain.IsStationary (ch.jointMatrix src) ν) :
+theorem rates_eq {ν : S × Q → ℝ} (hν : (∀ z, 0 ≤ ν z) ∧ ∑ z, ν z = 1) :
     ch.jointEntropyRate src ν = ch.inputEntropyRate src ν + ch.condOutputEntropyRate src ν ∧
       ch.jointEntropyRate src ν = ch.outputEntropyRate src ν + ch.equivocationRate src ν ∧
       ch.transmissionRate src ν = ch.inputEntropyRate src ν - ch.equivocationRate src ν ∧
@@ -210,6 +226,74 @@ theorem IsIndecomposable.existsUnique_isStationary [Nonempty S] [Nonempty Q]
 theorem IsIndecomposable.isCapacityFrom_iff (hch : ch.IsIndecomposable) {ρ ρ' : Q → ℝ}
     (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1) (hρ' : (∀ α, 0 ≤ ρ' α) ∧ ∑ α, ρ' α = 1) {C : ℝ} :
     ch.IsCapacityFrom ρ C ↔ ch.IsCapacityFrom ρ' C := by
+  sorry
+
+section FiniteStateSource
+
+variable {S E Q X Y : Type*} [Fintype S] [Fintype E] [Fintype Q] [Fintype X] [Fintype Y]
+  [DecidableEq S] [DecidableEq X]
+
+/-- The transition matrix of the pair (state of the source, state of the channel) when the
+finite-state source `F`, with letters on its lines, feeds the channel: from `(s, α)` to `(s', β)`
+with probability `∑ p(e) ∑ⱼ p_{α,i}(β, j)` over the lines `e` from `s` to `s'`, `i` the letter of
+`e`. -/
+noncomputable def jointMatrixFS (ch : FiniteStateChannel Q X Y) (F : FiniteStateSource S E X) :
+    Matrix (S × Q) (S × Q) ℝ :=
+  fun z z' ↦ ∑ e with F.fromState e = z.1 ∧ F.toState e = z'.1,
+    F.prob e * ∑ j, ch.prob z.2 (F.label e) z'.2 j
+
+/-- The joint law of the first `N` inputs and outputs when the finite-state source `F`, with the law
+`μ` of its initial state, feeds the channel, whose initial state has the law `ρ`. -/
+noncomputable def jointLawFS (ch : FiniteStateChannel Q X Y) (F : FiniteStateSource S E X)
+    (μ : S → ℝ) (ρ : Q → ℝ) (N : ℕ) : (Fin N → X) × (Fin N → Y) → ℝ :=
+  fun xy ↦ F.letterLaw μ xy.1 * ∑ α, ρ α * ch.blockProb α xy.1 xy.2
+
+end FiniteStateSource
+
+variable {Q X Y : Type*} [Fintype Q] [Fintype X] [Fintype Y] [DecidableEq X]
+
+/-- The channel has the capacity `C` from the initial law `ρ` of its state, the maximum being taken
+over all possible sources: `C` is the least upper bound, over the finite-state sources with letters
+on their lines and every law of their initial state, of the rates of transmission
+`limsup (1/N) (H(x^N) - H_{y^N}(x^N))`. The states and the lines of a source are taken in `Fin n` and
+`Fin m`, which loses no source. -/
+def IsCapacityFromAll (ch : FiniteStateChannel Q X Y) (ρ : Q → ℝ) (C : ℝ) : Prop :=
+  IsLUB {R | ∃ (n m : ℕ) (F : FiniteStateSource (Fin n) (Fin m) X) (μ : Fin n → ℝ),
+      ((∀ s, 0 ≤ μ s) ∧ ∑ s, μ s = 1) ∧
+        R = limsup (fun N : ℕ ↦ mutualInfo (ch.jointLawFS F μ ρ N) / N) atTop} C
+
+variable [DecidableEq Q]
+
+/-- The capacity `C` of the channel from the initial law `ρ` is approached by sources whose joint
+process with the channel is ergodic: for every `δ > 0` there is a finite-state source, with a law
+`μ` of its initial state, whose chain of pairs (state of the source, state of the channel), started
+with the law `μ ⊗ ρ`, has one reachable closed class, and whose rate of transmission converges to a
+limit above `C - δ`. -/
+def HasNearCapacitySources (ch : FiniteStateChannel Q X Y) (ρ : Q → ℝ) (C : ℝ) : Prop :=
+  ∀ δ > 0, ∃ (n m : ℕ) (F : FiniteStateSource (Fin n) (Fin m) X) (μ : Fin n → ℝ) (R : ℝ),
+    ((∀ s, 0 ≤ μ s) ∧ ∑ s, μ s = 1) ∧
+      MarkovChain.HasOneReachableClass (ch.jointMatrixFS F) (indepLaw μ ρ) ∧
+      Tendsto (fun N : ℕ ↦ mutualInfo (ch.jointLawFS F μ ρ N) / N) atTop (𝓝 R) ∧ C - δ < R
+
+variable (ch : FiniteStateChannel Q X Y)
+
+/-- The capacity over all sources exists, from every initial law of the state of the channel. -/
+theorem exists_isCapacityFromAll [Nonempty X] {ρ : Q → ℝ} (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1) :
+    ∃ C, ch.IsCapacityFromAll ρ C := by
+  sorry
+
+/-- **The two capacities of an indecomposable channel agree**: the maximum of the rate over all
+finite-state sources from any initial law is the maximum over the unifilar sources started with a
+stationary law. -/
+theorem IsIndecomposable.isCapacityFromAll_iff (hch : ch.IsIndecomposable) {ρ : Q → ℝ}
+    (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1) {C : ℝ} :
+    ch.IsCapacityFromAll ρ C ↔ ch.IsCapacityFrom ρ C := by
+  sorry
+
+/-- **The capacity of an indecomposable channel is approached by ergodic sources.** -/
+theorem IsIndecomposable.hasNearCapacitySources (hch : ch.IsIndecomposable) {ρ : Q → ℝ}
+    (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1) {C : ℝ} (hC : ch.IsCapacityFromAll ρ C) :
+    ch.HasNearCapacitySources ρ C := by
   sorry
 
 end FiniteStateChannel
