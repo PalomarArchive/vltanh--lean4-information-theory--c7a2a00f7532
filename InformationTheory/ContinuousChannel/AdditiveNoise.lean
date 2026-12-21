@@ -1,6 +1,7 @@
 module
 
 public import InformationTheory.ContinuousChannel.Basic
+public import InformationTheory.Differential.Cramer
 public import InformationTheory.Ensembles.Samples
 public import InformationTheory.EntropyPower.Basic
 public import InformationTheory.EntropyPower.SecondMoment
@@ -46,11 +47,12 @@ the divergence per sample of the received law from white Gaussian noise of power
 noise is Gaussian: if the sum of two independent random vectors is Gaussian, each of them is
 Gaussian (Cramér 1936).
 
-For a stationary Gaussian noise sequence with spectral density `S` on `[-1/2, 1/2]` (covariances
-`E Z₀ Zₖ = ∫ S(ν) cos 2πkν dν`), positive almost everywhere with `log S` integrable, the entropy per
-sample is `(1/2) log 2πe + (1/2) ∫ log S` (Szegő's limit theorem for Toeplitz determinants, Szegő
-1920, Kolmogorov 1941), so that its entropy power is the geometric mean `exp ∫ log S` of the
-spectral density. Positivity almost everywhere is part of the hypothesis: the logarithm of `0` is
+For a stationary Gaussian noise sequence with an even spectral density `S` on `[-1/2, 1/2]`
+(covariances `E Z₀ Zₖ = ∫ S(ν) cos 2πkν dν`), positive almost everywhere with `log S` integrable,
+the entropy per sample is `(1/2) log 2πe + (1/2) ∫ log S` (Szegő's limit theorem for Toeplitz
+determinants, Szegő 1920, Kolmogorov 1941), so that its entropy power is the geometric mean
+`exp ∫ log S` of the spectral density. The covariances see only the even part of `S`, and `∫ log S`
+sees all of it: the spectral density of a real noise is even. Positivity almost everywhere is part of the hypothesis: the logarithm of `0` is
 `0` in this library, so the integrability of `log S` alone does not make `∫ log S` the finite
 integral of the theorem.
 
@@ -699,6 +701,142 @@ theorem toReal_mutualInfoMeasure_compProd_additiveNoiseKernel (μ : Measure (Fin
     (sub_nonneg.2 (diffEntropy_le_diffEntropy_integral_sub μ hq hqint hrint))]
 
 
+private theorem condDiffEntropy_additive_of_measurable {p q : (Fin n → ℝ) → ℝ}
+    (hpm : Measurable p) (hqm : Measurable q) (hp : IsProbDensity p)
+    (hq : IsProbDensity q) (hpint : Integrable fun x ↦ negMulLog (p x))
+    (hqint : Integrable fun x ↦ negMulLog (q x))
+    (hrint : Integrable fun y ↦ negMulLog (convDensity p q y)) :
+    condDiffEntropy (fun z : (Fin n → ℝ) × (Fin n → ℝ) ↦ p z.2 * q (z.1 - z.2)) volume volume =
+      diffEntropy p + diffEntropy q - diffEntropy (convDensity p q) := by
+  set f : (Fin n → ℝ) × (Fin n → ℝ) → ℝ := fun z ↦ p z.2 * q (z.1 - z.2)
+  set r := convDensity p q
+  have hfm : Measurable f := (hpm.comp measurable_snd).mul (hqm.comp (measurable_fst.sub measurable_snd))
+  have hrm : Measurable r := hfm.stronglyMeasurable.integral_prod_right'.measurable
+  have hr0 : ∀ y, 0 ≤ r y := fun y ↦ integral_nonneg fun x ↦ mul_nonneg (hp.1 _) (hq.1 _)
+  have hdf : densityFst f volume = r := rfl
+  -- integrability of `f` and of its sections
+  have hf : Integrable f (volume.prod volume) := by
+    refine (integrable_prod_iff' hfm.aestronglyMeasurable).2
+      ⟨Eventually.of_forall fun x ↦ ?_, ?_⟩
+    · show Integrable (fun y ↦ p x * q (y - x)) volume
+      exact (hq.2.1.comp_sub_right x).const_mul (p x)
+    have e : (fun x ↦ ∫ y, ‖f (y, x)‖) = p := by
+      funext x
+      have e1 : (fun y ↦ ‖f (y, x)‖) = fun y ↦ p x * q (y - x) := by
+        funext y
+        simp only [f, norm_mul, Real.norm_eq_abs, abs_of_nonneg (hp.1 _), abs_of_nonneg (hq.1 _)]
+      have e2 : ∫ y, q (y - x) = 1 := (integral_sub_right_eq_self (fun y ↦ q y) x).trans hq.2.2
+      rw [e1, integral_const_mul, e2, mul_one]
+    rw [e]; exact hp.2.1
+  have hsec := hf.prod_right_ae
+  have h1 : Integrable (fun z : (Fin n → ℝ) × (Fin n → ℝ) ↦ f z * log (p z.2))
+      (volume.prod volume) := by
+    have hm : Measurable fun z : (Fin n → ℝ) × (Fin n → ℝ) ↦ f z * log (p z.2) :=
+      hfm.mul (measurable_log.comp (hpm.comp measurable_snd))
+    refine (integrable_prod_iff' hm.aestronglyMeasurable).2
+      ⟨Eventually.of_forall fun x ↦ ?_, ?_⟩
+    · have := ((hq.2.1.comp_sub_right x).const_mul (p x * log (p x)))
+      exact this.congr (Eventually.of_forall fun y ↦ by simp only [f]; ring)
+    · have : (fun x ↦ ∫ y, ‖f (y, x) * log (p (y, x).2)‖) = fun x ↦ ‖negMulLog (p x)‖ := by
+        funext x
+        simp only [f, norm_mul, Real.norm_eq_abs, abs_of_nonneg (hp.1 _),
+          abs_of_nonneg (hq.1 _)]
+        rw [show (fun y ↦ p x * q (y - x) * |log (p x)|) = fun y ↦ (p x * |log (p x)|) *
+          q (y - x) by funext y; ring, integral_const_mul,
+          integral_sub_right_eq_self (fun y ↦ q y), hq.2.2, mul_one, negMulLog, neg_mul, abs_neg,
+          abs_mul, abs_of_nonneg (hp.1 _)]
+      rw [this]; exact hpint.norm
+  have h2 : Integrable (fun z : (Fin n → ℝ) × (Fin n → ℝ) ↦ f z * log (q (z.1 - z.2)))
+      (volume.prod volume) := by
+    have hm : Measurable fun z : (Fin n → ℝ) × (Fin n → ℝ) ↦ f z * log (q (z.1 - z.2)) :=
+      hfm.mul (measurable_log.comp (hqm.comp (measurable_fst.sub measurable_snd)))
+    refine (integrable_prod_iff' hm.aestronglyMeasurable).2
+      ⟨Eventually.of_forall fun x ↦ ?_, ?_⟩
+    · have := (hqint.neg.comp_sub_right x).const_mul (p x)
+      exact this.congr (Eventually.of_forall fun y ↦ by
+        simp only [f, negMulLog, Pi.neg_apply, neg_mul, neg_neg]; ring)
+    · have : (fun x ↦ ∫ y, ‖f (y, x) * log (q ((y, x).1 - (y, x).2))‖) =
+          fun x ↦ p x * ∫ y, ‖negMulLog (q y)‖ := by
+        funext x
+        rw [← integral_sub_right_eq_self (fun y ↦ ‖negMulLog (q y)‖) x, ← integral_const_mul]
+        refine integral_congr_ae (Eventually.of_forall fun y ↦ ?_)
+        simp only [f, negMulLog, norm_mul, norm_neg, Real.norm_eq_abs, abs_of_nonneg (hp.1 _),
+          abs_of_nonneg (hq.1 _)]
+        ring
+      rw [this]; exact hp.2.1.mul_const _
+  have h3 : Integrable (fun z : (Fin n → ℝ) × (Fin n → ℝ) ↦ f z * log (r z.1))
+      (volume.prod volume) := by
+    have hm : Measurable fun z : (Fin n → ℝ) × (Fin n → ℝ) ↦ f z * log (r z.1) :=
+      hfm.mul (measurable_log.comp (hrm.comp measurable_fst))
+    refine (integrable_prod_iff hm.aestronglyMeasurable).2 ⟨?_, ?_⟩
+    · filter_upwards [hsec] with y hy
+      exact hy.mul_const _
+    · refine hrint.norm.congr (Eventually.of_forall fun y ↦ ?_)
+      show ‖negMulLog (r y)‖ = ∫ x, ‖p x * q (y - x) * log (r y)‖
+      have e : (fun x ↦ ‖p x * q (y - x) * log (r y)‖) = fun x ↦ p x * q (y - x) * |log (r y)| := by
+        funext x
+        rw [norm_mul, Real.norm_eq_abs, Real.norm_eq_abs,
+          abs_of_nonneg (mul_nonneg (hp.1 _) (hq.1 _))]
+      rw [e, integral_mul_const]
+      show ‖negMulLog (r y)‖ = r y * |log (r y)|
+      rw [negMulLog, Real.norm_eq_abs, neg_mul, abs_neg, abs_mul, abs_of_nonneg (hr0 y)]
+  -- `r(y) = 0` forces `f(y, x) = 0` for almost every `x`
+  have h₀ : ∀ᵐ z ∂(volume.prod volume), r z.1 = 0 → f z = 0 := by
+    have hset : MeasurableSet {z : (Fin n → ℝ) × (Fin n → ℝ) | r z.1 = 0 → f z = 0} := by
+      have e1 := measurableSet_eq_fun (hrm.comp measurable_fst)
+        (measurable_const : Measurable fun _ : (Fin n → ℝ) × (Fin n → ℝ) ↦ (0 : ℝ))
+      have e2 := measurableSet_eq_fun hfm
+        (measurable_const : Measurable fun _ : (Fin n → ℝ) × (Fin n → ℝ) ↦ (0 : ℝ))
+      convert e1.compl.union e2 using 1
+      ext z
+      simp [imp_iff_not_or]
+    rw [Measure.ae_prod_iff_ae_ae hset]
+    filter_upwards [hsec] with y hy
+    by_cases hry : r y = 0
+    · have := (integral_eq_zero_iff_of_nonneg (fun x ↦ mul_nonneg (hp.1 _) (hq.1 _)) hy).1 hry
+      filter_upwards [this] with x hx _
+      exact hx
+    · exact Eventually.of_forall fun x h ↦ absurd h hry
+  have heq : (fun z ↦ f z * log (f z / densityFst f volume z.1)) =ᵐ[volume.prod volume]
+      fun z ↦ f z * log (p z.2) + f z * log (q (z.1 - z.2)) - f z * log (r z.1) := by
+    filter_upwards [h₀] with z hz
+    rw [hdf]
+    by_cases hfz : f z = 0
+    · simp [hfz]
+    · have hrz : r z.1 ≠ 0 := fun h ↦ hfz (hz h)
+      have hpz : p z.2 ≠ 0 := fun h ↦ hfz (by simp [f, h])
+      have hqz : q (z.1 - z.2) ≠ 0 := fun h ↦ hfz (by simp [f, h])
+      simp only [f] at hfz ⊢
+      rw [log_div (mul_ne_zero hpz hqz) hrz, log_mul hpz hqz]
+      ring
+  have hA : ∫ z, f z * log (p z.2) ∂(volume.prod volume) = -diffEntropy p := by
+    rw [integral_prod_symm _ h1]
+    have : ∀ x, ∫ y, f (y, x) * log (p (y, x).2) = p x * log (p x) := fun x ↦ by
+      simp only [f]
+      rw [show (fun y ↦ p x * q (y - x) * log (p x)) = fun y ↦ (p x * log (p x)) * q (y - x) by
+        funext y; ring, integral_const_mul, integral_sub_right_eq_self (fun y ↦ q y), hq.2.2,
+        mul_one]
+    simp_rw [this]
+    simp only [diffEntropy, negMulLog, neg_mul, integral_neg, neg_neg]
+  have hB : ∫ z, f z * log (q (z.1 - z.2)) ∂(volume.prod volume) = -diffEntropy q := by
+    rw [integral_prod_symm _ h2]
+    have : ∀ x, ∫ y, f (y, x) * log (q ((y, x).1 - (y, x).2)) = p x * (-diffEntropy q) := fun x ↦ by
+      simp only [f, diffEntropy, negMulLog, neg_mul, integral_neg, neg_neg]
+      rw [← integral_sub_right_eq_self (fun y ↦ q y * log (q y)) x, ← integral_const_mul]
+      exact integral_congr_ae (Eventually.of_forall fun y ↦ by ring)
+    simp_rw [this]
+    rw [integral_mul_const, hp.2.2, one_mul]
+  have hC : ∫ z, f z * log (r z.1) ∂(volume.prod volume) = -diffEntropy r := by
+    rw [integral_prod _ h3]
+    simp_rw [integral_mul_const]
+    simp only [diffEntropy, negMulLog, neg_mul, integral_neg, neg_neg]
+    rfl
+  have h12 : Integrable (fun z : (Fin n → ℝ) × (Fin n → ℝ) ↦
+      f z * log (p z.2) + f z * log (q (z.1 - z.2))) (volume.prod volume) := h1.add h2
+  rw [condDiffEntropy, integral_congr_ae heq, integral_sub h12 h3, integral_add h1 h2,
+    hA, hB, hC]
+  ring
+
 /-- For an input density `p` and a noise density `q` added independently, the joint density of
 `(x, y)` is `p(x) q(y - x)`, and `H(x) - H_y(x) = H(y) - H(n)`, the received signal having the
 density `convDensity p q`. -/
@@ -710,7 +848,46 @@ theorem diffEntropy_sub_condDiffEntropy_additive {p q : (Fin n → ℝ) → ℝ}
         condDiffEntropy (fun z : (Fin n → ℝ) × (Fin n → ℝ) ↦ p z.2 * q (z.1 - z.2)) volume
           volume =
       diffEntropy (convDensity p q) - diffEntropy q := by
-  sorry
+  obtain ⟨p₀, hp₀m, hp₀, hpp₀⟩ := hp.exists_measurable
+  obtain ⟨q₀, hq₀m, hq₀, hqq₀⟩ := hq.exists_measurable
+  have hconv : convDensity p q = convDensity p₀ q₀ := by
+    funext y
+    have h1 := (Measure.measurePreserving_sub_left volume y).quasiMeasurePreserving.ae_eq_comp hqq₀
+    refine integral_congr_ae ?_
+    filter_upwards [hpp₀, h1] with x hx hx'
+    simp only [Function.comp_apply] at hx'
+    rw [hx, hx']
+  have hH : ∀ {g g₀ : (Fin n → ℝ) → ℝ}, g =ᵐ[volume] g₀ → diffEntropy g = diffEntropy g₀ :=
+    fun h ↦ integral_congr_ae (h.mono fun x hx ↦ by simp only [hx])
+  have hf : (fun z : (Fin n → ℝ) × (Fin n → ℝ) ↦ p z.2 * q (z.1 - z.2)) =ᵐ[volume.prod volume]
+      fun z ↦ p₀ z.2 * q₀ (z.1 - z.2) := by
+    have h1 := (Measure.quasiMeasurePreserving_snd (μ := (volume : Measure (Fin n → ℝ)))
+      (ν := (volume : Measure (Fin n → ℝ)))).ae_eq_comp hpp₀
+    have h2 := (quasiMeasurePreserving_sub_of_right_invariant
+      (volume : Measure (Fin n → ℝ)) (volume : Measure (Fin n → ℝ))).ae_eq_comp hqq₀
+    filter_upwards [h1, h2] with z hz hz'
+    simp only [Function.comp_apply] at hz hz'
+    rw [hz, hz']
+  have hcond : condDiffEntropy (fun z : (Fin n → ℝ) × (Fin n → ℝ) ↦ p z.2 * q (z.1 - z.2))
+      volume volume =
+      condDiffEntropy (fun z : (Fin n → ℝ) × (Fin n → ℝ) ↦ p₀ z.2 * q₀ (z.1 - z.2)) volume
+        volume := by
+    have hd : densityFst (fun z : (Fin n → ℝ) × (Fin n → ℝ) ↦ p z.2 * q (z.1 - z.2)) volume =
+        densityFst (fun z : (Fin n → ℝ) × (Fin n → ℝ) ↦ p₀ z.2 * q₀ (z.1 - z.2)) volume :=
+      hconv
+    rw [condDiffEntropy, condDiffEntropy, hd]
+    congr 1
+    refine integral_congr_ae ?_
+    filter_upwards [hf] with z hz
+    rw [hz]
+  have hneg : (fun x ↦ negMulLog (p x)) =ᵐ[volume] fun x ↦ negMulLog (p₀ x) :=
+    hpp₀.mono fun x hx ↦ by simp only [hx]
+  have hnegq : (fun x ↦ negMulLog (q x)) =ᵐ[volume] fun x ↦ negMulLog (q₀ x) :=
+    hqq₀.mono fun x hx ↦ by simp only [hx]
+  have h := condDiffEntropy_additive_of_measurable hp₀m hq₀m hp₀ hq₀ (hpint.congr hneg)
+    (hqint.congr hnegq) (by rw [← hconv]; exact hrint)
+  rw [hcond, h, hconv, hH hpp₀, hH hqq₀]
+  ring
 
 /-- The capacity of the additive noise channel with noise density `q` is the least upper bound of
 `H(y) - H(n)` over the input laws of the constraint, when the received signals have finite
@@ -1081,16 +1258,6 @@ theorem isGaussian_whiteNoise (n : ℕ) (N : ℝ) : IsGaussian (whiteNoise n N) 
     rfl
   rw [h]
   infer_instance
-
-/-- **Cramér's theorem** (Cramér 1936) on the real line: if the sum of two independent random
-variables is Gaussian, each of them is Gaussian. Proof: the characteristic functions extend to
-entire functions of order at most `2` without zeros, whose product is `exp` of a polynomial of
-degree at most `2`; by Hadamard's factorization each of them is `exp` of a polynomial of degree at
-most `2`, the characteristic function of a Gaussian law. -/
-theorem exists_eq_gaussianReal_of_conv_eq_gaussianReal (μ ν : Measure ℝ) [IsProbabilityMeasure μ]
-    [IsProbabilityMeasure ν] {m : ℝ} {v : NNReal} (h : μ ∗ ν = gaussianReal m v) :
-    ∃ (m' : ℝ) (v' : NNReal), ν = gaussianReal m' v' := by
-  sorry
 
 /-- **Cramér's theorem** (Cramér 1936), for random vectors: if the sum of two independent random
 vectors is Gaussian, each of them is Gaussian. Proof: by Cramér's theorem on the real line applied
@@ -2031,12 +2198,14 @@ theorem posDef_spectralToeplitz {S : ℝ → ℝ} (hS₀ : ∀ ν, 0 ≤ S ν)
   norm_num at this
 
 /-- **The entropy of a Gaussian sequence with a spectral density** (Szegő 1920; Kolmogorov 1941).
-The centred Gaussian densities with the covariance matrices of a spectral density `S`, nonnegative,
-positive almost everywhere and integrable, with `log S` integrable, have the entropy
-`(1/2) log 2πe + (1/2) ∫_{-1/2}^{1/2} log S` per sample. -/
+The centred Gaussian densities with the covariance matrices of a spectral density `S`, even (the
+power spectrum of a real sequence), nonnegative, positive almost everywhere and integrable, with
+`log S` integrable, have the entropy `(1/2) log 2πe + (1/2) ∫_{-1/2}^{1/2} log S` per sample. The
+covariances `∫ S(ν) cos 2πkν dν` see only the even part of `S`, and `∫ log S` sees all of it, hence
+the evenness. -/
 theorem hasDiffEntropyRate_gaussianDensity_spectralToeplitz {S : ℝ → ℝ} (hS₀ : ∀ ν, 0 ≤ S ν)
     (hSpos : ∀ᵐ ν ∂(volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))), 0 < S ν)
-    (hS : IntervalIntegrable S volume (-1 / 2) (1 / 2))
+    (hSeven : ∀ ν, S (-ν) = S ν) (hS : IntervalIntegrable S volume (-1 / 2) (1 / 2))
     (hlog : IntervalIntegrable (fun ν ↦ log (S ν)) volume (-1 / 2) (1 / 2)) :
     HasDiffEntropyRate (fun n ↦ gaussianDensity (spectralToeplitz S n)⁻¹)
       (1 / 2 * log (2 * π * exp 1) + 1 / 2 * ∫ ν in (-1 / 2 : ℝ)..(1 / 2), log (S ν)) := by
