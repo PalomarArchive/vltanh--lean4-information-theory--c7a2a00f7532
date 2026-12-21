@@ -14,8 +14,8 @@ state `l` the letter `a` has the probability `m(l a) / m(l)`, and when the block
 state is the empty sequence again. Every state leads to the empty sequence.
 
 For independent blocks, the mutual information of the inputs and outputs of two successive blocks is
-at least the mutual information of the first block plus the mean, over the first input block `x₁`, of
-that of the second block, the channel starting with the law of its state after `x₁`:
+at least the mutual information of the first block plus the mean, over the first input block `x₁`,
+of that of the second block, the channel starting with the law of its state after `x₁`:
 `I(x₁ x₂; y₁ y₂) ≥ I(x₁; y₁) + I(x₂; y₂ | x₁)`, since conditioning does not increase entropy. So `b`
 blocks carry at least `b c` when one block carries at least `c` from every initial law of the state
 of the channel. For an indecomposable channel and long blocks, the information carried by one block
@@ -26,8 +26,6 @@ Communication*, 1968, Section 4.6).
 
 ## Main definitions
 
-* `FiniteStateChannel.outputStateProbFrom`: the probability of an output block and of the state
-  reached after it.
 * `UnifilarSource.relabel`: a unifilar source with its states renamed.
 * `UnifilarSource.independentBlocks`
 
@@ -193,38 +191,39 @@ variable {Q X Y : Type*} [Fintype Q] [Fintype Y] [DecidableEq Q] (ch : FiniteSta
 
 /-- The probability that the channel, started in the state `α`, receives the inputs `x` as the
 outputs `y` and is then in the state `β`; zero if the lengths differ. -/
-noncomputable def outputStateProbFrom (ch : FiniteStateChannel Q X Y) :
+private noncomputable def blockStateProb (ch : FiniteStateChannel Q X Y) :
     Q → List X → List Y → Q → ℝ
   | α, [], [], β => if α = β then 1 else 0
-  | α, i :: x, j :: y, β => ∑ γ, ch.prob α i γ j * ch.outputStateProbFrom γ x y β
+  | α, i :: x, j :: y, β => ∑ γ, ch.prob α i γ j * ch.blockStateProb γ x y β
   | _, [], _ :: _, _ => 0
   | _, _ :: _, [], _ => 0
 
-theorem outputProbFrom_append {N : ℕ} (α : Q) (x : Fin N → X) (y : Fin N → Y) (x' : List X)
+private theorem outputProbFrom_ofFn_append {N : ℕ} (α : Q) (x : Fin N → X) (y : Fin N → Y)
+    (x' : List X)
     (y' : List Y) : ch.outputProbFrom α (List.ofFn x ++ x') (List.ofFn y ++ y') =
-      ∑ β, ch.outputStateProbFrom α (List.ofFn x) (List.ofFn y) β * ch.outputProbFrom β x' y' := by
+      ∑ β, ch.blockStateProb α (List.ofFn x) (List.ofFn y) β * ch.outputProbFrom β x' y' := by
   induction N generalizing α with
-  | zero => simp [outputStateProbFrom]
+  | zero => simp [blockStateProb]
   | succ N ih =>
-    simp only [List.ofFn_succ, List.cons_append, outputProbFrom, outputStateProbFrom, ih, sum_mul,
+    simp only [List.ofFn_succ, List.cons_append, outputProbFrom, blockStateProb, ih, sum_mul,
       mul_sum]
     rw [Finset.sum_comm]
     exact sum_congr rfl fun _ _ ↦ sum_congr rfl fun _ _ ↦ by ring
 
-theorem sum_outputStateProbFrom {N : ℕ} (α : Q) (x : Fin N → X) (β : Q) :
-    ∑ y : Fin N → Y, ch.outputStateProbFrom α (List.ofFn x) (List.ofFn y) β =
+private theorem sum_blockStateProb {N : ℕ} (α : Q) (x : Fin N → X) (β : Q) :
+    ∑ y : Fin N → Y, ch.blockStateProb α (List.ofFn x) (List.ofFn y) β =
       ch.stateProbFrom α (List.ofFn x) β := by
   induction N generalizing α with
-  | zero => simp [outputStateProbFrom, stateProbFrom]
+  | zero => simp [blockStateProb, stateProbFrom]
   | succ N ih =>
     rw [sum_block_cons]
     simp only [UnifilarSource.ofFn_block_cons]
     rw [List.ofFn_succ]
-    simp only [outputStateProbFrom, stateProbFrom]
+    simp only [blockStateProb, stateProbFrom]
     calc ∑ j : Y, ∑ y : Fin N → Y, ∑ γ, ch.prob α (x 0) γ j *
-          ch.outputStateProbFrom γ (List.ofFn fun i ↦ x i.succ) (List.ofFn y) β
+          ch.blockStateProb γ (List.ofFn fun i ↦ x i.succ) (List.ofFn y) β
         = ∑ j : Y, ∑ γ, ch.prob α (x 0) γ j * ∑ y : Fin N → Y,
-          ch.outputStateProbFrom γ (List.ofFn fun i ↦ x i.succ) (List.ofFn y) β := by
+          ch.blockStateProb γ (List.ofFn fun i ↦ x i.succ) (List.ofFn y) β := by
           refine sum_congr rfl fun j _ ↦ ?_
           rw [Finset.sum_comm]
           simp_rw [mul_sum]
@@ -275,9 +274,9 @@ theorem mutualInfo_append_ge [Fintype X] {N n : ℕ} {P₁ : (Fin N → X) → �
     mul_nonneg (hP0 _) (sum_nonneg fun α _ ↦ mul_nonneg (hρ.1 α) (ch.blockProb_nonneg _ _ _))
   have hblock : ∀ (α : Q) (x₁ : Fin N → X) (x₂ : Fin n → X) (y₁ : Fin N → Y) (y₂ : Fin n → Y),
       ch.blockProb α (Fin.append x₁ x₂) (Fin.append y₁ y₂) =
-        ∑ β, ch.outputStateProbFrom α (List.ofFn x₁) (List.ofFn y₁) β * ch.blockProb β x₂ y₂ :=
+        ∑ β, ch.blockStateProb α (List.ofFn x₁) (List.ofFn y₁) β * ch.blockProb β x₂ y₂ :=
     fun α x₁ x₂ y₁ y₂ ↦ by
-      rw [blockProb, List.ofFn_fin_append, List.ofFn_fin_append, outputProbFrom_append]
+      rw [blockProb, List.ofFn_fin_append, List.ofFn_fin_append, outputProbFrom_ofFn_append]
       rfl
   have hsumy : ∀ (α : Q) (x₁ : Fin N → X) (x₂ : Fin n → X) (y₁ : Fin N → Y),
       ∑ y₂ : Fin n → Y, ch.blockProb α (Fin.append x₁ x₂) (Fin.append y₁ y₂) =
@@ -285,7 +284,7 @@ theorem mutualInfo_append_ge [Fintype X] {N n : ℕ} {P₁ : (Fin N → X) → �
     simp_rw [hblock]
     rw [Finset.sum_comm]
     simp_rw [← mul_sum, ch.sum_blockProb]
-    have := ch.outputProbFrom_append α x₁ y₁ [] []
+    have := ch.outputProbFrom_ofFn_append α x₁ y₁ [] []
     simp only [List.append_nil, outputProbFrom] at this
     exact this.symm
   -- the law of the state of the channel after the first block
@@ -301,7 +300,7 @@ theorem mutualInfo_append_ge [Fintype X] {N n : ℕ} {P₁ : (Fin N → X) → �
     have h : ∑ y₁ : Fin N → Y, ∑ α, ρ α * ch.blockProb α (Fin.append x₁ x₂) (Fin.append y₁ y₂) =
         ∑ β, σ x₁ β * ch.blockProb β x₂ y₂ := by
       calc ∑ y₁ : Fin N → Y, ∑ α, ρ α * ch.blockProb α (Fin.append x₁ x₂) (Fin.append y₁ y₂)
-          = ∑ α, ρ α * ∑ β, (∑ y₁ : Fin N → Y, ch.outputStateProbFrom α (List.ofFn x₁)
+          = ∑ α, ρ α * ∑ β, (∑ y₁ : Fin N → Y, ch.blockStateProb α (List.ofFn x₁)
               (List.ofFn y₁) β) * ch.blockProb β x₂ y₂ := by
             rw [Finset.sum_comm]
             refine sum_congr rfl fun α _ ↦ ?_
@@ -309,7 +308,7 @@ theorem mutualInfo_append_ge [Fintype X] {N n : ℕ} {P₁ : (Fin N → X) → �
             simp_rw [hblock, sum_mul]
             rw [Finset.sum_comm]
         _ = ∑ β, σ x₁ β * ch.blockProb β x₂ y₂ := by
-            simp only [sum_outputStateProbFrom, hσ, sum_mul, mul_sum]
+            simp only [sum_blockStateProb, hσ, sum_mul, mul_sum]
             rw [Finset.sum_comm]
             exact sum_congr rfl fun β _ ↦ sum_congr rfl fun α _ ↦ by ring
     rw [← mul_sum, h, hP, sentLaw, mul_assoc]
@@ -376,16 +375,17 @@ section IndependentBlocks
 variable [DecidableEq X] {m : List X → ℝ}
 
 omit [DecidableEq X] in
-private theorem eq_zero_append (hm0 : ∀ l, 0 ≤ m l) (hms : ∀ l, ∑ a, m (l ++ [a]) = m l) {l : List X}
+private theorem eq_zero_append (hm0 : ∀ l, 0 ≤ m l) (hms : ∀ l, ∑ a, m (l ++ [a]) = m l)
+    {l : List X}
     (h : m l = 0) (a : X) : m (l ++ [a]) = 0 := by
   have := hms l
   rw [h] at this
   exact (sum_eq_zero_iff_of_nonneg fun a _ ↦ hm0 _).1 this a (mem_univ a)
 
-/-- **The source of independent blocks** of `N` letters: `m l` is the probability that a block begins
-with the letters `l`. The state is the sequence `l` of the letters of the present block already
-produced; the letter `a` has then the probability `m (l a) / m l` (in the states of probability
-zero, the letter is `x₀`). -/
+/-- **The source of independent blocks** of `N` letters: `m l` is the probability that a block
+begins with the letters `l`. The state is the sequence `l` of the letters of the present block
+already produced; the letter `a` has then the probability `m (l a) / m l` (in the states of
+probability zero, the letter is `x₀`). -/
 noncomputable def independentBlocks (m : List X → ℝ) (hm0 : ∀ l, 0 ≤ m l)
     (hms : ∀ l, ∑ a, m (l ++ [a]) = m l) (x₀ : X) {N : ℕ} (hN : 0 < N) :
     UnifilarSource {l : List X // l.length < N} X where

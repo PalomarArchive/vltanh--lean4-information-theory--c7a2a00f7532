@@ -2,6 +2,8 @@ module
 
 public import InformationTheory.Channels.Basic
 public import InformationTheory.Channels.HiddenMarkov
+public import InformationTheory.Channels.Indecomposable
+public import InformationTheory.Channels.IndecomposableBlocks
 public import InformationTheory.Channels.LargeNumbers
 public import InformationTheory.Entropy.Properties
 public import InformationTheory.Sources.FiniteState
@@ -23,8 +25,8 @@ From the joint law of the blocks come the entropies of the input `H(x)`, of the 
 the pair `H(x, y)`, the conditional entropy of the output when the input is known `H_x(y)`, the
 equivocation `H_y(x)` (the conditional entropy of the input when the output is known), and the
 rate of transmission `R = H(x) - H_y(x)`. Their values per symbol are the limits of the block
-values divided by `N`; they exist when `ν` is a stationary law of the pair, and do not depend on
-`ν` when the pair has a unique stationary law.
+values divided by `N`; they exist for every law `ν` of the pair, and do not depend on `ν` when the
+pair has a unique stationary law.
 
 The capacity of the channel, its initial state having the law `ρ`, is the least upper bound of the
 rates of transmission of all unifilar sources, each started with a stationary law of its states
@@ -35,25 +37,35 @@ stationary law for every irreducible source, and the capacity does not depend on
 ## Main definitions
 
 * `FiniteStateChannel.jointMatrix ch src`, `FiniteStateChannel.jointLaw ch src ν N`
+* `FiniteStateChannel.jointMatrixFS`, `FiniteStateChannel.jointLawFS`: the same for a finite-state
+  source with letters on its lines.
 * `FiniteStateChannel.indepLaw π ρ`: the law of a pair of independent states.
 * `FiniteStateChannel.inputEntropyRate`, `outputEntropyRate`, `jointEntropyRate`,
   `condOutputEntropyRate` (`H_x(y)`), `equivocationRate` (`H_y(x)`), `transmissionRate` (`R`): the
   values per symbol.
-* `FiniteStateChannel.IsCapacityFrom ch ρ C`
+* `FiniteStateChannel.IsCapacityFrom ch ρ C`, over the stationary unifilar sources;
+  `FiniteStateChannel.IsCapacityFromAll ch ρ C`, over all finite-state sources.
+* `FiniteStateChannel.HasNearCapacitySources ch ρ C`: `C` is approached by sources whose joint
+  process with the channel is ergodic.
 
 ## Main results
 
 * `FiniteStateChannel.marginalFst_jointLaw`: the inputs have the law of the source.
-* `FiniteStateChannel.tendsto_of_isStationary`: the block values divided by `N` converge for a
-  stationary law of the pair.
+* `FiniteStateChannel.tendsto_of_isProb`: the block values divided by `N` converge from every
+  initial law of the pair.
 * `FiniteStateChannel.tendsto_of_existsUnique_isStationary`: when the pair has a unique stationary
   law, the limits do not depend on the initial law.
 * `FiniteStateChannel.inputEntropyRate_eq`: `H(x)` is the entropy of the source.
-* `FiniteStateChannel.rates_eq_of_isStationary`: `H(x, y) = H(x) + H_x(y) = H(y) + H_y(x)` and
+* `FiniteStateChannel.rates_eq`: `H(x, y) = H(x) + H_x(y) = H(y) + H_y(x)` and
   `R = H(x) - H_y(x) = H(y) - H_x(y) = H(x) + H(y) - H(x, y)` per symbol.
-* `FiniteStateChannel.IsIndecomposable.existsUnique_isStationary`
-* `FiniteStateChannel.exists_isCapacityFrom`,
-  `FiniteStateChannel.IsIndecomposable.isCapacityFrom_iff`
+* `FiniteStateChannel.exists_isCapacityFrom`, `FiniteStateChannel.exists_isCapacityFromAll`
+* `FiniteStateChannel.IsIndecomposable.existsUnique_isStationary`,
+  `FiniteStateChannel.IsIndecomposable.isCapacityFrom_iff`,
+  `FiniteStateChannel.IsIndecomposable.isCapacityFromAll_iff`,
+  `FiniteStateChannel.IsIndecomposable.hasNearCapacitySources`: for an indecomposable channel, the
+  pair of states has one stationary law for every irreducible source, the capacity depends neither
+  on the initial law of the state nor on the class of sources, and it is approached by ergodic
+  sources.
 -/
 
 @[expose] public section
@@ -84,43 +96,6 @@ theorem mutualInfo_div_le_log_card {N : ℕ} {p : (Fin N → X) × (Fin N → Y)
   have h2 := entropy_le_mul_log_card (marginalFst_isProb hp)
   linarith
 
-/-- A hidden Markov source of letters `X` feeding the channel, as one hidden Markov kernel on the
-pairs of states: from `(s, α)` the pair `(x, y)` is emitted and the pair moves to `(s', β)` with
-probability `K s x s' p_{α,x}(β, y)`. -/
-noncomputable def feedKernel (ch : FiniteStateChannel Q X Y) (K : HMMKernel S X) :
-    HMMKernel (S × Q) (X × Y) where
-  prob z xy z' := K.prob z.1 xy.1 z'.1 * ch.prob z.2 xy.1 z'.2 xy.2
-  prob_nonneg z xy z' := mul_nonneg (K.prob_nonneg _ _ _) (ch.prob_nonneg _ _ _ _)
-  sum_prob z := by
-    rw [← K.sum_prob z.1]
-    simp only [Fintype.sum_prod_type]
-    refine sum_congr rfl fun x _ ↦ ?_
-    calc ∑ y : Y, ∑ s' : S, ∑ β : Q, K.prob z.1 x s' * ch.prob z.2 x β y
-        = ∑ s' : S, K.prob z.1 x s' * ∑ β : Q, ∑ y : Y, ch.prob z.2 x β y := by
-          rw [Finset.sum_comm]
-          refine sum_congr rfl fun s' _ ↦ ?_
-          rw [Finset.sum_comm, mul_sum]
-          exact sum_congr rfl fun β _ ↦ by rw [mul_sum]
-      _ = ∑ s', K.prob z.1 x s' := by simp [ch.sum_prob]
-
-theorem feedKernel_emitFrom (ch : FiniteStateChannel Q X Y) (K : HMMKernel S X) (z : S × Q)
-    {N : ℕ} (x : Fin N → X) (y : Fin N → Y) :
-    (ch.feedKernel K).emitFrom z (List.ofFn fun k ↦ (x k, y k)) =
-      K.emitFrom z.1 (List.ofFn x) * ch.blockProb z.2 x y := by
-  induction N generalizing z with
-  | zero => simp [HMMKernel.emitFrom, blockProb, outputProbFrom]
-  | succ N ih =>
-    have hx : x = Fin.cons (x 0) (Fin.tail x) := (Fin.cons_self_tail x).symm
-    have hy : y = Fin.cons (y 0) (Fin.tail y) := (Fin.cons_self_tail y).symm
-    rw [hx, hy, blockProb_cons]
-    simp only [List.ofFn_succ, Fin.cons_zero, Fin.cons_succ, HMMKernel.emitFrom,
-      Fintype.sum_prod_type, sum_mul, mul_sum]
-    conv_rhs => rw [Finset.sum_comm]
-    refine sum_congr rfl fun s' _ ↦ sum_congr rfl fun β _ ↦ ?_
-    rw [show (List.ofFn fun i ↦ (Fin.tail x i, Fin.tail y i)) =
-      List.ofFn fun k ↦ (Fin.tail x k, Fin.tail y k) from rfl, ih (s', β) (Fin.tail x) (Fin.tail y)]
-    simp only [feedKernel]
-    ring
 /-- The joint law of the first `N` inputs and outputs when the source `src` feeds the channel `ch`,
 the pair (state of the source, state of the channel) having the initial law `ν`. -/
 noncomputable def jointLaw (ch : FiniteStateChannel Q X Y) (src : UnifilarSource S X)
@@ -487,20 +462,6 @@ theorem tendsto_of_existsUnique_isStationary {ν₀ : S × Q → ℝ}
   rw [r1, r2, r3, r4, r5, r6]
   exact ⟨u1, u2, u3, u4, u5, u6⟩
 
-/-- When the channel is indecomposable, the pair (state of the source, state of the channel) has a
-unique stationary law for every irreducible source: from two states of the channel, the same
-inputs lead to laws of the state that merge, so the chain of pairs has one closed class. -/
-theorem IsIndecomposable.existsUnique_isStationary [Nonempty S] [Nonempty Q]
-    (hch : ch.IsIndecomposable) (hirr : src.stateMatrix.IsIrreducible) :
-    ∃! ν, MarkovChain.IsStationary (ch.jointMatrix src) ν := by
-  sorry
-
-/-- The capacity of an indecomposable channel does not depend on the initial law of its state. -/
-theorem IsIndecomposable.isCapacityFrom_iff (hch : ch.IsIndecomposable) {ρ ρ' : Q → ℝ}
-    (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1) (hρ' : (∀ α, 0 ≤ ρ' α) ∧ ∑ α, ρ' α = 1) {C : ℝ} :
-    ch.IsCapacityFrom ρ C ↔ ch.IsCapacityFrom ρ' C := by
-  sorry
-
 section FiniteStateSource
 
 variable {S E Q X Y : Type*} [Fintype S] [Fintype E] [Fintype Q] [Fintype X] [Fintype Y]
@@ -558,6 +519,16 @@ theorem jointLawFS_isProb (ch : FiniteStateChannel Q X Y) (F : FiniteStateSource
   rw [jointLawFS_eq_pairLaw]
   refine HMMKernel.pairLaw_isProb _ ⟨fun z ↦ mul_nonneg (hμ.1 _) (hρ.1 _), ?_⟩ N
   simp [Fintype.sum_prod_type, ← mul_sum, hρ.2, hμ.2]
+
+omit [DecidableEq X] in
+/-- The chain of pairs of states when a unifilar source feeds the channel is that of the source seen
+as a finite-state source. -/
+theorem jointMatrixFS_toFiniteStateSource [DecidableEq Q] (ch : FiniteStateChannel Q X Y)
+    (src : UnifilarSource S X) : ch.jointMatrixFS src.toFiniteStateSource = ch.jointMatrix src := by
+  funext z z'
+  rw [jointMatrixFS, jointMatrix, sum_filter, sum_filter, Fintype.sum_prod_type,
+    sum_eq_single z.1 (fun u _ hu ↦ by simp [UnifilarSource.toFiniteStateSource, hu]) (by simp)]
+  simp [UnifilarSource.toFiniteStateSource]
 
 end FiniteStateSource
 
@@ -639,19 +610,225 @@ theorem exists_isCapacityFromAll [Nonempty X] {ρ : Q → ℝ} (hρ : (∀ α, 0
     div_nonneg (mutualInfo_nonneg (hp N)) (Nat.cast_nonneg _))
     (Eventually.of_forall fun N ↦ mutualInfo_div_le_log_card (hp N))
 
+section Indecomposable
+
+variable {S : Type*} [Fintype S] [DecidableEq S]
+
+omit [DecidableEq X] in
+/-- When the channel is indecomposable and the source has at most one stationary law, the pair
+(state of the source, state of the channel) has a unique stationary law. -/
+theorem IsIndecomposable.existsUnique_isStationary_of_unique [Nonempty S] [Nonempty Q]
+    (hch : ch.IsIndecomposable) (src : UnifilarSource S X)
+    (huniq : ∀ π π', MarkovChain.IsStationary src.stateMatrix π →
+      MarkovChain.IsStationary src.stateMatrix π' → π = π') :
+    ∃! ν, MarkovChain.IsStationary (ch.jointMatrix src) ν := by
+  classical
+  rw [← jointMatrixFS_toFiniteStateSource, ← feedKernel_hmmKernel_stateMatrix]
+  obtain ⟨ν, hν⟩ := MarkovChain.exists_isStationary
+    (ch.feedKernel src.toFiniteStateSource.hmmKernel).stateMatrix_mem_rowStochastic
+  refine ⟨ν, hν, fun ν' hν' ↦ hch.eq_of_isStationary_feedKernel _ (fun π π' hπ hπ' ↦ ?_) hν' hν⟩
+  rw [FiniteStateSource.hmmKernel_stateMatrix, UnifilarSource.toFiniteStateSource_stateMatrix]
+    at hπ hπ'
+  exact huniq π π' hπ hπ'
+
+omit [DecidableEq X] in
+/-- When the channel is indecomposable, the pair (state of the source, state of the channel) has a
+unique stationary law for every irreducible source: from two states of the channel, the same
+inputs lead to laws of the state that merge, so the chain of pairs has one closed class. -/
+theorem IsIndecomposable.existsUnique_isStationary (src : UnifilarSource S X) [Nonempty S]
+    [Nonempty Q] (hch : ch.IsIndecomposable) (hirr : src.stateMatrix.IsIrreducible) :
+    ∃! ν, MarkovChain.IsStationary (ch.jointMatrix src) ν :=
+  IsIndecomposable.existsUnique_isStationary_of_unique ch hch src fun _ _ hπ hπ' ↦
+    hπ.eq_of_isIrreducible src.stateMatrix_mem_rowStochastic hirr hπ'
+
+omit [DecidableEq X] in
+/-- The rates of transmission of a source from two laws of the initial state of an indecomposable
+channel have the same limit. -/
+private theorem IsIndecomposable.tendsto_congr (hch : ch.IsIndecomposable)
+    (src : UnifilarSource S X)
+    {π : S → ℝ} (hπ : (∀ s, 0 ≤ π s) ∧ ∑ s, π s = 1) {ρ ρ' : Q → ℝ}
+    (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1) (hρ' : (∀ α, 0 ≤ ρ' α) ∧ ∑ α, ρ' α = 1) {R : ℝ}
+    (hR : Tendsto (fun N : ℕ ↦ mutualInfo (ch.jointLaw src (indepLaw π ρ) N) / N) atTop (𝓝 R)) :
+    Tendsto (fun N : ℕ ↦ mutualInfo (ch.jointLaw src (indepLaw π ρ') N) / N) atTop (𝓝 R) := by
+  classical
+  have hprob : ∀ σ : Q → ℝ, (∀ α, 0 ≤ σ α) ∧ ∑ α, σ α = 1 →
+      (∀ z, 0 ≤ indepLaw π σ z) ∧ ∑ z, indepLaw π σ z = 1 := fun σ hσ ↦
+    ⟨fun z ↦ mul_nonneg (hπ.1 _) (hσ.1 _), by
+      simp [indepLaw, Fintype.sum_prod_type, ← mul_sum, hσ.2, hπ.2]⟩
+  have hpair : ∀ (σ : Q → ℝ) (N : ℕ), ch.jointLaw src (indepLaw π σ) N =
+      (ch.feedKernel src.toFiniteStateSource.hmmKernel).pairLaw (indepLaw π σ) N := fun σ N ↦ by
+    rw [← jointLawFS_eq_pairLaw, jointLawFS_toFiniteStateSource]
+  have h0 : Tendsto (fun N : ℕ ↦ mutualInfo (ch.jointLaw src (indepLaw π ρ') N) / N -
+      mutualInfo (ch.jointLaw src (indepLaw π ρ) N) / N) atTop (𝓝 0) := by
+    rw [Metric.tendsto_atTop]
+    intro ε hε
+    obtain ⟨N₀, hN₀⟩ := hch.exists_abs_mutualInfo_sub_le src.toFiniteStateSource.hmmKernel
+      (half_pos hε)
+    refine ⟨max N₀ 1, fun N hN ↦ ?_⟩
+    have hN1 : (0 : ℝ) < N := by exact_mod_cast lt_of_lt_of_le one_pos ((le_max_right _ _).trans hN)
+    have h := hN₀ N ((le_max_left _ _).trans hN) _ _ (hprob ρ' hρ') (hprob ρ hρ) fun s ↦ by
+      simp [indepLaw, ← mul_sum, hρ.2, hρ'.2]
+    rw [← hpair, ← hpair] at h
+    rw [Real.dist_eq, sub_zero, ← sub_div, abs_div, abs_of_pos hN1, div_lt_iff₀ hN1]
+    exact lt_of_le_of_lt h (mul_lt_mul_of_pos_right (half_lt_self hε) hN1)
+  simpa using h0.add hR
+
+omit [DecidableEq X] in
+/-- The capacity of an indecomposable channel does not depend on the initial law of its state: from
+two initial laws, every source has the same rate of transmission. -/
+theorem IsIndecomposable.isCapacityFrom_iff (hch : ch.IsIndecomposable) {ρ ρ' : Q → ℝ}
+    (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1) (hρ' : (∀ α, 0 ≤ ρ' α) ∧ ∑ α, ρ' α = 1) {C : ℝ} :
+    ch.IsCapacityFrom ρ C ↔ ch.IsCapacityFrom ρ' C := by
+  have h : {R | ∃ (n : ℕ) (src : UnifilarSource (Fin n) X) (π : Fin n → ℝ),
+      MarkovChain.IsStationary src.stateMatrix π ∧
+        Tendsto (fun N : ℕ ↦ mutualInfo (ch.jointLaw src (indepLaw π ρ) N) / N) atTop (𝓝 R)} =
+      {R | ∃ (n : ℕ) (src : UnifilarSource (Fin n) X) (π : Fin n → ℝ),
+        MarkovChain.IsStationary src.stateMatrix π ∧
+          Tendsto (fun N : ℕ ↦ mutualInfo (ch.jointLaw src (indepLaw π ρ') N) / N) atTop
+            (𝓝 R)} := by
+    ext R
+    constructor
+    · rintro ⟨n, src, π, hπ, hR⟩
+      exact ⟨n, src, π, hπ, IsIndecomposable.tendsto_congr ch hch src ⟨hπ.1, hπ.2.1⟩ hρ hρ' hR⟩
+    · rintro ⟨n, src, π, hπ, hR⟩
+      exact ⟨n, src, π, hπ, IsIndecomposable.tendsto_congr ch hch src ⟨hπ.1, hπ.2.1⟩ hρ' hρ hR⟩
+  simp only [IsCapacityFrom, h]
+
+/-- A finite-state source, from any initial law, is replaced by a unifilar source of independent
+blocks, every state of which leads to one state `s₀`: its rate of transmission from `s₀` has a
+limit, as close as desired to the upper limit of the rates of the given source. -/
+private theorem IsIndecomposable.exists_unifilar_rate (hch : ch.IsIndecomposable) {ρ : Q → ℝ}
+    (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1) {E : Type*} [Fintype E] (F : FiniteStateSource S E X)
+    {μ : S → ℝ} (hμ : (∀ s, 0 ≤ μ s) ∧ ∑ s, μ s = 1) {δ : ℝ} (hδ : 0 < δ) :
+    ∃ (n : ℕ) (src : UnifilarSource (Fin n) X) (s₀ : Fin n) (R : ℝ),
+      (∀ s, ∃ k, 0 < (src.stateMatrix ^ k) s s₀) ∧
+        limsup (fun N : ℕ ↦ mutualInfo (ch.jointLawFS F μ ρ N) / N) atTop - δ ≤ R ∧
+          Tendsto (fun N : ℕ ↦ mutualInfo (ch.jointLaw src (indepLaw (Pi.single s₀ 1) ρ) N) / N)
+            atTop (𝓝 R) := by
+  set Rs := limsup (fun N : ℕ ↦ mutualInfo (ch.jointLawFS F μ ρ N) / N) atTop with hRs
+  have hp := fun N ↦ ch.jointLawFS_isProb F hμ hρ N
+  have hfreq : ∃ᶠ N : ℕ in atTop, Rs - δ / 2 < mutualInfo (ch.jointLawFS F μ ρ N) / N :=
+    frequently_lt_of_lt_limsup (isCoboundedUnder_le_of_le atTop fun N ↦
+      div_nonneg (mutualInfo_nonneg (hp N)) (Nat.cast_nonneg _)) (by rw [← hRs]; linarith)
+  obtain ⟨n, src, s₀, N, hs₀, hN, hge⟩ := hch.exists_independentBlocks_ge F.hmmKernel hμ hρ
+    (R := Rs - δ / 2) (hfreq.mono fun N hN ↦ by
+      rw [jointLawFS_eq_pairLaw] at hN
+      exact hN.le) (half_pos hδ)
+  have hν : (∀ z, 0 ≤ indepLaw (Pi.single s₀ 1 : Fin n → ℝ) ρ z) ∧
+      ∑ z, indepLaw (Pi.single s₀ 1 : Fin n → ℝ) ρ z = 1 := by
+    refine ⟨fun z ↦ mul_nonneg ?_ (hρ.1 _), by
+      simp [indepLaw, Fintype.sum_prod_type, ← mul_sum, hρ.2]⟩
+    by_cases h : z.1 = s₀ <;> simp [h]
+  have hlim := (ch.tendsto_of_isProb src hν).2.2.2.2.2
+  refine ⟨n, src, s₀, _, hs₀, ?_, hlim⟩
+  have hmul : Tendsto (fun b : ℕ ↦ b * N) atTop atTop :=
+    tendsto_atTop_mono (fun b ↦ Nat.le_mul_of_pos_right b hN) tendsto_id
+  refine ge_of_tendsto (hlim.comp hmul) ((eventually_gt_atTop 0).mono fun b hb ↦ ?_)
+  have hlaw : ch.jointLaw src (indepLaw (Pi.single s₀ 1) ρ) (b * N) = fun xy ↦
+      src.probFrom s₀ (List.ofFn xy.1) * ∑ α, ρ α * ch.blockProb α xy.1 xy.2 := by
+    funext xy
+    simp only [jointLaw, indepLaw, Fintype.sum_prod_type]
+    rw [sum_eq_single s₀ (fun s _ hs ↦ by simp [hs]) (by simp), mul_sum]
+    exact sum_congr rfl fun α _ ↦ by simp; ring
+  have h := hge ρ hρ b
+  have hbN : (0 : ℝ) < (b * N : ℕ) := by exact_mod_cast Nat.mul_pos hb hN
+  simp only [Function.comp_apply]
+  rw [hlaw, le_div_iff₀ hbN]
+  push_cast
+  linarith
+
 /-- **The two capacities of an indecomposable channel agree**: the maximum of the rate over all
 finite-state sources from any initial law is the maximum over the unifilar sources started with a
-stationary law. -/
+stationary law. Proof: a source of rate above `R` along some lengths, from its initial law, is
+replaced by the source of independent blocks of `N` letters, for a large `N`, each with the law of
+the first `N` letters of the given source. It is unifilar, its rate is above `R - δ`, and its chain
+of pairs of states has one stationary law, so that the rate is the same from its stationary law. -/
 theorem IsIndecomposable.isCapacityFromAll_iff (hch : ch.IsIndecomposable) {ρ : Q → ℝ}
     (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1) {C : ℝ} :
     ch.IsCapacityFromAll ρ C ↔ ch.IsCapacityFrom ρ C := by
-  sorry
+  have : Nonempty Q := by
+    by_contra h
+    rw [not_nonempty_iff] at h
+    simpa using hρ.2
+  have h : upperBounds {R | ∃ (n m : ℕ) (F : FiniteStateSource (Fin n) (Fin m) X) (μ : Fin n → ℝ),
+      ((∀ s, 0 ≤ μ s) ∧ ∑ s, μ s = 1) ∧
+        R = limsup (fun N : ℕ ↦ mutualInfo (ch.jointLawFS F μ ρ N) / N) atTop} =
+      upperBounds {R | ∃ (n : ℕ) (src : UnifilarSource (Fin n) X) (π : Fin n → ℝ),
+        MarkovChain.IsStationary src.stateMatrix π ∧
+          Tendsto (fun N : ℕ ↦ mutualInfo (ch.jointLaw src (indepLaw π ρ) N) / N) atTop
+            (𝓝 R)} := by
+    ext B
+    constructor
+    · rintro hB R ⟨n, src, π, hπ, hR⟩
+      have h := hB (ch.limsup_mem_ratesAll src.toFiniteStateSource ⟨hπ.1, hπ.2.1⟩ ρ)
+      simp only [jointLawFS_toFiniteStateSource] at h
+      rwa [hR.limsup_eq] at h
+    · rintro hB R ⟨n, m, F, μ, hμ, rfl⟩
+      refine le_of_forall_pos_le_add fun δ hδ ↦ ?_
+      obtain ⟨n', src, s₀, R', hs₀, hRR', hR'⟩ :=
+        IsIndecomposable.exists_unifilar_rate ch hch hρ F hμ hδ
+      have : Nonempty (Fin n') := ⟨s₀⟩
+      have huniq : ∀ π π', MarkovChain.IsStationary src.stateMatrix π →
+          MarkovChain.IsStationary src.stateMatrix π' → π = π' := fun π π' hπ hπ' ↦
+        hπ.eq_of_forall_exists_pow_pos src.stateMatrix_mem_rowStochastic hs₀ hπ'
+      obtain ⟨π, hπ⟩ := MarkovChain.exists_isStationary src.stateMatrix_mem_rowStochastic
+      obtain ⟨ν₀, hν₀, hν₀u⟩ :=
+        IsIndecomposable.existsUnique_isStationary_of_unique ch hch src huniq
+      have hlim : ∀ σ : Fin n' → ℝ, (∀ s, 0 ≤ σ s) ∧ ∑ s, σ s = 1 →
+          Tendsto (fun N : ℕ ↦ mutualInfo (ch.jointLaw src (indepLaw σ ρ) N) / N) atTop
+            (𝓝 (ch.transmissionRate src ν₀)) := fun σ hσ ↦
+        (ch.tendsto_of_existsUnique_isStationary src hν₀ hν₀u (ν := indepLaw σ ρ)
+          ⟨fun z ↦ mul_nonneg (hσ.1 _) (hρ.1 _), by
+            simp [indepLaw, Fintype.sum_prod_type, ← mul_sum, hρ.2, hσ.2]⟩).2.2.2.2.2
+      have h1 := tendsto_nhds_unique hR' (hlim (Pi.single s₀ 1) ⟨fun s ↦ by
+        by_cases h : s = s₀ <;> simp [h], by simp⟩)
+      have h2 := hB ⟨n', src, π, hπ, h1 ▸ hlim π ⟨hπ.1, hπ.2.1⟩⟩
+      linarith
+  simp only [IsCapacityFromAll, IsCapacityFrom, IsLUB, h]
 
-/-- **The capacity of an indecomposable channel is approached by ergodic sources.** -/
+/-- **The capacity of an indecomposable channel is approached by ergodic sources**: the sources of
+independent long blocks, whose states all lead to the start of a block. -/
 theorem IsIndecomposable.hasNearCapacitySources (hch : ch.IsIndecomposable) {ρ : Q → ℝ}
     (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1) {C : ℝ} (hC : ch.IsCapacityFromAll ρ C) :
     ch.HasNearCapacitySources ρ C := by
-  sorry
+  intro δ hδ
+  obtain ⟨R, ⟨n, m, F, μ, hμ, rfl⟩, hR⟩ : ∃ R ∈ {R | ∃ (n m : ℕ)
+      (F : FiniteStateSource (Fin n) (Fin m) X) (μ : Fin n → ℝ),
+        ((∀ s, 0 ≤ μ s) ∧ ∑ s, μ s = 1) ∧
+          R = limsup (fun N : ℕ ↦ mutualInfo (ch.jointLawFS F μ ρ N) / N) atTop},
+      C - δ / 2 < R := by
+    by_contra! h
+    have := hC.2 h
+    linarith
+  obtain ⟨n', src, s₀, R', hs₀, hRR', hR'⟩ :=
+    IsIndecomposable.exists_unifilar_rate ch hch hρ F hμ (half_pos hδ)
+  -- the lines of the source are numbered
+  let eE := Fintype.equivFin (Fin n' × X)
+  set G := src.toFiniteStateSource.relabel (Equiv.refl (Fin n')) eE with hG
+  have hGm : G.stateMatrix = src.stateMatrix := by
+    rw [← UnifilarSource.toFiniteStateSource_stateMatrix]
+    funext s t
+    simp only [FiniteStateSource.stateMatrix, sum_filter]
+    rw [← eE.sum_comp]
+    simp [hG, FiniteStateSource.relabel]
+  have hsingle : (∀ s, 0 ≤ (Pi.single s₀ 1 : Fin n' → ℝ) s) ∧
+      ∑ s, (Pi.single s₀ 1 : Fin n' → ℝ) s = 1 :=
+    ⟨fun s ↦ by by_cases h : s = s₀ <;> simp [h], by simp⟩
+  refine ⟨n', _, G, Pi.single s₀ 1, R', hsingle, ?_, ?_, by linarith⟩
+  · rw [← feedKernel_hmmKernel_stateMatrix]
+    refine HMMKernel.hasOneReachableClass_of_unique _ (fun ν ν' hν hν' ↦
+      hch.eq_of_isStationary_feedKernel _ (fun π π' hπ hπ' ↦ ?_) hν hν')
+      ⟨fun z ↦ mul_nonneg (hsingle.1 _) (hρ.1 _), by
+        simp [indepLaw, Fintype.sum_prod_type, ← mul_sum, hρ.2]⟩
+    rw [FiniteStateSource.hmmKernel_stateMatrix, hGm] at hπ hπ'
+    exact hπ.eq_of_forall_exists_pow_pos src.stateMatrix_mem_rowStochastic hs₀ hπ'
+  · have h : ∀ N : ℕ, ch.jointLawFS G (Pi.single s₀ 1) ρ N =
+        ch.jointLaw src (indepLaw (Pi.single s₀ 1) ρ) N := fun N ↦ by
+      rw [← jointLawFS_toFiniteStateSource]
+      exact ch.jointLawFS_relabel src.toFiniteStateSource (Equiv.refl _) eE (Pi.single s₀ 1) ρ N
+    simpa only [h] using hR'
+
+end Indecomposable
 
 end FiniteStateChannel
 

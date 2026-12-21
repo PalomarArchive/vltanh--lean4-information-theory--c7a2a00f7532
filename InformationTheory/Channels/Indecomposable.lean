@@ -62,8 +62,8 @@ private theorem eq_zero_of_forall_exists_pow_pos (hP : P ∈ Matrix.rowStochasti
 
 /-- **A chain in which every state leads to `s₀` has at most one stationary law.** Proof: for the
 difference `d` of two stationary laws, `|d| ≤ |d| P` with equal sums, so `|d| + d` and `|d| - d` are
-invariant; one of them vanishes at `s₀`, hence everywhere, and `d`, of constant sign and of sum zero,
-is zero. -/
+invariant; one of them vanishes at `s₀`, hence everywhere, and `d`, of constant sign and of sum
+zero, is zero. -/
 theorem IsStationary.eq_of_forall_exists_pow_pos (hP : P ∈ Matrix.rowStochastic ℝ S) {s₀ : S}
     (h : ∀ s, ∃ k, 0 < (P ^ k) s s₀) {π π' : S → ℝ} (hπ : IsStationary P π)
     (hπ' : IsStationary P π') : π = π' := by
@@ -99,7 +99,8 @@ theorem IsStationary.eq_of_forall_exists_pow_pos (hP : P ∈ Matrix.rowStochasti
         have := hz s
         simp only [Pi.add_apply, ha] at this
         linarith [abs_nonneg (d s)]
-      have := (sum_eq_zero_iff_of_nonneg fun s _ ↦ hneg s).1 (by rw [sum_neg_distrib, hd0, neg_zero])
+      have := (sum_eq_zero_iff_of_nonneg fun s _ ↦ hneg s).1
+        (by rw [sum_neg_distrib, hd0, neg_zero])
       exact fun s ↦ neg_eq_zero.1 (this s (mem_univ s))
     · have hz := eq_zero_of_forall_exists_pow_pos hP h
         (fun s ↦ by simpa [ha] using sub_nonneg.2 (le_abs_self (d s))) hminus h0
@@ -359,8 +360,8 @@ theorem IsIndecomposable.exists_sum_abs_vecMul_sub_le {ch : FiniteStateChannel Q
           Fintype.card Q * ε / (Fintype.card Q + 1) by field_simp, div_le_iff₀ (by positivity)]
         nlinarith
 
-/-- **An indecomposable channel fed by a source with at most one stationary law**: the pair (state of
-the source, state of the channel) has at most one stationary law. -/
+/-- **An indecomposable channel fed by a source with at most one stationary law**: the pair (state
+of the source, state of the channel) has at most one stationary law. -/
 theorem IsIndecomposable.eq_of_isStationary_feedKernel {ch : FiniteStateChannel Q X Y}
     (hch : ch.IsIndecomposable) (K : HMMKernel S X)
     (huniq : ∀ π π', MarkovChain.IsStationary K.stateMatrix π →
