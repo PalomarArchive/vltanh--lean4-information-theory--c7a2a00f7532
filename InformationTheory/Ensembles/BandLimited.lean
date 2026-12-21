@@ -43,6 +43,17 @@ def IsBandLimitedEnsemble (W : ℝ) (μ : Measure (ℝ → ℝ)) : Prop :=
 theorem IsStationaryEnsemble.isStationarySequence_samplesAt {W : ℝ} (hW : 0 < W)
     {μ : Measure (ℝ → ℝ)} (hμ : IsStationaryEnsemble μ) :
     IsStationarySequence (samplesAt W) μ := by
-  sorry
+  have hR : Measurable fun (f : ℝ → ℝ) (k : ℤ) ↦ samplesAt W k f :=
+    Measurable.of_eval fun k ↦ measurable_pi_apply _
+  have hS : Measurable sampleShift := Measurable.of_eval fun k ↦ measurable_pi_apply _
+  refine ⟨hS, ?_⟩
+  rw [sampleLaw, Measure.map_map hS hR]
+  conv_rhs => rw [← hμ (1 / (2 * W)), Measure.map_map hR (measurable_timeShift _)]
+  congr 1
+  ext f k
+  simp only [Function.comp_apply, sampleShift, samplesAt, timeShift]
+  congr 1
+  push_cast
+  ring
 
 end InformationTheory
