@@ -228,6 +228,15 @@ theorem hasDiffEntropyRate_filterSeq_triangle (hW : 0 < W) (ha : 0 < a) {X : ℤ
       rw [abs_mul, abs_of_pos (by positivity : 0 < 2 * W)]; field_simp
     rw [h1, triangleGain, h4, max_eq_left (by linarith), Complex.norm_real,
       norm_of_nonneg (by linarith)]
+  have hne : ∀ᵐ ν ∂(volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))),
+      freqResponse (fun j ↦ (filterCoeff W (fun f ↦ (triangleGain W f : ℂ)) j).re) ν ≠ 0 := by
+    filter_upwards [hfr, ae_restrict_mem measurableSet_Ioc,
+      ae_restrict_of_ae (Measure.ae_ne volume (1 / 2 : ℝ))] with ν h1 h2 h3
+    have h4 : |ν| < 1 / 2 := abs_lt.2 ⟨by linarith [h2.1], h2.2.lt_of_ne h3⟩
+    have h5 : |2 * W * ν| / W = 2 * |ν| := by
+      rw [abs_mul, abs_of_pos (by positivity : 0 < 2 * W)]; field_simp
+    rw [h1, triangleGain, h5, max_eq_left (by linarith)]
+    exact_mod_cast (by linarith : 0 < 1 - 2 * |ν|).ne'
   have hmain := HasDiffEntropyRate.filterSeq hH hX
     (isStationarySequence_of_iIndepFun hX hind fun k ↦ (hlaw k).map_eq)
     (by
@@ -239,7 +248,7 @@ theorem hasDiffEntropyRate_filterSeq_triangle (hW : 0 < W) (ha : 0 < a) {X : ℤ
         (h1.mono fun ω hω ↦ ?_)
       rw [norm_of_nonneg (sq_nonneg _)]
       exact sq_le_sq' hω.1 hω.2)
-    hp (integrable_negMulLog_prod_uniformDensity ha) hsum (hli.congr_ae hae) hq hqint
+    hp (integrable_negMulLog_prod_uniformDensity ha) hsum (hli.congr_ae hae) hne hq hqint
   rwa [← intervalIntegral.integral_congr_ae_restrict hae, hlv, ← sub_eq_add_neg] at hmain
 
 end Rate
