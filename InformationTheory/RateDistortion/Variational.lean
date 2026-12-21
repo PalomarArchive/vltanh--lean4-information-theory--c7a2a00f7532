@@ -38,6 +38,7 @@ everywhere.
 
 * `InformationTheory.rateLagrangian_eq_klDiv_add_gibbsValue`
 * `InformationTheory.exists_gibbs_form_of_isMinOn`: any source law.
+* `InformationTheory.rateLagrangian_gibbsSystem_le_of_dual`: the conditions are sufficient.
 * `InformationTheory.exists_posterior_density_of_isMinOn`: a source with a density.
 * `InformationTheory.posterior_density_eq_const_of_isMinOn`: a distance depending on the
   difference.
@@ -144,6 +145,72 @@ theorem gibbsValue_add_dirac (hρ : Measurable (Function.uncurry ρ)) (hρ₀ : 
       (gibbsNorm_le_one hρ hρ₀ hs r' x))) (log_nonneg (by
         have := mul_pos hτ (hu x); linarith)), hlog, ENNReal.ofReal_add
     (neg_nonneg.2 (log_nonpos (hZ x).le (hZ1 x))) (log_nonneg (by linarith))]
+
+/-- **The conditions of a minimizer are sufficient.** Let `B` be a positive function with
+`B(x) ∫ e^{-s ρ(x, y)} q(dy) = 1` for `μ`-almost every `x` and `∫ B(x) e^{-s ρ(x, y)} μ(dx) ≤ 1` for
+every `y`. Then the system `κ_q` minimizes the Lagrangian. Proof: for every output law `q'`,
+`-log Z_q + 1 ≤ -log Z_{q'} + B Z_{q'}`, and the average of `B Z_{q'}` is at most `1`. -/
+theorem rateLagrangian_gibbsSystem_le_of_dual (hρ : Measurable (Function.uncurry ρ))
+    (hρ₀ : ∀ x y, 0 ≤ ρ x y) (hs : 0 < s) (q : Measure β) [IsProbabilityMeasure q] {B : α → ℝ}
+    (hB : Measurable B) (hB0 : ∀ x, 0 < B x) (h₁ : ∀ᵐ x ∂μ, B x * gibbsNorm ρ s q x = 1)
+    (h₂ : ∀ y, ∫⁻ x, ENNReal.ofReal (B x * exp (-s * ρ x y)) ∂μ ≤ 1) (κ' : Kernel α β)
+    [IsMarkovKernel κ'] :
+    rateLagrangian μ ρ s (gibbsSystem ρ s q) ≤ rateLagrangian μ ρ s κ' := by
+  set q' := κ' ∘ₘ μ with hq'
+  have hq'p : IsProbabilityMeasure q' := by rw [hq']; infer_instance
+  have hZ := gibbsNorm_pos hρ hρ₀ hs q
+  have hZ' := gibbsNorm_pos hρ hρ₀ hs q'
+  have hZm := measurable_gibbsNorm (s := s) hρ q
+  have hZm' := measurable_gibbsNorm (s := s) hρ q'
+  have hE : Measurable fun z : α × β ↦ ENNReal.ofReal (B z.1 * exp (-s * ρ z.1 z.2)) :=
+    ((hB.comp measurable_fst).mul (measurable_exp_neg_mul hρ)).ennreal_ofReal
+  -- the average of `B Z_{q'}`
+  have hBZ : ∫⁻ x, ENNReal.ofReal (B x * gibbsNorm ρ s q' x) ∂μ ≤ 1 := by
+    calc ∫⁻ x, ENNReal.ofReal (B x * gibbsNorm ρ s q' x) ∂μ
+        = ∫⁻ x, ∫⁻ y, ENNReal.ofReal (B x * exp (-s * ρ x y)) ∂q' ∂μ := by
+          refine lintegral_congr fun x ↦ ?_
+          rw [gibbsNorm, ← integral_const_mul, ofReal_integral_eq_lintegral_ofReal
+            ((integrable_exp_neg_mul hρ hρ₀ hs q' x).const_mul _)
+            (Filter.Eventually.of_forall fun y ↦ mul_nonneg (hB0 x).le (exp_pos _).le)]
+      _ = ∫⁻ y, ∫⁻ x, ENNReal.ofReal (B x * exp (-s * ρ x y)) ∂μ ∂q' :=
+          lintegral_lintegral_swap hE.aemeasurable
+      _ ≤ ∫⁻ _, 1 ∂q' := lintegral_mono h₂
+      _ = 1 := by simp
+  have hW : gibbsValue μ ρ s q ≤ gibbsValue μ ρ s q' := by
+    have hm : Measurable fun x ↦ ENNReal.ofReal (-log (gibbsNorm ρ s q x)) :=
+      hZm.log.neg.ennreal_ofReal
+    have hm' : Measurable fun x ↦ ENNReal.ofReal (-log (gibbsNorm ρ s q' x)) :=
+      hZm'.log.neg.ennreal_ofReal
+    have h3 : gibbsValue μ ρ s q + 1 ≤ gibbsValue μ ρ s q' + 1 := by
+      calc gibbsValue μ ρ s q + 1
+          = ∫⁻ x, (ENNReal.ofReal (-log (gibbsNorm ρ s q x)) + 1) ∂μ := by
+            rw [lintegral_add_left hm, gibbsValue]; simp
+        _ ≤ ∫⁻ x, (ENNReal.ofReal (-log (gibbsNorm ρ s q' x)) +
+              ENNReal.ofReal (B x * gibbsNorm ρ s q' x)) ∂μ := by
+            refine lintegral_mono_ae (h₁.mono fun x hx ↦ ?_)
+            have h4 : 0 ≤ -log (gibbsNorm ρ s q x) :=
+              neg_nonneg.2 (log_nonpos (hZ x).le (gibbsNorm_le_one hρ hρ₀ hs q x))
+            have h5 : 0 ≤ -log (gibbsNorm ρ s q' x) :=
+              neg_nonneg.2 (log_nonpos (hZ' x).le (gibbsNorm_le_one hρ hρ₀ hs q' x))
+            have h6 : 0 < B x * gibbsNorm ρ s q' x := mul_pos (hB0 x) (hZ' x)
+            rw [← ENNReal.ofReal_one, ← ENNReal.ofReal_add h4 zero_le_one,
+              ← ENNReal.ofReal_add h5 h6.le]
+            refine ENNReal.ofReal_le_ofReal ?_
+            have h7 := log_le_sub_one_of_pos h6
+            have h8 : log (B x) = -log (gibbsNorm ρ s q x) := by
+              rw [← log_inv, ← eq_inv_of_mul_eq_one_left hx]
+            rw [log_mul (hB0 x).ne' (hZ' x).ne', h8] at h7
+            linarith
+        _ ≤ gibbsValue μ ρ s q' + 1 := by
+            rw [lintegral_add_left hm']
+            exact add_le_add_right hBZ _
+    exact (ENNReal.add_le_add_iff_right ENNReal.one_ne_top).1 h3
+  calc rateLagrangian μ ρ s (gibbsSystem ρ s q) ≤ gibbsValue μ ρ s q :=
+        rateLagrangian_gibbsSystem_le hρ hρ₀ hs q
+    _ ≤ gibbsValue μ ρ s q' := hW
+    _ ≤ rateLagrangian μ ρ s κ' := by
+        rw [rateLagrangian_eq_klDiv_add_gibbsValue hρ hρ₀ hs κ']
+        exact le_add_self
 
 end Gibbs
 
