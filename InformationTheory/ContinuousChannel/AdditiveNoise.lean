@@ -37,10 +37,9 @@ entropies.
 
 Raising the power of the transmitter from `P₁` to `P₂` raises `N₁ exp (C / W)` by at least
 `P₂ - P₁`: white Gaussian noise of power `P₂ - P₁` added to any signal raises the entropy power of
-the received signal by at least `P₂ - P₁` (the entropy power inequality). A white Gaussian input of
-power `P` gives `P exp (2j) ≤ N₁ exp (C / W)`, with `j` the information per sample between the noise
-and the noise plus independent white Gaussian noise of power `P`. A known offset of the noise does
-not change the capacity.
+the received signal by at least `P₂ - P₁` (the entropy power inequality). The entropy power of the
+received signal is at most `N₁ exp (C / W)` in the limit of long blocks, whatever the input of
+average power `P`. A known offset of the noise does not change the capacity.
 
 Signals that approach the capacity of white Gaussian noise make the received signal approximate
 white noise: if the rate per sample of input laws of power `P` tends to `(1/2) log ((P + N) / N)`,
@@ -54,9 +53,9 @@ For a stationary Gaussian noise sequence with an even spectral density `S` on `[
 the entropy per sample is `(1/2) log 2πe + (1/2) ∫ log S` (Szegő's limit theorem for Toeplitz
 determinants, Szegő 1920, Kolmogorov 1941), so that its entropy power is the geometric mean
 `exp ∫ log S` of the spectral density. The covariances see only the even part of `S`, and `∫ log S`
-sees all of it: the spectral density of a real noise is even. Positivity almost everywhere is part of the hypothesis: the logarithm of `0` is
-`0` in this library, so the integrability of `log S` alone does not make `∫ log S` the finite
-integral of the theorem.
+sees all of it: the spectral density of a real noise is even. Positivity almost everywhere is part
+of the hypothesis: the logarithm of `0` is `0` in this library, so the integrability of `log S`
+alone does not make `∫ log S` the finite integral of the theorem.
 
 ## Main definitions
 
@@ -84,7 +83,7 @@ integral of the theorem.
   `InformationTheory.channelCapacity_add_le_of_isStationarySequence`: the capacities of blocks are
   superadditive.
 * `InformationTheory.HasCapacityPerTime.entropyPowerOf_mul_exp_add_le_of_additiveNoise`,
-  `InformationTheory.HasCapacityPerTime.mul_exp_liminf_le_of_additiveNoise`: the growth of the
+  `InformationTheory.HasCapacityPerTime.liminf_entropyPower_le_of_additiveNoise`: the growth of the
   capacity with the power.
 * `InformationTheory.channelCapacity_additiveNoiseKernel_map_add`: a known offset of the noise.
 * `InformationTheory.posDef_spectralToeplitz`,
@@ -117,7 +116,8 @@ theorem compProd_additiveNoiseKernel_withDensity (μ : Measure (Fin n → ℝ)) 
     (hqm.comp (measurable_snd.sub measurable_fst)).ennreal_ofReal
   ext s hs
   rw [compProd_additiveNoiseKernel, Measure.map_apply hg hs, Measure.prod_apply (hg hs),
-    withDensity_apply _ hs, ← lintegral_indicator hs, lintegral_prod _ (hF.indicator hs).aemeasurable]
+    withDensity_apply _ hs, ← lintegral_indicator hs,
+    lintegral_prod _ (hF.indicator hs).aemeasurable]
   refine lintegral_congr fun x ↦ ?_
   have hmx : MeasurableSet (Prod.mk x ⁻¹' ((fun p : (Fin n → ℝ) × (Fin n → ℝ) ↦
       (p.1, p.1 + p.2)) ⁻¹' s)) := measurable_prodMk_left (hg hs)
@@ -240,7 +240,8 @@ private theorem additive_core (μ : Measure (Fin n → ℝ))
       convert h1.compl.union h2 using 1
       ext z
       simp [imp_iff_not_or]
-    rw [Measure.ae_prod_iff_ae_ae hset, Measure.ae_ae_comm (p := fun x y ↦ r y = 0 → q (y - x) = 0) hset]
+    rw [Measure.ae_prod_iff_ae_ae hset,
+      Measure.ae_ae_comm (p := fun x y ↦ r y = 0 → q (y - x) = 0) hset]
     filter_upwards [hae] with y hy
     by_cases hry : r y = 0
     · have := (integral_eq_zero_iff_of_nonneg (fun x ↦ hq.1 _) hy.1).1 hry
@@ -309,7 +310,8 @@ private theorem additive_core (μ : Measure (Fin n → ℝ))
     rw [hB, neg_neg, hH] at hG
     exact hG
 
-/-- Theorem 16 for a measurable noise density. -/
+/-- For a measurable noise density, the rate of transmission is `H(y) - H(n)`, the entropy of the
+received signal less the entropy of the noise. -/
 theorem mutualInfoMeasure_compProd_additiveNoiseKernel_of_measurable (μ : Measure (Fin n → ℝ))
     [IsProbabilityMeasure μ] {q : (Fin n → ℝ) → ℝ} (hqm : Measurable q) (hq : IsProbDensity q)
     (hqint : Integrable fun x ↦ negMulLog (q x))
@@ -354,7 +356,8 @@ theorem ae_integral_sub_congr (μ : Measure (Fin n → ℝ)) [IsProbabilityMeasu
 theorem integrable_comp_sub_prod (μ : Measure (Fin n → ℝ)) [IsProbabilityMeasure μ]
     {f : (Fin n → ℝ) → ℝ} (hfm : Measurable f) (hf : Integrable f) :
     Integrable (fun z : (Fin n → ℝ) × (Fin n → ℝ) ↦ f (z.1 - z.2)) (volume.prod μ) := by
-  refine (integrable_prod_iff' (hfm.comp (measurable_fst.sub measurable_snd)).aestronglyMeasurable).2
+  refine (integrable_prod_iff'
+    (hfm.comp (measurable_fst.sub measurable_snd)).aestronglyMeasurable).2
     ⟨Filter.Eventually.of_forall fun x ↦ hf.comp_sub_right x, ?_⟩
   show Integrable (fun x ↦ ∫ y, ‖f (y - x)‖) μ
   simp_rw [integral_sub_right_eq_self (fun y ↦ ‖f y‖)]
@@ -376,7 +379,8 @@ theorem integrable_sum_sq_mul_integral_sub (μ : Measure (Fin n → ℝ)) [IsPro
     (hq : IsProbDensity q) (hq₂ : Integrable fun x ↦ (∑ i, x i ^ 2) * q x) :
     Integrable fun y ↦ (∑ i, y i ^ 2) * ∫ x, q (y - x) ∂μ := by
   have hm : Measurable fun z : (Fin n → ℝ) × (Fin n → ℝ) ↦ (∑ i, z.1 i ^ 2) * q (z.1 - z.2) :=
-    (Finset.measurable_sum _ fun i _ ↦ ((measurable_pi_apply i).comp measurable_fst).pow_const 2).mul
+    (Finset.measurable_sum _ fun i _ ↦
+      ((measurable_pi_apply i).comp measurable_fst).pow_const 2).mul
       (hqm.comp (measurable_fst.sub measurable_snd))
   have hbound : ∀ x y : Fin n → ℝ, (∑ i, y i ^ 2) * q (y - x) ≤
       2 * ((∑ i, (y - x) i ^ 2) * q (y - x)) + 2 * (∑ i, x i ^ 2) * q (y - x) := by
@@ -694,7 +698,7 @@ theorem diffEntropy_le_diffEntropy_integral_sub (μ : Measure (Fin n → ℝ))
   simp only [diffEntropy] at h ⊢
   rwa [integral_congr_ae hneg, integral_congr_ae hnegr]
 
-/-- Theorem 16 in real numbers: the rate of transmission is `H(y) - H(n)`, a nonnegative number. -/
+/-- In real numbers, the rate of transmission is `H(y) - H(n)`, a nonnegative number. -/
 theorem toReal_mutualInfoMeasure_compProd_additiveNoiseKernel (μ : Measure (Fin n → ℝ))
     [IsProbabilityMeasure μ] {q : (Fin n → ℝ) → ℝ} (hq : IsProbDensity q)
     (hqint : Integrable fun x ↦ negMulLog (q x))
@@ -715,7 +719,8 @@ private theorem condDiffEntropy_additive_of_measurable {p q : (Fin n → ℝ) �
       diffEntropy p + diffEntropy q - diffEntropy (convDensity p q) := by
   set f : (Fin n → ℝ) × (Fin n → ℝ) → ℝ := fun z ↦ p z.2 * q (z.1 - z.2)
   set r := convDensity p q
-  have hfm : Measurable f := (hpm.comp measurable_snd).mul (hqm.comp (measurable_fst.sub measurable_snd))
+  have hfm : Measurable f :=
+    (hpm.comp measurable_snd).mul (hqm.comp (measurable_fst.sub measurable_snd))
   have hrm : Measurable r := hfm.stronglyMeasurable.integral_prod_right'.measurable
   have hr0 : ∀ y, 0 ≤ r y := fun y ↦ integral_nonneg fun x ↦ mul_nonneg (hp.1 _) (hq.1 _)
   have hdf : densityFst f volume = r := rfl
@@ -1027,7 +1032,7 @@ theorem channelCapacity_whiteNoise_powerConstraint {P N : ℝ} (hP : 0 ≤ P) (h
         _ = n / 2 := by field_simp
     rw [hqH, log_div hPN.ne' hN.ne']
     rw [log_mul (by positivity) hPN.ne'] at hb
-    rw [log_mul (by positivity) hN.ne'] 
+    rw [log_mul (by positivity) hN.ne']
     nlinarith
   · have h := mutualInfoMeasure_whiteNoise_compProd (n := n) hP hN
     rw [← h.2]
@@ -1165,7 +1170,8 @@ theorem klDiv_add_mutualInfoMeasure_whiteNoise_le {P N : ℝ} (hP : 0 ≤ P) (hN
     rw [hsplit]; exact hrint.neg.sub hrlogg
   have hKL : klDiv (additiveNoiseKernel (whiteNoise n N) ∘ₘ μ) (whiteNoise n (P + N)) =
       ENNReal.ofReal (∫ y, r y * log (r y / g y)) := by
-    rw [whiteNoise_eq_withDensity_whiteNoiseDensity hN, additiveNoiseKernel_comp_withDensity μ hqm hq,
+    rw [whiteNoise_eq_withDensity_whiteNoiseDensity hN,
+      additiveNoiseKernel_comp_withDensity μ hqm hq,
       whiteNoise_eq_withDensity_whiteNoiseDensity hPN]
     exact klDiv_withDensity_ofReal hr hg (Eventually.of_forall fun y h ↦ absurd h (hgpos y).ne')
       hint
@@ -1341,9 +1347,9 @@ theorem integral_sum_sub_mean_sq_le (ν : Measure (Fin n → ℝ)) [IsProbabilit
   linarith [Finset.sum_nonneg fun i (_ : i ∈ Finset.univ) ↦ sq_nonneg (b i)]
 
 /-- For a measurable noise density `q` of finite entropy and finite power, an input law of power
-at most `P` gives at most `(n/2) log ((P + N) / N̄)`, with `N` the average power and `N̄` the entropy
-power of the noise per sample: the received signal has the power at most `P + N` about the mean
-of the noise, hence at most the entropy of white Gaussian noise of that power. -/
+at most `P` gives at most `(n/2) log ((P + N) / N̄)`, with `N` the average power and `N̄` the
+entropy power of the noise per sample: the received signal has the power at most `P + N` about the
+mean of the noise, hence at most the entropy of white Gaussian noise of that power. -/
 theorem mutualInfoMeasure_additive_le_of_measurable (hn : 0 < n) {q : (Fin n → ℝ) → ℝ}
     (hqm : Measurable q) (hq : IsProbDensity q) (hqint : Integrable fun x ↦ negMulLog (q x))
     (hq₂ : Integrable fun x ↦ (∑ i, x i ^ 2) * q x) {P : ℝ} (hP : 0 ≤ P)
@@ -1394,10 +1400,9 @@ theorem mutualInfoMeasure_additive_le_of_measurable (hn : 0 < n) {q : (Fin n →
   rw [log_mul (by positivity) hEP0.ne']
   nlinarith
 
-/-- A white Gaussian input of power `P`
-gives through a noise of density `q` with finite entropy and finite power at least
-`(n/2) log ((P + N̄) / N̄)`, with `N̄` the entropy power of the noise per sample, by the entropy power
-inequality. -/
+/-- A white Gaussian input of power `P` gives through a noise of density `q` with finite entropy and
+finite power at least `(n/2) log ((P + N̄) / N̄)`, with `N̄` the entropy power of the noise per
+sample, by the entropy power inequality. -/
 theorem le_mutualInfoMeasure_whiteNoise_additive (hn : 0 < n)
     {q : (Fin n → ℝ) → ℝ} (hq : IsProbDensity q) (hqint : Integrable fun x ↦ negMulLog (q x))
     (hq₂ : Integrable fun x ↦ (∑ i, x i ^ 2) * q x) {P : ℝ} (hP : 0 < P) :
@@ -1411,7 +1416,8 @@ theorem le_mutualInfoMeasure_whiteNoise_additive (hn : 0 < n)
   have hp₂ := (secondMoment_whiteNoiseDensity (n := n) hP).1
   have hrint := integrable_negMulLog_integral_sub_of_mem _ hmem hq hqint hq₂
   rw [mutualInfoMeasure_compProd_additiveNoiseKernel _ hq hqint hrint]
-  have hconv : (fun y ↦ ∫ x, q (y - x) ∂(whiteNoise n P)) = convDensity (whiteNoiseDensity P) q := by
+  have hconv : (fun y ↦ ∫ x, q (y - x) ∂(whiteNoise n P)) =
+      convDensity (whiteNoiseDensity P) q := by
     funext y
     rw [whiteNoise_eq_withDensity_whiteNoiseDensity hP,
       integral_withDensity_ofReal hpm.aemeasurable hp.1]
@@ -1526,7 +1532,8 @@ theorem add_entropyPower_le_conv_whiteNoise (hn : 0 < n) {q : (Fin n → ℝ) �
   set r' : (Fin n → ℝ) → ℝ := fun y ↦ ∫ x, q (y - x) ∂(μ ∗ whiteNoise n D)
   have hr := isProbDensity_integral_sub μ hqm hq
   have hrm : Measurable r :=
-    (hqm.comp (measurable_fst.sub measurable_snd)).stronglyMeasurable.integral_prod_right'.measurable
+    (hqm.comp
+      (measurable_fst.sub measurable_snd)).stronglyMeasurable.integral_prod_right'.measurable
   have hrint := integrable_negMulLog_integral_sub μ hμ.2.1 hqm hq hqint hq₂
   have hr₂ := integrable_sum_sq_mul_integral_sub μ hμ.2.1 hqm hq hq₂
   have hp := isProbDensity_whiteNoiseDensity (n := n) hD
@@ -1550,7 +1557,8 @@ theorem add_entropyPower_le_conv_whiteNoise (hn : 0 < n) {q : (Fin n → ℝ) �
       additiveNoiseKernel_comp_withDensity μ hqm hq]
   have hae := ae_eq_of_withDensity_ofReal_eq hr'.1 hc.1 hr'.2.1.1.aemeasurable
     hc.2.1.1.aemeasurable (hlaw1.trans hlaw2.symm)
-  have hconv : (fun y ↦ ∫ x, r (y - x) ∂(whiteNoise n D)) = convDensity (whiteNoiseDensity D) r := by
+  have hconv : (fun y ↦ ∫ x, r (y - x) ∂(whiteNoise n D)) =
+      convDensity (whiteNoiseDensity D) r := by
     funext y
     rw [whiteNoise_eq_withDensity_whiteNoiseDensity hD,
       integral_withDensity_ofReal hpm.aemeasurable hp.1]
@@ -1666,58 +1674,28 @@ theorem entropyPower_mul_exp_channelCapacity_add_le (hn : 0 < n)
   exact entropyPower_mul_exp_channelCapacity_add_le_of_measurable hn hq₀m hq₀
     (hqint.congr hneg) (hq₂.congr hsq) hP₁ hP
 
-/-- The information between a noise of density `q` and the noise plus independent white Gaussian
-noise of power `P` is at most `C + H(q) - (n/2) log 2πeP`, with `C` the capacity of the block
-under the power `P`: it is `H(y) - (n/2) log 2πeP` for the received signal `y` of the white
-Gaussian input of power `P`, whose rate `H(y) - H(q)` is at most `C`. -/
-theorem toReal_mutualInfoMeasure_withDensity_whiteNoise_le (hn : 0 < n)
+/-- Whatever the input law of average power at most `P`, the entropy power of the received signal
+is at most `N̄ exp (2 C / n)`, with `N̄` the entropy power of the noise and `C` the capacity of the
+block under the power `P`: the rate `H(y) - H(n)` of this input is at most `C`. -/
+theorem entropyPower_integral_sub_le_mul_exp_channelCapacity (hn : 0 < n)
     {q : (Fin n → ℝ) → ℝ} (hq : IsProbDensity q) (hqint : Integrable fun x ↦ negMulLog (q x))
-    (hq₂ : Integrable fun x ↦ (∑ i, x i ^ 2) * q x) {P : ℝ} (hP : 0 < P) :
-    (mutualInfoMeasure ((volume.withDensity fun x ↦ ENNReal.ofReal (q x)) ⊗ₘ
-        additiveNoiseKernel (whiteNoise n P))).toReal ≤
+    (hq₂ : Integrable fun x ↦ (∑ i, x i ^ 2) * q x) {P : ℝ} (hP : 0 ≤ P)
+    {μ : Measure (Fin n → ℝ)} (hμ : μ ∈ powerConstraint n P) :
+    entropyPower (fun y ↦ ∫ x, q (y - x) ∂μ) ≤ entropyPower q * exp (2 / n *
       (channelCapacity (additiveNoiseKernel (volume.withDensity fun x ↦ ENNReal.ofReal (q x)))
-        (powerConstraint n P)).toReal + diffEntropy q - n / 2 * log (2 * π * exp 1 * P) := by
-  have := hq.isProbabilityMeasure_withDensity
-  set ν := volume.withDensity fun x ↦ ENNReal.ofReal (q x)
-  have hn' : (0 : ℝ) < n := by exact_mod_cast hn
-  have hp := isProbDensity_whiteNoiseDensity (n := n) hP
-  have hpm := measurable_whiteNoiseDensity (n := n) P
-  obtain ⟨hpint, hpH⟩ := diffEntropy_whiteNoiseDensity (n := n) hP
-  have hp₂ := (secondMoment_whiteNoiseDensity (n := n) hP).1
-  have hmemW := (mutualInfoMeasure_whiteNoise_compProd (n := n) hP.le zero_lt_one).1
-  -- the noise law is an input law of finite power
-  have hν₂ : Integrable (fun x : Fin n → ℝ ↦ ∑ i, x i ^ 2) ν :=
-    (integrable_withDensity_ofReal_iff hq.2.1.1.aemeasurable hq.1).2
-      (hq₂.congr (Eventually.of_forall fun x ↦ mul_comm _ _))
-  have hνmem : ν ∈ powerConstraint n ((∫ x, ∑ i, x i ^ 2 ∂ν) / n) :=
-    ⟨inferInstance, hν₂, by rw [mul_div_cancel₀ _ hn'.ne']⟩
-  have hs := integrable_negMulLog_integral_sub_of_mem ν hνmem hp hpint hp₂
-  have hr := integrable_negMulLog_integral_sub_of_mem _ hmemW hq hqint hq₂
-  -- the two received densities agree
-  have hsr : (fun y ↦ ∫ x, whiteNoiseDensity P (y - x) ∂ν) =
-      fun y ↦ ∫ x, q (y - x) ∂(whiteNoise n P) := by
-    funext y
-    rw [integral_withDensity_ofReal hq.2.1.1.aemeasurable hq.1,
-      whiteNoise_eq_withDensity_whiteNoiseDensity hP,
-      integral_withDensity_ofReal hpm.aemeasurable hp.1]
-    rw [← integral_sub_left_eq_self (fun z ↦ q z * whiteNoiseDensity P (y - z)) volume y]
-    simp only [sub_sub_cancel]
-    exact integral_congr_ae (Eventually.of_forall fun x ↦ mul_comm _ _)
-  have hC : channelCapacity (additiveNoiseKernel ν) (powerConstraint n P) ≠ ⊤ :=
+        (powerConstraint n P)).toReal) := by
+  have := hμ.1
+  have hE : 0 ≤ entropyPower q := (entropyPowerOf_pos _).le
+  have hC : channelCapacity (additiveNoiseKernel (volume.withDensity fun x ↦
+      ENNReal.ofReal (q x))) (powerConstraint n P) ≠ ⊤ :=
     ne_top_of_le_ne_top ENNReal.ofReal_ne_top
-      (channelCapacity_additiveNoiseKernel_powerConstraint_mem_Icc hn hq hqint hq₂ hP.le).2
-  have hle : (mutualInfoMeasure (whiteNoise n P ⊗ₘ additiveNoiseKernel ν)).toReal ≤
-      (channelCapacity (additiveNoiseKernel ν) (powerConstraint n P)).toReal :=
-    ENNReal.toReal_mono hC (le_biSup (fun μ ↦ mutualInfoMeasure (μ ⊗ₘ additiveNoiseKernel ν))
-      hmemW)
-  rw [toReal_mutualInfoMeasure_compProd_additiveNoiseKernel _ hq hqint hr] at hle
-  rw [whiteNoise_eq_withDensity_whiteNoiseDensity hP,
-    toReal_mutualInfoMeasure_compProd_additiveNoiseKernel ν hp hpint hs, hsr, hpH]
-  have hlog : log (2 * π * exp 1 * P) = log (2 * π * P) + 1 := by
-    rw [show 2 * π * exp 1 * P = 2 * π * P * exp 1 by ring, log_mul (by positivity)
-      (exp_pos 1).ne', log_exp]
-  rw [hlog]
-  linarith
+      (channelCapacity_additiveNoiseKernel_powerConstraint_mem_Icc hn hq hqint hq₂ hP).2
+  have hle := ENNReal.toReal_mono hC (le_biSup (fun ν ↦ mutualInfoMeasure (ν ⊗ₘ
+    additiveNoiseKernel (volume.withDensity fun x ↦ ENNReal.ofReal (q x)))) hμ)
+  rw [toReal_mutualInfoMeasure_compProd_additiveNoiseKernel _ hq hqint
+    (integrable_negMulLog_integral_sub_of_mem μ hμ hq hqint hq₂)] at hle
+  rw [← entropyPower_mul_exp_sub q]
+  gcongr
 
 variable {Ω : Type*} [MeasurableSpace Ω] {prob : Measure Ω} [IsProbabilityMeasure prob]
   {Z : ℤ → Ω → ℝ} {q : (n : ℕ) → (Fin n → ℝ) → ℝ} {H : ℝ}
@@ -1860,16 +1838,13 @@ theorem channelCapacity_additiveNoiseKernel_add_le {m k : ℕ} (ν : Measure (Fi
   rw [← e1, ← e2]
   exact key.trans (mutualInfoMeasure_map_prodMap_le J (h1.prodMk h2) (h1.prodMk h2))
 
-set_option linter.unusedVariables false in
 /-- **Superadditivity of the capacities of blocks** for a stationary noise:
 `C_m + C_k ≤ C_{m + k}`. Proof: independent inputs `x₁`, `x₂` of the two blocks form an input of the
 block of `m + k` samples within the power, and `I(x₁; y₁) + I(x₂; y₂) ≤ I((x₁, x₂); (y₁, y₂))` for
 independent inputs; the second block of the noise has the law of the first `k` samples
 (stationarity). -/
 theorem channelCapacity_add_le_of_isStationarySequence (hZ : ∀ k, Measurable (Z k))
-    (hstat : IsStationarySequence Z prob) (hq : HasBlockDensities Z prob q)
-    (hqint : ∀ n, Integrable fun x ↦ negMulLog (q n x))
-    (h₂ : Integrable (fun ω ↦ Z 0 ω ^ 2) prob) {P : ℝ} (hP : 0 ≤ P) (m k : ℕ) :
+    (hstat : IsStationarySequence Z prob) {P : ℝ} (hP : 0 ≤ P) (m k : ℕ) :
     channelCapacity (additiveNoiseKernel (prob.map (sampleBlock Z m))) (powerConstraint m P) +
         channelCapacity (additiveNoiseKernel (prob.map (sampleBlock Z k))) (powerConstraint k P) ≤
       channelCapacity (additiveNoiseKernel (prob.map (sampleBlock Z (m + k))))
@@ -1893,7 +1868,8 @@ theorem channelCapacity_add_le_of_isStationarySequence (hZ : ∀ k, Measurable (
 
 /-- For a stationary noise sequence of finite power and finite entropy per sample, the capacity
 per unit of time under the average power `P` exists. Proof: the capacities of blocks are
-superadditive and at most `(n/2) log ((P + N) / N̄)`, so that `C_n / n` converges (Fekete's lemma). -/
+superadditive and at most `(n/2) log ((P + N) / N̄)`, so that `C_n / n` converges (Fekete's
+lemma). -/
 theorem exists_hasCapacityPerTime_additiveNoise (hZ : ∀ k, Measurable (Z k))
     (hstat : IsStationarySequence Z prob) (hq : HasBlockDensities Z prob q)
     (hqint : ∀ n, Integrable fun x ↦ negMulLog (q n x)) (hH : HasDiffEntropyRate q H)
@@ -1937,7 +1913,7 @@ theorem exists_hasCapacityPerTime_additiveNoise (hZ : ∀ k, Measurable (Z k))
           (hsec n).1 hP).2
   set u : ℕ → ℝ := fun n ↦ -(Cn n).toReal
   have hsub : Subadditive u := fun m k ↦ by
-    have h := channelCapacity_add_le_of_isStationarySequence hZ hstat hq hqint h₂ hP m k
+    have h := channelCapacity_add_le_of_isStationarySequence hZ hstat hP m k
     have h' := ENNReal.toReal_mono (hfin (m + k)) h
     rw [ENNReal.toReal_add (hfin m) (hfin k)] at h'
     simp only [u]
@@ -2019,7 +1995,7 @@ theorem HasCapacityPerTime.mem_Icc_of_additiveNoise (hZ : ∀ k, Measurable (Z k
     hN.congr fun n ↦ by rw [averagePower, (hsec n).2]
   have hNE : E ≤ N := le_of_tendsto_of_tendsto hEP hAP ((eventually_ge_atTop 1).mono
     fun n hn ↦ entropyPower_le_averagePower hn (hqd n) (hqint n) (hsec n).1)
-  -- Theorem 18 for the blocks
+  -- the bounds for the blocks
   have hT18 : ∀ n, 0 < n → channelCapacity (additiveNoiseKernel (prob.map (sampleBlock Z n)))
       (powerConstraint n P) ∈ Set.Icc
         (ENNReal.ofReal (n / 2 * log ((P + entropyPower (q n)) / entropyPower (q n))))
@@ -2098,66 +2074,35 @@ theorem HasCapacityPerTime.entropyPowerOf_mul_exp_add_le_of_additiveNoise
   rw [(hq _).2.2]
   exact entropyPower_mul_exp_channelCapacity_add_le hT (hqd _) (hqint _) (hsec _).1 hP₁ hP
 
-/-- For a white Gaussian input of power `P > 0`, `P exp (2 j) ≤ N₁ exp (C / W)`, with `j` the lower
-limit of the information per sample between the noise and the noise plus independent white Gaussian
-noise of power `P`, `C` the capacity per unit of time and `N₁` the entropy power of the noise: the
-received signal of the white Gaussian input has the entropy `(n/2) log 2πeP + I` per block, and the
-rate `H(y) - H(n)` of that input is at most the capacity. -/
-theorem HasCapacityPerTime.mul_exp_liminf_le_of_additiveNoise (hZ : ∀ k, Measurable (Z k))
+/-- Whatever the input laws of average power at most `P`, the lower limit of the entropy power of
+the blocks of the received signal is at most `N₁ exp (C / W)`, with `C` the capacity per unit of
+time and `N₁` the entropy power of the noise: the rate `H(y) - H(n)` is at most the capacity. -/
+theorem HasCapacityPerTime.liminf_entropyPower_le_of_additiveNoise (hZ : ∀ k, Measurable (Z k))
     (hq : HasBlockDensities Z prob q) (hqint : ∀ n, Integrable fun x ↦ negMulLog (q n x))
     (hH : HasDiffEntropyRate q H) (h₂ : ∀ k, Integrable (fun ω ↦ Z k ω ^ 2) prob)
-    {P W C : ℝ} (hP : 0 < P) (hW : 0 < W)
+    {P W C : ℝ} (hP : 0 ≤ P) (hW : 0 < W)
     (hC : HasCapacityPerTime (fun n ↦ additiveNoiseKernel (prob.map (sampleBlock Z n)))
-      (fun n ↦ powerConstraint n P) W C) :
-    P * exp (2 * liminf (fun n : ℕ ↦ (mutualInfoMeasure (prob.map (sampleBlock Z n) ⊗ₘ
-      additiveNoiseKernel (whiteNoise n P))).toReal / n) atTop) ≤
-        entropyPowerOf H * exp (C / W) := by
+      (fun n ↦ powerConstraint n P) W C)
+    {μ : (n : ℕ) → Measure (Fin n → ℝ)} (hμ : ∀ n, μ n ∈ powerConstraint n P) :
+    liminf (fun n ↦ entropyPower fun y ↦ ∫ x, q n (y - x) ∂(μ n)) atTop ≤
+      entropyPowerOf H * exp (C / W) := by
   have hqd := HasBlockDensities.isProbDensity hZ hq
   have hsec := HasBlockDensities.integrable_and_integral_sum_sq hZ hq h₂
-  set a : ℕ → ℝ := fun n ↦ (mutualInfoMeasure (prob.map (sampleBlock Z n) ⊗ₘ
-    additiveNoiseKernel (whiteNoise n P))).toReal / n
-  set β := 1 / 2 * (C / W) - 1 / 2 * log (2 * π * exp 1 * P) + H
+  have hEP : Tendsto (fun n ↦ entropyPower (q n)) atTop (𝓝 (entropyPowerOf H)) :=
+    ((show Continuous entropyPowerOf by unfold entropyPowerOf; fun_prop).tendsto H).comp hH
   have hfl : Tendsto (fun T : ℝ ↦ ⌊2 * W * T⌋₊) atTop atTop :=
     tendsto_nat_floor_atTop.comp (tendsto_id.const_mul_atTop (by positivity))
-  set b : ℝ → ℝ := fun T ↦ 1 / 2 * (2 / (⌊2 * W * T⌋₊ : ℝ) *
-    (channelCapacity (additiveNoiseKernel (prob.map (sampleBlock Z ⌊2 * W * T⌋₊)))
-      (powerConstraint ⌊2 * W * T⌋₊ P)).toReal) - 1 / 2 * log (2 * π * exp 1 * P) +
-      diffEntropy (q ⌊2 * W * T⌋₊) / ⌊2 * W * T⌋₊
-  have hb : Tendsto b atTop (𝓝 β) :=
-    (((hC.tendsto_toReal_div hW).const_mul (1 / 2)).sub_const _).add (hH.comp hfl)
-  have hab : ∀ T, 1 ≤ ⌊2 * W * T⌋₊ → a ⌊2 * W * T⌋₊ ≤ b T := fun T hT ↦ by
-    set m := ⌊2 * W * T⌋₊
-    have hm : (0 : ℝ) < m := by exact_mod_cast hT
-    have h := toReal_mutualInfoMeasure_withDensity_whiteNoise_le hT (hqd m) (hqint m) (hsec m).1 hP
-    rw [← (hq m).2.2] at h
-    simp only [a, b]
-    rw [div_le_iff₀ hm]
-    have e : (1 / 2 * (2 / (m : ℝ) * (channelCapacity (additiveNoiseKernel
-        (prob.map (sampleBlock Z m))) (powerConstraint m P)).toReal) -
-        1 / 2 * log (2 * π * exp 1 * P) + diffEntropy (q m) / m) * m =
-        (channelCapacity (additiveNoiseKernel (prob.map (sampleBlock Z m)))
-          (powerConstraint m P)).toReal + diffEntropy (q m) - m / 2 * log (2 * π * exp 1 * P) := by
-      field_simp
-      ring
-    rw [e]
-    exact h
-  have hbdd : IsBoundedUnder (· ≥ ·) atTop a :=
-    ⟨0, eventually_map.2 (Eventually.of_forall fun n ↦
-      div_nonneg ENNReal.toReal_nonneg (Nat.cast_nonneg _))⟩
-  have hL : liminf a atTop ≤ β := by
-    refine le_of_forall_pos_le_add fun ε hε ↦ liminf_le_of_frequently_le ?_ hbdd
-    refine frequently_atTop.2 fun N₀ ↦ ?_
-    obtain ⟨T, hT1, hT2⟩ := ((hfl.eventually_ge_atTop (max N₀ 1)).and
-      ((tendsto_order.1 hb).2 _ (lt_add_of_pos_right β hε))).exists
-    exact ⟨⌊2 * W * T⌋₊, (le_max_left _ _).trans hT1,
-      (hab T ((le_max_right _ _).trans hT1)).trans hT2.le⟩
-  calc P * exp (2 * liminf a atTop) ≤ P * exp (2 * β) := by gcongr
-    _ = entropyPowerOf H * exp (C / W) := by
-      simp only [β, entropyPowerOf]
-      rw [show 2 * (1 / 2 * (C / W) - 1 / 2 * log (2 * π * exp 1 * P) + H) =
-        C / W + 2 * H - log (2 * π * exp 1 * P) by ring, exp_sub, exp_log (by positivity),
-        exp_add]
-      field_simp
+  have hb := (hEP.comp hfl).mul ((Real.continuous_exp.tendsto _).comp (hC.tendsto_toReal_div hW))
+  refine le_of_forall_pos_le_add fun ε hε ↦ liminf_le_of_frequently_le ?_
+    ⟨0, eventually_map.2 (Eventually.of_forall fun n ↦ (entropyPowerOf_pos _).le)⟩
+  refine frequently_atTop.2 fun N₀ ↦ ?_
+  obtain ⟨T, hT1, hT2⟩ := ((hfl.eventually_ge_atTop (max N₀ 1)).and
+    ((tendsto_order.1 hb).2 _ (lt_add_of_pos_right _ hε))).exists
+  refine ⟨⌊2 * W * T⌋₊, (le_max_left _ _).trans hT1, le_trans ?_ hT2.le⟩
+  simp only [Function.comp_apply]
+  rw [(hq _).2.2]
+  exact entropyPower_integral_sub_le_mul_exp_channelCapacity ((le_max_right _ _).trans hT1) (hqd _)
+    (hqint _) (hsec _).1 hP (hμ _)
 
 end Arbitrary
 
@@ -2176,7 +2121,8 @@ noncomputable def spectralToeplitz (S : ℝ → ℝ) (n : ℕ) : Matrix (Fin n) 
 /-- The real numbers `ν` with `e^{2πiν} = z` form a countable set. -/
 private theorem countable_setOf_cexp_eq (z : ℂ) :
     {ν : ℝ | Complex.exp (2 * π * ν * Complex.I) = z}.Countable := by
-  rcases Set.eq_empty_or_nonempty {ν : ℝ | Complex.exp (2 * π * ν * Complex.I) = z} with h | ⟨ν₀, hν₀⟩
+  rcases Set.eq_empty_or_nonempty {ν : ℝ | Complex.exp (2 * π * ν * Complex.I) = z} with
+    h | ⟨ν₀, hν₀⟩
   · rw [h]; exact Set.countable_empty
   refine (Set.countable_range fun m : ℤ ↦ ν₀ + m).mono fun ν hν ↦ ?_
   simp only [Set.mem_ofPred_eq] at hν hν₀

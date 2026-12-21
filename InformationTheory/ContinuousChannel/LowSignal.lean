@@ -3,42 +3,42 @@ module
 public import InformationTheory.ContinuousChannel.AdditiveNoise
 public import InformationTheory.Differential.ChangeOfVariables
 public import InformationTheory.EntropyPower.SmallSignal
-public import InformationTheory.RateDistortion.IndependentSamples
 public import Mathlib.Analysis.SpecialFunctions.Complex.LogBounds
+public import Mathlib.MeasureTheory.Integral.Pi
 
 /-! # Strong white Gaussian noise added to a random vector
 
 Let `Z` be a random vector of `ℝⁿ` with law `ν` and finite power, and `x` independent white
 Gaussian noise of power `P`. As `P → ∞` the sum `Z + x` is approximately white noise, in the sense
-of its entropy power: it is `P + n⁻¹ ∑ᵢ Var(Zᵢ) + o(1)`. The information between `Z` and `Z + x` is
-`(n/2) log (N̄ / P)`, with `N̄` the entropy power of `Z + x`, so that `P I(Z; Z + x)` tends to
-`(1/2) ∑ᵢ Var(Zᵢ)`: the information at low signal-to-noise ratio is half the ratio (Guo, Shamai and
-Verdú 2005). Both follow by the scaling `Z + √P G = √P (G + Z / √P)` from the entropy power of white
-noise plus a small signal.
+of its entropy power: it is `P + n⁻¹ ∑ᵢ Var(Zᵢ) + o(1)`. By the scaling
+`Z + √P G = √P (G + Z / √P)` this is the entropy power of white noise plus a small signal.
 
-For a sequence of samples, the information per sample is a limit over blocks of increasing length
-for a fixed `P`, and `P` tends to infinity afterwards. Two kinds of sequences are treated.
+For a sequence of samples, the entropy power per sample is a limit over blocks of increasing length
+for a fixed `P`, and `P` tends to infinity afterwards. For two kinds of sequences the entropy power
+of the sum, less `P`, still tends to the variance of the samples.
 
-* Independent samples of one law: the information of a block of `n` samples is `n` times that of one
-  sample.
+* Independent samples of one law: the entropy of a block of `n` samples is `n` times that of one
+  sample, so the entropy power of a block is that of one sample.
 * Gaussian samples with a spectral density `S`: adding the noise adds the constant `P` to the
-  spectral density, so the information per sample tends to `(1/2) ∫ log (1 + S / P)` (Szegő's limit
-  theorem), and `P log (1 + S / P) ≤ S` tends to `S` as `P → ∞`.
+  spectral density, so the entropy power per sample tends to `exp ∫ log (S + P)` (Szegő's limit
+  theorem), and `exp ∫ log (S + P) - P` tends to `∫ S`.
+
+The density of the sum is written `y ↦ ∫ φ_P(y - s) dν(s)`, with `φ_P` the density of the white
+noise, or `y ↦ ∫ q(y - x) dγ_P(x)`, with `γ_P` the law of the white noise, when `Z` has a density
+`q`; the two are equal (`integral_sub_whiteNoise_eq`).
 
 ## Main statements
 
 * `InformationTheory.entropyPower_integral_whiteNoiseDensity`: the scaling.
 * `InformationTheory.tendsto_entropyPower_integral_whiteNoiseDensity_sub`: the entropy power of
   `Z + x` exceeds `P` by the variance per coordinate of `Z`, in the limit `P → ∞`.
-* `InformationTheory.toReal_mutualInfoMeasure_whiteNoise_eq_log_entropyPower`,
-  `InformationTheory.tendsto_mul_toReal_mutualInfoMeasure_whiteNoise`: the information.
-* `InformationTheory.mutualInfoMeasure_pi_whiteNoise`,
-  `InformationTheory.tendsto_mul_liminf_mutualInfoMeasure_of_iIndepFun`: independent samples.
+* `InformationTheory.entropyPower_integral_whiteNoiseDensity_pi`,
+  `InformationTheory.tendsto_liminf_entropyPower_sub_of_iIndepFun`: independent samples.
 * `InformationTheory.spectralToeplitz_add_const`,
   `InformationTheory.integral_whiteNoiseDensity_gaussianDensity`,
-  `InformationTheory.tendsto_mutualInfoMeasure_whiteNoise_div_of_spectralToeplitz`,
-  `InformationTheory.tendsto_mul_liminf_mutualInfoMeasure_of_spectralToeplitz`: Gaussian samples
-  with a spectral density.
+  `InformationTheory.tendsto_entropyPower_whiteNoise_of_spectralToeplitz`,
+  `InformationTheory.tendsto_liminf_entropyPower_sub_of_spectralToeplitz`: Gaussian samples with a
+  spectral density.
 -/
 
 @[expose] public section
@@ -130,46 +130,20 @@ theorem tendsto_entropyPower_integral_whiteNoiseDensity_sub (hn : 0 < n)
   simp only [Function.comp_apply, div_inv_eq_mul]
   ring
 
-/-- The information between `Z` and `Z + x`, for `x` white Gaussian noise of power `P`, is
-`(n/2) log (N̄ / P)`, with `N̄` the entropy power of `Z + x`. -/
-theorem toReal_mutualInfoMeasure_whiteNoise_eq_log_entropyPower (hn : 0 < n)
-    (h₂ : ∀ i, Integrable (fun s ↦ s i ^ 2) ν) {P : ℝ} (hP : 0 < P) :
-    (mutualInfoMeasure (ν ⊗ₘ additiveNoiseKernel (whiteNoise n P))).toReal =
-      n / 2 * log (entropyPower (fun y ↦ ∫ s, whiteNoiseDensity P (y - s) ∂ν) / P) := by
-  have hr : Integrable fun y ↦ negMulLog (∫ s, whiteNoiseDensity P (y - s) ∂ν) :=
-    integrable_negMulLog_mixtureDensity (σ := fun s ↦ s) (ρ := ν) measurable_id hP h₂
-  have hE : 0 < entropyPower (fun y ↦ ∫ s, whiteNoiseDensity P (y - s) ∂ν) := entropyPowerOf_pos _
-  rw [whiteNoise_eq_withDensity_whiteNoiseDensity hP,
-    toReal_mutualInfoMeasure_compProd_additiveNoiseKernel ν (isProbDensity_whiteNoiseDensity hP)
-      (diffEntropy_whiteNoiseDensity hP).1 hr, diffEntropy_eq_log_entropyPower hn,
-    diffEntropy_eq_log_entropyPower hn (whiteNoiseDensity P), entropyPower_whiteNoiseDensity hn hP,
-    log_mul (by positivity) hE.ne', log_mul (by positivity) hP.ne', log_div hE.ne' hP.ne']
-  ring
-
-/-- **The information at low signal-to-noise ratio.** For a random vector `Z` of finite power and
-independent white Gaussian noise `x` of power `P`, `P I(Z; Z + x) → (1/2) ∑ᵢ Var(Zᵢ)` as
-`P → ∞`. -/
-theorem tendsto_mul_toReal_mutualInfoMeasure_whiteNoise (hn : 0 < n)
-    (h₂ : ∀ i, Integrable (fun s ↦ s i ^ 2) ν) :
-    Tendsto (fun P : ℝ ↦
-      P * (mutualInfoMeasure (ν ⊗ₘ additiveNoiseKernel (whiteNoise n P))).toReal) atTop
-      (𝓝 ((∑ i, variance (fun s ↦ s i) ν) / 2)) := by
-  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
-  set E : ℝ → ℝ := fun P ↦ entropyPower (fun y ↦ ∫ s, whiteNoiseDensity P (y - s) ∂ν)
-  have hE := tendsto_entropyPower_integral_whiteNoiseDensity_sub ν hn h₂
-  have hd : Tendsto (fun P ↦ P * ((E P - P) / P)) atTop
-      (𝓝 ((∑ i, variance (fun s ↦ s i) ν) / n)) := by
-    refine hE.congr' ?_
-    filter_upwards [eventually_gt_atTop 0] with P hP
-    rw [mul_div_cancel₀ _ hP.ne']
-  have h := (tendsto_mul_log_one_add_of_tendsto hd).const_mul (n / 2 : ℝ)
-  rw [show (n / 2 : ℝ) * ((∑ i, variance (fun s ↦ s i) ν) / n) =
-    (∑ i, variance (fun s ↦ s i) ν) / 2 by field_simp] at h
-  refine h.congr' ?_
-  filter_upwards [eventually_gt_atTop 0] with P hP
-  rw [toReal_mutualInfoMeasure_whiteNoise_eq_log_entropyPower ν hn h₂ hP,
-    show 1 + (E P - P) / P = E P / P by field_simp; ring]
-  ring
+omit [IsProbabilityMeasure ν] in
+/-- The density of the sum of a vector of density `q` and white Gaussian noise of power `P`, written
+as a mean over the noise or as a mean over the vector. -/
+theorem integral_sub_whiteNoise_eq {q : (Fin n → ℝ) → ℝ} (hqm : AEMeasurable q)
+    (hq : ∀ x, 0 ≤ q x) {P : ℝ} (hP : 0 < P) :
+    (fun y ↦ ∫ x, q (y - x) ∂(whiteNoise n P)) = fun y ↦ ∫ s, whiteNoiseDensity P (y - s)
+      ∂(volume.withDensity fun x ↦ ENNReal.ofReal (q x)) := by
+  funext y
+  rw [integral_withDensity_ofReal hqm hq, whiteNoise_eq_withDensity_whiteNoiseDensity hP,
+    integral_withDensity_ofReal (measurable_whiteNoiseDensity P).aemeasurable
+      (isProbDensity_whiteNoiseDensity hP).1,
+    ← integral_sub_left_eq_self (fun z ↦ whiteNoiseDensity P z * q (y - z)) volume y]
+  simp only [sub_sub_cancel]
+  exact integral_congr_ae (Eventually.of_forall fun x ↦ mul_comm _ _)
 
 end Vector
 
@@ -178,16 +152,47 @@ section Independent
 variable {Ω : Type*} [MeasurableSpace Ω] {prob : Measure Ω} [IsProbabilityMeasure prob]
   {Z : ℤ → Ω → ℝ}
 
-/-- For independent samples of one law `μ`, the information between a block of `n` samples and the
-block plus white Gaussian noise is `n` times that of one sample. -/
-theorem mutualInfoMeasure_pi_whiteNoise (μ : Measure ℝ) [IsProbabilityMeasure μ] (n : ℕ) (P : ℝ) :
-    mutualInfoMeasure (Measure.pi (fun _ : Fin n ↦ μ) ⊗ₘ additiveNoiseKernel (whiteNoise n P)) =
-      n * mutualInfoMeasure (Measure.pi (fun _ : Fin 1 ↦ μ) ⊗ₘ
-        additiveNoiseKernel (whiteNoise 1 P)) := by
-  rw [mutualInfoMeasure_pi_compProd μ _ _
-      (isMemorylessKernel_additiveNoiseKernel_whiteNoise n P),
-    mutualInfoMeasure_pi_compProd μ _ _ (isMemorylessKernel_additiveNoiseKernel_whiteNoise 1 P)]
-  simp
+/-- For independent samples of one law `μ`, the samples plus white Gaussian noise are independent
+samples of one density, so that the entropy power of a block of `n` samples is that of one
+sample. -/
+theorem entropyPower_integral_whiteNoiseDensity_pi (μ : Measure ℝ) [IsProbabilityMeasure μ]
+    (h₂ : Integrable (fun t ↦ t ^ 2) μ) {P : ℝ} (hP : 0 < P) (hn : 0 < n) :
+    entropyPower (fun y ↦ ∫ s, whiteNoiseDensity P (y - s) ∂(Measure.pi fun _ : Fin n ↦ μ)) =
+      entropyPower fun y ↦ ∫ s, whiteNoiseDensity P (y - s) ∂(Measure.pi fun _ : Fin 1 ↦ μ) := by
+  set f : ℝ → ℝ := fun t ↦ ∫ s, gaussianPDFReal 0 P.toNNReal (t - s) ∂μ with hf
+  -- the density of a block is the product of the densities of the samples
+  have hprod : ∀ m : ℕ, (fun y : Fin m → ℝ ↦ ∫ s, whiteNoiseDensity P (y - s)
+      ∂(Measure.pi fun _ : Fin m ↦ μ)) = fun y ↦ ∏ i, f (y i) := fun m ↦ by
+    funext y
+    exact integral_fintype_prod_eq_prod (μ := fun _ : Fin m ↦ μ)
+      (fun i s ↦ gaussianPDFReal 0 P.toNNReal (y i - s))
+  -- the density of one sample, on the line
+  have he := volume_preserving_funUnique (Fin 1) ℝ
+  have hemb := (MeasurableEquiv.funUnique (Fin 1) ℝ).measurableEmbedding
+  have h1 : (fun y : Fin 1 → ℝ ↦ ∏ i, f (y i)) = f ∘ MeasurableEquiv.funUnique (Fin 1) ℝ := by
+    funext y
+    simp
+  have hmp : MeasurePreserving (fun x : Fin 1 → ℝ ↦ x 0) (Measure.pi fun _ : Fin 1 ↦ μ) μ :=
+    measurePreserving_eval _ 0
+  have hd := isProbDensity_mixtureDensity (σ := fun s : Fin 1 → ℝ ↦ s)
+    (ρ := Measure.pi fun _ : Fin 1 ↦ μ) measurable_id hP
+  have hdint := integrable_negMulLog_mixtureDensity (σ := fun s : Fin 1 → ℝ ↦ s)
+    (ρ := Measure.pi fun _ : Fin 1 ↦ μ) measurable_id hP fun i ↦ by
+      rw [Subsingleton.elim i 0]
+      exact hmp.integrable_comp_of_integrable h₂
+  have hmix : mixtureDensity (whiteNoiseDensity P) (fun s : Fin 1 → ℝ ↦ s)
+      (Measure.pi fun _ : Fin 1 ↦ μ) = f ∘ MeasurableEquiv.funUnique (Fin 1) ℝ :=
+    (hprod 1).trans h1
+  rw [hmix] at hd hdint
+  have hfi : Integrable f := (he.integrable_comp_emb hemb).1 hd.2.1
+  have hf1 : ∫ t, f t = 1 := by rw [← he.integral_comp hemb f]; exact hd.2.2
+  have hfint : Integrable fun t ↦ negMulLog (f t) :=
+    (he.integrable_comp_emb hemb (g := fun t ↦ negMulLog (f t))).1 hdint
+  have hE : ∀ m : ℕ, 0 < m → entropyPower (fun y : Fin m → ℝ ↦ ∏ i, f (y i)) =
+      entropyPowerOf (diffEntropy f) := fun m hm ↦ by
+    have hm' : (m : ℝ) ≠ 0 := by exact_mod_cast hm.ne'
+    rw [entropyPower, diffEntropy_fintype_prod m hfi hf1 hfint, mul_div_cancel_left₀ _ hm']
+  rw [hprod n, hprod 1, hE n hn, hE 1 one_pos]
 
 /-- The law of a block of independent samples of one law is the product law. -/
 theorem map_sampleBlock_eq_pi_of_iIndepFun (hZ : ∀ k, Measurable (Z k))
@@ -200,15 +205,15 @@ theorem map_sampleBlock_eq_pi_of_iIndepFun (hZ : ∀ k, Measurable (Z k))
   simp_rw [(hident _).map_eq] at h
   exact h
 
-/-- For independent samples of one law of finite variance, the information per sample `j(P)` between
-the samples and the samples plus independent white Gaussian noise of power `P` satisfies
-`P j(P) → Var(Z₀) / 2` as `P → ∞`. -/
-theorem tendsto_mul_liminf_mutualInfoMeasure_of_iIndepFun (hZ : ∀ k, Measurable (Z k))
-    (hind : iIndepFun Z prob) (hident : ∀ k, IdentDistrib (Z k) (Z 0) prob prob)
-    (h₂ : Integrable (fun ω ↦ Z 0 ω ^ 2) prob) :
-    Tendsto (fun P : ℝ ↦ P * liminf (fun n : ℕ ↦ (mutualInfoMeasure
-      (prob.map (sampleBlock Z n) ⊗ₘ additiveNoiseKernel (whiteNoise n P))).toReal / n) atTop)
-      atTop (𝓝 (variance (Z 0) prob / 2)) := by
+/-- For independent samples of one law of finite variance, with block densities `q n`, plus
+independent white Gaussian noise of power `P`, the entropy power per sample less `P` tends to
+`Var(Z₀)` as `P → ∞`. -/
+theorem tendsto_liminf_entropyPower_sub_of_iIndepFun {q : (n : ℕ) → (Fin n → ℝ) → ℝ}
+    (hZ : ∀ k, Measurable (Z k)) (hind : iIndepFun Z prob)
+    (hident : ∀ k, IdentDistrib (Z k) (Z 0) prob prob)
+    (h₂ : Integrable (fun ω ↦ Z 0 ω ^ 2) prob) (hq : HasBlockDensities Z prob q) :
+    Tendsto (fun P : ℝ ↦ liminf (fun n : ℕ ↦ entropyPower fun y ↦
+      ∫ x, q n (y - x) ∂(whiteNoise n P)) atTop - P) atTop (𝓝 (variance (Z 0) prob)) := by
   set μ := prob.map (Z 0) with hμ
   have hμp : IsProbabilityMeasure μ :=
     (Measure.isProbabilityMeasure_map_iff (hZ 0).aemeasurable).2 inferInstance
@@ -216,24 +221,25 @@ theorem tendsto_mul_liminf_mutualInfoMeasure_of_iIndepFun (hZ : ∀ k, Measurabl
     (integrable_map_measure (by fun_prop) (hZ 0).aemeasurable).2 h₂
   have hmp : ∀ i : Fin 1, MeasurePreserving (fun x : Fin 1 → ℝ ↦ x i)
       (Measure.pi fun _ : Fin 1 ↦ μ) μ := fun i ↦ measurePreserving_eval _ i
-  have h := tendsto_mul_toReal_mutualInfoMeasure_whiteNoise (Measure.pi fun _ : Fin 1 ↦ μ) one_pos
-    fun i ↦ (hmp i).integrable_comp_of_integrable hsq
-  have hvar : ∑ i : Fin 1, variance (fun x : Fin 1 → ℝ ↦ x i) (Measure.pi fun _ : Fin 1 ↦ μ) =
-      variance (Z 0) prob := by
-    rw [Fin.sum_univ_one]
+  have h := tendsto_entropyPower_integral_whiteNoiseDensity_sub (Measure.pi fun _ : Fin 1 ↦ μ)
+    one_pos fun i ↦ (hmp i).integrable_comp_of_integrable hsq
+  have hvar : (∑ i : Fin 1, variance (fun x : Fin 1 → ℝ ↦ x i) (Measure.pi fun _ : Fin 1 ↦ μ)) /
+      (1 : ℕ) = variance (Z 0) prob := by
+    rw [Fin.sum_univ_one, Nat.cast_one, div_one]
     have h1 := variance_map (X := id) (μ := prob) (Y := Z 0) aemeasurable_id (hZ 0).aemeasurable
     have h2 := variance_map (X := id) (μ := Measure.pi fun _ : Fin 1 ↦ μ)
       (Y := fun x : Fin 1 → ℝ ↦ x 0) aemeasurable_id (hmp 0).measurable.aemeasurable
     rw [(hmp 0).map_eq] at h2
     exact h2.symm.trans h1
   rw [hvar] at h
-  refine h.congr fun P ↦ ?_
+  refine h.congr' ?_
+  filter_upwards [eventually_gt_atTop 0] with P hP
   congr 1
   refine (Tendsto.liminf_eq (tendsto_const_nhds.congr' ?_)).symm
   filter_upwards [eventually_gt_atTop 0] with n hn
-  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
-  rw [map_sampleBlock_eq_pi_of_iIndepFun hZ hind hident, mutualInfoMeasure_pi_whiteNoise μ n P,
-    ENNReal.toReal_mul, ENNReal.toReal_natCast, mul_div_cancel_left₀ _ hn']
+  rw [integral_sub_whiteNoise_eq (hq n).2.1 (hq n).1 hP, ← (hq n).2.2,
+    map_sampleBlock_eq_pi_of_iIndepFun hZ hind hident,
+    entropyPower_integral_whiteNoiseDensity_pi μ hsq hP hn]
 
 end Independent
 
@@ -305,18 +311,16 @@ private theorem intervalIntegrable_log_one_add_div (hS₀ : ∀ ν, 0 ≤ S ν)
       abs_of_nonneg h0]
     linarith [log_le_sub_one_of_pos (show 0 < 1 + S ν / P by linarith)]
 
-/-- For Gaussian samples with a spectral density `S`, the information per sample between the samples
-and the samples plus independent white Gaussian noise of power `P` tends to
-`(1/2) ∫ log (1 + S / P)`: the entropy per sample of the sum, whose spectral density is `S + P`,
-less that of the noise (Szegő's limit theorem). -/
-theorem tendsto_mutualInfoMeasure_whiteNoise_div_of_spectralToeplitz (hS₀ : ∀ ν, 0 ≤ S ν)
+/-- For Gaussian samples with a spectral density `S` plus independent white Gaussian noise of power
+`P`, whose spectral density is `S + P`, the entropy power per sample tends to `exp ∫ log (S + P)`
+(Szegő's limit theorem), written `P exp ∫ log (1 + S / P)`. -/
+theorem tendsto_entropyPower_whiteNoise_of_spectralToeplitz (hS₀ : ∀ ν, 0 ≤ S ν)
     (hSpos : ∀ᵐ ν ∂(volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))), 0 < S ν)
     (hSeven : ∀ ν, S (-ν) = S ν) (hS : IntervalIntegrable S volume (-1 / 2) (1 / 2))
     {P : ℝ} (hP : 0 < P) :
-    Tendsto (fun n : ℕ ↦ (mutualInfoMeasure
-      ((volume.withDensity fun x ↦ ENNReal.ofReal (gaussianDensity (spectralToeplitz S n)⁻¹ x)) ⊗ₘ
-        additiveNoiseKernel (whiteNoise n P))).toReal / n) atTop
-      (𝓝 (1 / 2 * ∫ ν in (-1 / 2 : ℝ)..(1 / 2), log (1 + S ν / P))) := by
+    Tendsto (fun n : ℕ ↦ entropyPower fun y ↦
+      ∫ x, gaussianDensity (spectralToeplitz S n)⁻¹ (y - x) ∂(whiteNoise n P)) atTop
+      (𝓝 (P * exp (∫ ν in (-1 / 2 : ℝ)..(1 / 2), log (1 + S ν / P)))) := by
   have hlogeq : ∀ ν, log (S ν + P) = log P + log (1 + S ν / P) := fun ν ↦ by
     have h0 : 0 ≤ S ν / P := div_nonneg (hS₀ ν) hP.le
     rw [← log_mul hP.ne' (by linarith)]
@@ -328,27 +332,20 @@ theorem tendsto_mutualInfoMeasure_whiteNoise_div_of_spectralToeplitz (hS₀ : �
     (fun ν ↦ add_nonneg (hS₀ ν) hP.le) (ae_of_all _ fun ν ↦ add_pos_of_nonneg_of_pos (hS₀ ν) hP)
     (fun ν ↦ by simp only [hSeven]) (hS.add intervalIntegrable_const)
     (by simp_rw [hlogeq]; exact intervalIntegrable_const.add hli)
-  have hw := hasDiffEntropyRate_prod_gaussianPDFReal hP
-  have h := hrate.sub hw
-  have hval : 1 / 2 * log (2 * π * exp 1) + 1 / 2 * (∫ ν in (-1 / 2 : ℝ)..(1 / 2), log (S ν + P)) -
-      log √(2 * π * exp 1 * P) = 1 / 2 * ∫ ν in (-1 / 2 : ℝ)..(1 / 2), log (1 + S ν / P) := by
+  have h := ((show Continuous entropyPowerOf by unfold entropyPowerOf; fun_prop).tendsto _).comp
+    hrate
+  have hval : ∫ ν in (-1 / 2 : ℝ)..(1 / 2), log (S ν + P) =
+      log P + ∫ ν in (-1 / 2 : ℝ)..(1 / 2), log (1 + S ν / P) := by
     simp_rw [hlogeq]
     rw [intervalIntegral.integral_add intervalIntegrable_const hli, intervalIntegral.integral_const,
-      log_sqrt (by positivity), log_mul (by positivity) hP.ne', smul_eq_mul]
+      smul_eq_mul]
     ring
-  rw [hval] at h
+  rw [entropyPowerOf_spectral, hval, exp_add, exp_log hP] at h
   refine h.congr fun n ↦ ?_
   have hA := posDef_spectralToeplitz hS₀ hSpos hS n
-  have hp := (isProbDensity_gaussianDensity hA.inv).isProbabilityMeasure_withDensity
-  have hAP : (spectralToeplitz S n + P • 1).PosDef := hA.add (Matrix.PosDef.one.smul hP)
-  have hint : Integrable fun y ↦ negMulLog (∫ x, whiteNoiseDensity P (y - x) ∂(volume.withDensity
-      fun x ↦ ENNReal.ofReal (gaussianDensity (spectralToeplitz S n)⁻¹ x))) := by
-    simp_rw [congrFun (integral_whiteNoiseDensity_gaussianDensity hA hP)]
-    exact integrable_negMulLog_gaussianDensity hAP.inv
-  rw [whiteNoise_eq_withDensity_whiteNoiseDensity hP,
-    toReal_mutualInfoMeasure_compProd_additiveNoiseKernel _ (isProbDensity_whiteNoiseDensity hP)
-      (diffEntropy_whiteNoiseDensity hP).1 hint, integral_whiteNoiseDensity_gaussianDensity hA hP,
-    ← spectralToeplitz_add_const hS, sub_div]
+  have hg := isProbDensity_gaussianDensity hA.inv
+  rw [integral_sub_whiteNoise_eq hg.2.1.1.aemeasurable hg.1 hP,
+    integral_whiteNoiseDensity_gaussianDensity hA hP, ← spectralToeplitz_add_const hS]
   rfl
 
 /-- `P ∫ log (1 + S / P) → ∫ S` as `P → ∞`, by dominated convergence: `P log (1 + S / P)` lies
@@ -372,21 +369,46 @@ theorem tendsto_mul_integral_log_one_add_div (hS₀ : ∀ ν, 0 ≤ S ν)
           linarith [log_le_sub_one_of_pos (show 0 < 1 + S ν / P by linarith)]
       _ = S ν := mul_div_cancel₀ _ hP.ne'
 
-/-- For Gaussian samples with a spectral density `S`, the information per sample `j(P)` between the
-samples and the samples plus independent white Gaussian noise of power `P` satisfies
-`P j(P) → (1/2) ∫ S` as `P → ∞`. -/
-theorem tendsto_mul_liminf_mutualInfoMeasure_of_spectralToeplitz (hS₀ : ∀ ν, 0 ≤ S ν)
+/-- For Gaussian samples with a spectral density `S` plus independent white Gaussian noise of power
+`P`, the entropy power per sample less `P` tends to `∫ S`, the power of the samples, as `P → ∞`. -/
+theorem tendsto_liminf_entropyPower_sub_of_spectralToeplitz (hS₀ : ∀ ν, 0 ≤ S ν)
     (hSpos : ∀ᵐ ν ∂(volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))), 0 < S ν)
     (hSeven : ∀ ν, S (-ν) = S ν) (hS : IntervalIntegrable S volume (-1 / 2) (1 / 2)) :
-    Tendsto (fun P : ℝ ↦ P * liminf (fun n : ℕ ↦ (mutualInfoMeasure
-      ((volume.withDensity fun x ↦ ENNReal.ofReal (gaussianDensity (spectralToeplitz S n)⁻¹ x)) ⊗ₘ
-        additiveNoiseKernel (whiteNoise n P))).toReal / n) atTop) atTop
-      (𝓝 ((∫ ν in (-1 / 2 : ℝ)..(1 / 2), S ν) / 2)) := by
-  refine ((tendsto_mul_integral_log_one_add_div hS₀ hS).div_const 2).congr' ?_
-  filter_upwards [eventually_gt_atTop 0] with P hP
-  have h := tendsto_mutualInfoMeasure_whiteNoise_div_of_spectralToeplitz hS₀ hSpos hSeven hS hP
-  rw [h.liminf_eq]
-  ring
+    Tendsto (fun P : ℝ ↦ liminf (fun n : ℕ ↦ entropyPower fun y ↦
+      ∫ x, gaussianDensity (spectralToeplitz S n)⁻¹ (y - x) ∂(whiteNoise n P)) atTop - P) atTop
+      (𝓝 (∫ ν in (-1 / 2 : ℝ)..(1 / 2), S ν)) := by
+  set u : ℝ → ℝ := fun P ↦ ∫ ν in (-1 / 2 : ℝ)..(1 / 2), log (1 + S ν / P)
+  have hPu := tendsto_mul_integral_log_one_add_div hS₀ hS
+  have hu : Tendsto u atTop (𝓝 0) := by
+    have h := hPu.mul tendsto_inv_atTop_zero
+    rw [mul_zero] at h
+    refine h.congr' ?_
+    filter_upwards [eventually_gt_atTop 0] with P hP
+    simp only [u]
+    field_simp
+  -- `u ≤ exp u - 1 ≤ u exp u`
+  have hup : Tendsto (fun P ↦ P * u P * exp (u P)) atTop
+      (𝓝 (∫ ν in (-1 / 2 : ℝ)..(1 / 2), S ν)) := by
+    have h := hPu.mul ((Real.continuous_exp.tendsto 0).comp hu)
+    rwa [exp_zero, mul_one] at h
+  have hE : ∀ᶠ P : ℝ in atTop, liminf (fun n : ℕ ↦ entropyPower fun y ↦
+      ∫ x, gaussianDensity (spectralToeplitz S n)⁻¹ (y - x) ∂(whiteNoise n P)) atTop - P =
+        P * (exp (u P) - 1) := by
+    filter_upwards [eventually_gt_atTop 0] with P hP
+    rw [(tendsto_entropyPower_whiteNoise_of_spectralToeplitz hS₀ hSpos hSeven hS hP).liminf_eq]
+    ring
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' hPu hup ?_ ?_
+  · filter_upwards [hE, eventually_gt_atTop 0] with P h hP
+    have h0 : u P ≤ exp (u P) - 1 := by linarith [add_one_le_exp (u P)]
+    rw [h]
+    exact mul_le_mul_of_nonneg_left h0 hP.le
+  · filter_upwards [hE, eventually_gt_atTop 0] with P h hP
+    rw [h, mul_assoc]
+    refine mul_le_mul_of_nonneg_left ?_ hP.le
+    have h1 := add_one_le_exp (-u P)
+    have h2 := mul_le_mul_of_nonneg_right h1 (exp_pos (u P)).le
+    rw [← exp_add, neg_add_cancel, exp_zero] at h2
+    linarith
 
 end Spectral
 
