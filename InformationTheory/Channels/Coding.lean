@@ -3,6 +3,8 @@ module
 public import InformationTheory.Channels.BlockSource
 public import InformationTheory.Channels.CodingBlockCode
 public import InformationTheory.Channels.Fano
+public import InformationTheory.Channels.MemoryCodeConverse
+public import InformationTheory.Channels.MemoryCodeIndecomposable
 public import InformationTheory.Channels.SourceChannel
 public import InformationTheory.Channels.Memoryless
 public import Mathlib.Logic.Equiv.Fin.Basic
@@ -139,7 +141,12 @@ theorem eventually_exists_errorFreqFrom_lt {ρ : Q → ℝ} (hρ : (∀ α, 0 �
     {ε : ℝ} (hε : 0 < ε) :
     ∀ᶠ n : ℕ in atTop, ∃ k : ℕ, r * n ≤ k ∧ (k : ℝ) < r * n + 1 ∧ ∃ c : BlockCode A X Y k n,
       c.errorFreqFrom ch F μ ρ 1 < ε ∧ r * c.equivocationFrom ch F μ ρ 1 < ε := by
-  sorry
+  obtain ⟨m, hm⟩ :=
+    MemoryCode.eventually_exists_errorFreqFrom_lt ch F hρ hgood hF hμ hH hr hrH hε
+  filter_upwards [hm] with n ⟨k, hk, hk', c, hc⟩
+  refine ⟨k, hk, hk', c.firstCode, ?_⟩
+  rw [c.errorFreqFrom_firstCode, c.equivocationFrom_firstCode]
+  exact hc 1
 
 /-- **The fundamental theorem, `r H > C`.** Under the hypotheses of
 `eventually_exists_errorFreqFrom_lt`, if `r H > C`, then for every `ε > 0` and every long enough
@@ -153,7 +160,12 @@ theorem eventually_exists_equivocationFrom_lt {ρ : Q → ℝ} (hρ : (∀ α, 0
     {ε : ℝ} (hε : 0 < ε) :
     ∀ᶠ n : ℕ in atTop, ∃ k : ℕ, r * n ≤ k ∧ (k : ℝ) < r * n + 1 ∧ ∃ c : BlockCode A X Y k n,
       r * c.equivocationFrom ch F μ ρ 1 < r * H - C + ε := by
-  sorry
+  obtain ⟨m, hm⟩ :=
+    MemoryCode.eventually_exists_equivocationFrom_lt ch F hρ hgood hF.1 hμ hH hr hrH hε
+  filter_upwards [hm] with n ⟨k, hk, hk', c, hc⟩
+  refine ⟨k, hk, hk', c.firstCode, ?_⟩
+  rw [c.equivocationFrom_firstCode]
+  exact hc 1
 
 /-- **The converse.** For every channel of capacity `C` from the law `ρ` of its initial state, every
 source of entropy `H` per letter with stationary law `μ`, producing `r > 0` letters per symbol, and
@@ -163,112 +175,34 @@ theorem le_liminf_equivocationFrom {ρ : Q → ℝ} (hρ : (∀ α, 0 ≤ ρ α)
     (hC : ch.IsCapacityFromAll ρ C) {μ : S → ℝ} (hμ : MarkovChain.IsStationary F.stateMatrix μ)
     {H : ℝ} (hH : Tendsto (F.blockEntropy μ) atTop (𝓝 H)) {r : ℝ} (hr : 0 < r) {k n : ℕ}
     (c : BlockCode A X Y k n) (hn : 0 < n) (hkn : r * n ≤ k) :
-    r * H - C ≤ r * liminf (fun b : ℕ ↦ c.equivocationFrom ch F μ ρ b) atTop := by
-  classical
-  obtain ⟨n', rfl⟩ : ∃ n', n = n' + 1 := ⟨n - 1, by omega⟩
-  have hnr : (0 : ℝ) < (n' + 1 : ℕ) := by positivity
-  have hk : (0 : ℝ) < k := lt_of_lt_of_le (mul_pos hr hnr) hkn
-  have hlaw := fun N ↦ F.hmmKernel.law_isProb (μ := μ) ⟨hμ.1, hμ.2.1⟩ N
-  simp_rw [← F.letterLaw_eq_law] at hlaw
-  -- the code applied to the source makes a finite-state source `G` of inputs of the channel
-  set M := F.encodeKernel c.enc
-  set G := M.unblock.toSource
-  set μG := M.unblockInit μ
-  have hμG := M.unblockInit_isProb ⟨hμ.1, hμ.2.1⟩
-  -- its rates of transmission are at most `C` in the limit
-  set I : ℕ → ℝ := fun N ↦ mutualInfo (ch.jointLawFS G μG ρ N) / N with hIdef
-  have hp := fun N ↦ ch.jointLawFS_isProb G hμG hρ N
-  have hI0 : ∀ N, 0 ≤ I N := fun N ↦ div_nonneg (mutualInfo_nonneg (hp N)) (Nat.cast_nonneg _)
-  have hbdd : IsBoundedUnder (· ≤ ·) atTop I :=
-    isBoundedUnder_of ⟨_, fun N ↦ FiniteStateChannel.mutualInfo_div_le_log_card (hp N)⟩
-  have hlimsup : limsup I atTop ≤ C := hC.1 (ch.limsup_mem_ratesAll G hμG ρ)
-  have hC0 : 0 ≤ C :=
-    (le_limsup_of_frequently_le (Frequently.of_forall hI0) hbdd).trans hlimsup
-  -- over `b` blocks the equivocation is the entropy of the message less the rate of transmission
-  have hkey : ∀ b : ℕ, 0 < b → (b * k : ℝ) * H - (b * (n' + 1) : ℕ) * I (b * (n' + 1)) ≤
-      condEntropy (swapDist fun wy ↦ ∑ α, ρ α * c.messageLaw ch F μ α b wy) := by
-    intro b hb
-    set P : (Fin b → Fin k → A) → ℝ := fun w ↦ F.letterLaw μ (flattenBlocks w) with hP
-    have hPp : (∀ w, 0 ≤ P w) ∧ ∑ w, P w = 1 :=
-      ⟨fun w ↦ (hlaw _).1 _, by
-        rw [hP, sum_comp_flattenBlocks (fun x ↦ F.letterLaw μ x)]; exact (hlaw _).2⟩
-    set K : (Fin (b * (n' + 1)) → X) → (Fin b → Fin (n' + 1) → Y) → ℝ :=
-      fun x y ↦ ∑ α, ρ α * ch.blockProb α x (flattenBlocks y) with hK
-    have hK0 : ∀ x y, 0 ≤ K x y := fun x y ↦
-      sum_nonneg fun α _ ↦ mul_nonneg (hρ.1 α) (ch.blockProb_nonneg _ _ _)
-    have hK1 : ∀ x, ∑ y, K x y = 1 := fun x ↦ by
-      calc ∑ y, K x y = ∑ α, ρ α * ∑ y, ch.blockProb α x (flattenBlocks y) := by
-            simp only [hK, mul_sum]; exact Finset.sum_comm
-        _ = ∑ α, ρ α := sum_congr rfl fun α _ ↦ by
-            rw [sum_comp_flattenBlocks (fun y ↦ ch.blockProb α x y), ch.sum_blockProb, mul_one]
-        _ = 1 := hρ.2
-    set φ : (Fin b → Fin k → A) → Fin (b * (n' + 1)) → X :=
-      fun w ↦ flattenBlocks fun j ↦ c.enc (w j) with hφ
-    have hmsg : (fun wy ↦ ∑ α, ρ α * c.messageLaw ch F μ α b wy) =
-        fun wy ↦ P wy.1 * K (φ wy.1) wy.2 := by
-      funext wy
-      simp only [messageLaw, hP, hK, hφ, mul_sum]
-      exact sum_congr rfl fun α _ ↦ by ring
-    rw [hmsg, condEntropy_swap_channel hPp φ hK0 hK1]
-    -- the law of the inputs is that of the first `b (n' + 1)` letters of `G`
-    have hPx : ∀ x, (∑ w with φ w = x, P w) = G.letterLaw μG x := fun x ↦ by
-      obtain ⟨y, rfl⟩ := (flattenEquiv X b (n' + 1)).surjective x
-      have hfil : ∀ w, φ w = flattenEquiv X b (n' + 1) y ↔ ∀ j, c.enc (w j) = y j := fun w ↦ by
-        change flattenBlocks (fun j ↦ c.enc (w j)) = _ ↔ _
-        rw [← flattenEquiv_apply, Equiv.apply_eq_iff_eq, funext_iff]
-      simp_rw [hfil]
-      rw [flattenEquiv_apply, HMMKernel.letterLaw_toSource, HMMKernel.law_unblock,
-        FiniteStateSource.law_encodeKernel]
-    have hq : (fun xy : (Fin (b * (n' + 1)) → X) × (Fin b → Fin (n' + 1) → Y) ↦
-        (∑ w with φ w = xy.1, P w) * K xy.1 xy.2) =
-        fun xy ↦ ch.jointLawFS G μG ρ (b * (n' + 1)) (xy.1, flattenEquiv Y b (n' + 1) xy.2) := by
-      funext xy
-      rw [hPx, FiniteStateChannel.jointLawFS, flattenEquiv_apply]
-    rw [hq, mutualInfo_comp_equiv_snd _ (hp _).1]
-    have hN : ((b * (n' + 1) : ℕ) : ℝ) ≠ 0 := by positivity
-    have hIN : ((b * (n' + 1) : ℕ) : ℝ) * I (b * (n' + 1)) =
-        mutualInfo (ch.jointLawFS G μG ρ (b * (n' + 1))) := by
-      rw [hIdef]
-      field_simp
-    have hH' : ((b * k : ℕ) : ℝ) * H ≤ entropy P := by
-      rw [hP, entropy_comp_flattenBlocks (fun x ↦ F.letterLaw μ x)]
-      exact F.mul_le_entropy_letterLaw hμ hH (b * k)
-    push_cast at hH'
-    rw [hIN]
-    linarith
-  have hle := c.equivocationFrom_le_log_card ch F ⟨hμ.1, hμ.2.1⟩ hρ
-  -- the bound in the limit
-  have hlim : ∀ ε > 0, H - (n' + 1 : ℕ) / k * (C + ε) ≤
-      liminf (fun b : ℕ ↦ c.equivocationFrom ch F μ ρ b) atTop := by
-    intro ε hε
-    have hev : ∀ᶠ N in atTop, I N < C + ε :=
-      eventually_lt_of_limsup_lt (by linarith) hbdd
-    have hmul : Tendsto (fun b : ℕ ↦ b * (n' + 1)) atTop atTop :=
-      tendsto_atTop_mono (fun b ↦ Nat.le_mul_of_pos_right b (Nat.succ_pos n')) tendsto_id
-    refine le_liminf_of_le (isCoboundedUnder_ge_of_le atTop hle) ?_
-    filter_upwards [hmul.eventually hev, eventually_gt_atTop 0] with b hb hb0
-    have h1 := hkey b hb0
-    have hb' : (0 : ℝ) < b := by exact_mod_cast hb0
-    rw [equivocationFrom, le_div_iff₀ (by positivity)]
-    have h2 : ((b * (n' + 1) : ℕ) : ℝ) * I (b * (n' + 1)) ≤ ((b * (n' + 1) : ℕ) : ℝ) * (C + ε) :=
-      mul_le_mul_of_nonneg_left hb.le (by positivity)
-    have h3 : (H - (n' + 1 : ℕ) / k * (C + ε)) * (b * k) =
-        (b * k : ℝ) * H - ((b * (n' + 1) : ℕ) : ℝ) * (C + ε) := by
-      push_cast
-      field_simp
-    rw [h3]
-    linarith
-  -- with `r (n' + 1) ≤ k`
-  refine le_of_forall_pos_le_add fun ε hε ↦ ?_
-  have h := mul_le_mul_of_nonneg_left (hlim ε hε) hr.le
-  rw [mul_sub] at h
-  have hrk : r * (n' + 1 : ℕ) / k ≤ 1 := by rw [div_le_one hk]; exact hkn
-  have h4 : r * ((n' + 1 : ℕ) / k * (C + ε)) ≤ C + ε := by
-    rw [← mul_assoc, mul_div_assoc', ]
-    calc r * (n' + 1 : ℕ) / k * (C + ε) ≤ 1 * (C + ε) :=
-          mul_le_mul_of_nonneg_right hrk (by linarith)
-      _ = C + ε := one_mul _
-  linarith
+    r * H - C ≤ r * liminf (fun b : ℕ ↦ c.equivocationFrom ch F μ ρ b) atTop :=
+  MemoryCode.le_liminf_equivocationFrom ch F hρ hC hμ hH hr c.toMemoryCode hn hkn
+
+/-- A block code that sends the fraction `θ` of the letters from every initial state of the
+channel. -/
+private theorem exists_of_sendsFraction {μ : S → ℝ} {r θ : ℝ}
+    (h : MemoryCode.SendsFraction Unit ch F μ r θ {ρ | (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1})
+    (hμ : MarkovChain.IsStationary F.stateMatrix μ) {H : ℝ}
+    (hH : Tendsto (F.blockEntropy μ) atTop (𝓝 H)) (hr : 0 < r) (hθ₁ : θ ≤ 1) {ε : ℝ}
+    (hε : 0 < ε) :
+    ∃ k n : ℕ, 0 < n ∧ r * n ≤ k ∧ (k : ℝ) < r * n + 1 ∧ ∃ c : BlockCode A X Y k n,
+      ∀ (α : Q) (b : ℕ), c.errorFreq ch F μ α b < 1 - θ + ε ∧
+        r * c.equivocation ch F μ α b < (1 - θ) * (r * H) + ε := by
+  obtain ⟨n, ⟨c, hc⟩, hn⟩ := ((h.eventually_exists_lt (fun _ hρ ↦ hρ) hμ hH hr hθ₁ hε).and
+    (eventually_gt_atTop 0)).exists
+  refine ⟨_, n, hn, Nat.le_ceil _, Nat.ceil_lt_add_one (by positivity), c.firstCode,
+    fun α b ↦ ?_⟩
+  set δ : Q → ℝ := fun β ↦ if β = α then 1 else 0 with hδdef
+  have hδ : (∀ β, 0 ≤ δ β) ∧ ∑ β, δ β = 1 :=
+    ⟨fun β ↦ by simp only [hδdef]; split_ifs <;> norm_num, by simp [hδdef]⟩
+  have h1 : c.firstCode.errorFreq ch F μ α b = c.errorFreqFrom ch F μ δ b := by
+    rw [← c.toMemoryCode_firstCode, errorFreqFrom_toMemoryCode]
+    simp [errorFreqFrom, hδdef, MemoryCode.toMemoryCode_firstCode]
+  have h2 : c.firstCode.equivocation ch F μ α b = c.equivocationFrom ch F μ δ b := by
+    rw [← c.toMemoryCode_firstCode, equivocationFrom_toMemoryCode]
+    simp [equivocation, equivocationFrom, hδdef, MemoryCode.toMemoryCode_firstCode]
+  rw [h1, h2]
+  exact hc δ hδ b
 
 /-- **The fundamental theorem for an indecomposable channel, `r H ≤ C`.** For an indecomposable
 channel of capacity `C` over the stationary unifilar sources, and an ergodic finite-state source of
@@ -284,7 +218,23 @@ theorem exists_errorFreq_lt (hch : ch.IsIndecomposable) {ρ : Q → ℝ}
     {ε : ℝ} (hε : 0 < ε) :
     ∃ k n : ℕ, 0 < n ∧ r * n ≤ k ∧ (k : ℝ) < r * n + 1 ∧ ∃ c : BlockCode A X Y k n,
       ∀ (α : Q) (b : ℕ), c.errorFreq ch F μ α b < ε ∧ r * c.equivocation ch F μ α b < ε := by
-  sorry
+  have hgood := hch.hasNearCapacitySources ch hρ ((hch.isCapacityFromAll_iff ch hρ).2 hC)
+  have hH0 : 0 ≤ H := F.entropy_nonneg_of_tendsto ⟨hμ.1, hμ.2.1⟩ hH
+  obtain ⟨θ, hθ₀, hθ₁, hθ, hθε, hθε'⟩ := MemoryCode.exists_fraction_of_le hr hH0 hrH hε
+  have hsend : MemoryCode.SendsFraction Unit ch F μ r θ
+      {ρ | (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1} := by
+    rcases hθ with ⟨rfl, rfl⟩ | ⟨hθ, hθC⟩
+    · obtain ⟨a, ha⟩ := F.exists_letter_of_entropy_eq_zero hF hμ hH
+      obtain ⟨m, m', F₀, μ₀, -, hμ₀, -⟩ := hgood 1 one_pos
+      obtain ⟨v₀, -, -⟩ := exists_ne_zero_of_sum_ne_zero (hμ₀.2.trans_ne one_ne_zero)
+      have := F₀.hmmKernel.nonempty_letters v₀
+      exact MemoryCode.sendsFraction_one_of_letter ha
+    · exact MemoryCode.sendsFraction_of_isIndecomposable ch F hch hρ hgood hF.1 hμ hH hr hθ hθ₁ hθC
+  obtain ⟨k, n, hn, hk, hk', c, hc⟩ :=
+    exists_of_sendsFraction ch F hsend hμ hH hr hθ₁ (half_pos hε)
+  refine ⟨k, n, hn, hk, hk', c, fun α b ↦ ?_⟩
+  obtain ⟨h1, h2⟩ := hc α b
+  exact ⟨by linarith, by linarith⟩
 
 /-- **The fundamental theorem for an indecomposable channel, `r H > C`.** Under the hypotheses of
 `exists_errorFreq_lt`, if `r H > C`, then for every `ε > 0` there is a block code from `k` letters
@@ -298,7 +248,23 @@ theorem exists_equivocation_lt (hch : ch.IsIndecomposable) {ρ : Q → ℝ}
     {ε : ℝ} (hε : 0 < ε) :
     ∃ k n : ℕ, 0 < n ∧ r * n ≤ k ∧ (k : ℝ) < r * n + 1 ∧ ∃ c : BlockCode A X Y k n,
       ∀ (α : Q) (b : ℕ), r * c.equivocation ch F μ α b < r * H - C + ε := by
-  sorry
+  have hgood := hch.hasNearCapacitySources ch hρ ((hch.isCapacityFromAll_iff ch hρ).2 hC)
+  obtain ⟨θ, hθ₀, hθ₁, hθ, hθε⟩ := MemoryCode.exists_fraction_of_lt hrH hε
+  have hsend : MemoryCode.SendsFraction Unit ch F μ r θ
+      {ρ | (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1} := by
+    rcases hθ with rfl | ⟨hθ, hθC⟩
+    · obtain ⟨m, m', F₀, μ₀, -, hμ₀, -⟩ := hgood 1 one_pos
+      obtain ⟨v₀, -, -⟩ := exists_ne_zero_of_sum_ne_zero (hμ₀.2.trans_ne one_ne_zero)
+      obtain ⟨s₁, -, -⟩ := exists_ne_zero_of_sum_ne_zero (hμ.2.1.trans_ne one_ne_zero)
+      have := F₀.hmmKernel.nonempty_letters v₀
+      have := F.hmmKernel.nonempty_letters s₁
+      exact MemoryCode.sendsFraction_zero
+    · exact MemoryCode.sendsFraction_of_isIndecomposable ch F hch hρ hgood hF.1 hμ hH hr hθ hθ₁ hθC
+  obtain ⟨k, n, hn, hk, hk', c, hc⟩ :=
+    exists_of_sendsFraction ch F hsend hμ hH hr hθ₁ (half_pos hε)
+  refine ⟨k, n, hn, hk, hk', c, fun α b ↦ ?_⟩
+  have h2 := (hc α b).2
+  linarith
 
 /-- **The converse for an indecomposable channel.** For an indecomposable channel of capacity `C`
 over the stationary unifilar sources, every block code from `k` letters to `n ≥ 1` symbols with

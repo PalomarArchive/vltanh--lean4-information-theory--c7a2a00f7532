@@ -158,6 +158,10 @@ theorem _root_.InformationTheory.BlockCode.signals_toMemoryCode (c : BlockCode A
     (w : Fin b → Fin k → A) : c.toMemoryCode.signals w = fun j ↦ c.enc (w j) :=
   rfl
 
+/-- A code whose memory has one state is its first block code used again and again. -/
+theorem toMemoryCode_firstCode (c : MemoryCode Unit A X Y k n) : c.firstCode.toMemoryCode = c :=
+  rfl
+
 end Signals
 
 section Laws
