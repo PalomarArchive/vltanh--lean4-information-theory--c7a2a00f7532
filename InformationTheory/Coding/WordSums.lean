@@ -28,12 +28,6 @@ namespace WordSum
 variable {S A : Type*} [Fintype S] [Fintype A] (src : UnifilarSource S A)
 
 omit [Fintype S] in
-theorem probFrom_nonneg (s : S) (w : List A) : 0 ≤ src.probFrom s w := by
-  induction w generalizing s with
-  | nil => exact zero_le_one
-  | cons a w ih => exact mul_nonneg (src.prob_nonneg s a) (ih _)
-
-omit [Fintype S] in
 /-- A mean over the first `N + 1` letters, by conditioning on the first letter. -/
 theorem sum_probFrom_mul_succ (s : S) {N : ℕ} (F : List A → ℝ) :
     ∑ w : Fin (N + 1) → A, src.probFrom s (List.ofFn w) * F (List.ofFn w) =
@@ -45,15 +39,6 @@ theorem sum_probFrom_mul_succ (s : S) {N : ℕ} (F : List A → ℝ) :
   refine sum_congr rfl fun w _ ↦ ?_
   simp only [List.ofFn_succ, Fin.cons_zero, Fin.cons_succ, UnifilarSource.probFrom, mul_assoc]
 
-omit [Fintype S] in
-theorem sum_probFrom (s : S) (N : ℕ) : ∑ w : Fin N → A, src.probFrom s (List.ofFn w) = 1 := by
-  induction N generalizing s with
-  | zero => simp [UnifilarSource.probFrom]
-  | succ N ih =>
-    have h := sum_probFrom_mul_succ src s (N := N) fun _ ↦ 1
-    simp only [mul_one, ih, src.sum_prob] at h
-    exact h
-
 theorem sum_wordProb_mul (μ : S → ℝ) {N : ℕ} (F : (Fin N → A) → ℝ) :
     ∑ w, src.wordProb μ w * F w = ∑ s, μ s * ∑ w, src.probFrom s (List.ofFn w) * F w := by
   simp only [UnifilarSource.wordProb, sum_mul, mul_sum]
@@ -62,10 +47,8 @@ theorem sum_wordProb_mul (μ : S → ℝ) {N : ℕ} (F : (Fin N → A) → ℝ) 
 
 /-- The words of `N` letters have nonnegative probabilities of sum one. -/
 theorem isProb_wordProb {μ : S → ℝ} (hμ : (∀ s, 0 ≤ μ s) ∧ ∑ s, μ s = 1) (N : ℕ) :
-    (∀ w : Fin N → A, 0 ≤ src.wordProb μ w) ∧ ∑ w : Fin N → A, src.wordProb μ w = 1 := by
-  refine ⟨fun w ↦ sum_nonneg fun s _ ↦ mul_nonneg (hμ.1 s) (probFrom_nonneg src s _), ?_⟩
-  have h := sum_wordProb_mul src μ (N := N) fun _ ↦ 1
-  simpa [sum_probFrom, hμ.2] using h
+    (∀ w : Fin N → A, 0 ≤ src.wordProb μ w) ∧ ∑ w : Fin N → A, src.wordProb μ w = 1 :=
+  ⟨(src.isConsistentLaw_wordProb hμ).nonneg N, (src.isConsistentLaw_wordProb hμ).sum_eq_one N⟩
 
 theorem exists_ne_zero_of_wordProb_ne_zero {μ : S → ℝ} {N : ℕ} {w : Fin N → A}
     (h : src.wordProb μ w ≠ 0) : ∃ s, μ s ≠ 0 ∧ src.probFrom s (List.ofFn w) ≠ 0 := by
@@ -89,13 +72,7 @@ theorem sum_mul_next {π : S → ℝ} (hπ : MarkovChain.IsStationary src.stateM
     ∑ s, π s * ∑ a, src.prob s a * f (src.next s a) = ∑ s, π s * f s := by
   have h1 : ∀ t, ∑ s, π s * src.stateMatrix s t = π t := fun t ↦ by
     simpa [Matrix.vecMul, dotProduct] using congrFun hπ.2.2 t
-  have h2 : ∀ s, ∑ a, src.prob s a * f (src.next s a) = ∑ t, src.stateMatrix s t * f t := by
-    intro s
-    simp only [UnifilarSource.stateMatrix, sum_mul, sum_filter]
-    rw [sum_comm]
-    refine sum_congr rfl fun a _ ↦ ?_
-    simp [ite_mul]
-  simp only [h2, mul_sum]
+  simp only [src.sum_prob_mul_next, mul_sum]
   rw [sum_comm]
   refine sum_congr rfl fun t _ ↦ ?_
   rw [← h1 t, sum_mul]
@@ -117,7 +94,8 @@ theorem sum_wordProb_mul_sum {π : S → ℝ} (hπ : MarkovChain.IsStationary sr
             ((List.ofFn w).map d).sum := fun s ↦ by
       rw [sum_probFrom_mul_succ src s fun l ↦ (l.map d).sum, ← sum_add_distrib]
       refine sum_congr rfl fun a _ ↦ ?_
-      simp only [List.map_cons, List.sum_cons, mul_add, sum_add_distrib, ← sum_mul, sum_probFrom,
+      simp only [List.map_cons, List.sum_cons, mul_add, sum_add_distrib, ← sum_mul,
+        src.sum_probFrom,
         one_mul]
     simp only [h, mul_add, sum_add_distrib]
     rw [sum_mul_next src hπ fun t ↦ ∑ w : Fin N → A, src.probFrom t (List.ofFn w) *

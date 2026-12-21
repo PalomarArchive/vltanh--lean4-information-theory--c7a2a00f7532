@@ -71,43 +71,46 @@ private theorem uniform_mul {H : (n : ℕ) → (Fin n → ℝ) → ℝ} (hgroup 
     ← sum_mul]
   simp [hs0]
 
-/-- If `A` is monotone, `A(s ^ m) = m A(s)` and `A(2) > 0`, then `A(t) / A(2) = log t / log 2`: with
-`2 ^ m ≤ t ^ n < 2 ^ (m + 1)`, both ratios lie between `m / n` and `(m + 1) / n`, for every `n`. -/
+/-- If `A` is monotone and `A(s ^ m) = m A(s)` for every `s ≥ 1`, then `A(t) / A(s) = log t / log s`
+for every `s ≥ 2` with `A(s) > 0`: with `s ^ m ≤ t ^ n < s ^ (m + 1)`, both ratios lie between
+`m / n` and `(m + 1) / n`, for every `n`. -/
 private theorem uniform_div_eq {A : ℕ → ℝ} (hmono : ∀ a b, 1 ≤ a → a ≤ b → A a ≤ A b)
-    (hpow : ∀ {s : ℕ}, 0 < s → ∀ m : ℕ, A (s ^ m) = m * A s) (h2 : 0 < A 2) {t : ℕ}
-    (ht : 0 < t) : A t / A 2 = log t / log 2 := by
-  have hl2 : 0 < log 2 := log_pos one_lt_two
-  have key : ∀ n : ℕ, 0 < n → |A t / A 2 - log t / log 2| ≤ 1 / n := by
+    (hpow : ∀ {s : ℕ}, 0 < s → ∀ m : ℕ, A (s ^ m) = m * A s) {s : ℕ} (hs : 2 ≤ s) (hAs : 0 < A s)
+    {t : ℕ} (ht : 0 < t) : A t / A s = log t / log s := by
+  have hs0 : 0 < s := by omega
+  have hs0' : (0 : ℝ) < s := by exact_mod_cast hs0
+  have hls : 0 < log s := log_pos (by exact_mod_cast hs)
+  have key : ∀ n : ℕ, 0 < n → |A t / A s - log t / log s| ≤ 1 / n := by
     intro n hn
     have hn' : (0 : ℝ) < n := by exact_mod_cast hn
-    set m := Nat.log 2 (t ^ n)
-    have h1 : 2 ^ m ≤ t ^ n := Nat.pow_log_le_self 2 (pow_pos ht n).ne'
-    have h3 : t ^ n < 2 ^ (m + 1) := Nat.lt_pow_succ_log_self one_lt_two _
-    have a1 : (m : ℝ) * A 2 ≤ n * A t := by
-      rw [← hpow two_pos, ← hpow ht]
-      exact hmono _ _ Nat.one_le_two_pow h1
-    have a2 : (n : ℝ) * A t ≤ (m + 1) * A 2 := by
+    set m := Nat.log s (t ^ n)
+    have h1 : s ^ m ≤ t ^ n := Nat.pow_log_le_self s (pow_pos ht n).ne'
+    have h3 : t ^ n < s ^ (m + 1) := Nat.lt_pow_succ_log_self hs _
+    have a1 : (m : ℝ) * A s ≤ n * A t := by
+      rw [← hpow hs0, ← hpow ht]
+      exact hmono _ _ (Nat.one_le_pow _ _ hs0) h1
+    have a2 : (n : ℝ) * A t ≤ (m + 1) * A s := by
       rw [← hpow ht]
       refine (hmono _ _ (pow_pos ht n) h3.le).trans_eq ?_
-      rw [hpow two_pos]
+      rw [hpow hs0]
       push_cast
       rfl
-    have b1 : (m : ℝ) * log 2 ≤ n * log t := by
+    have b1 : (m : ℝ) * log s ≤ n * log t := by
       rw [← log_pow, ← log_pow]
       exact log_le_log (by positivity) (by exact_mod_cast h1)
-    have b2 : (n : ℝ) * log t ≤ (m + 1) * log 2 := by
-      have : log ((t : ℝ) ^ n) ≤ log ((2 : ℝ) ^ (m + 1)) :=
+    have b2 : (n : ℝ) * log t ≤ (m + 1) * log s := by
+      have : log ((t : ℝ) ^ n) ≤ log ((s : ℝ) ^ (m + 1)) :=
         log_le_log (by positivity) (by exact_mod_cast h3.le)
       rw [log_pow, log_pow] at this
       push_cast at this
       exact this
-    have c1 : (m : ℝ) / n ≤ A t / A 2 := by rw [div_le_div_iff₀ hn' h2]; linarith
-    have c2 : A t / A 2 ≤ (m + 1) / n := by rw [div_le_div_iff₀ h2 hn']; linarith
-    have d1 : (m : ℝ) / n ≤ log t / log 2 := by rw [div_le_div_iff₀ hn' hl2]; linarith
-    have d2 : log t / log 2 ≤ (m + 1) / n := by rw [div_le_div_iff₀ hl2 hn']; linarith
+    have c1 : (m : ℝ) / n ≤ A t / A s := by rw [div_le_div_iff₀ hn' hAs]; linarith
+    have c2 : A t / A s ≤ (m + 1) / n := by rw [div_le_div_iff₀ hAs hn']; linarith
+    have d1 : (m : ℝ) / n ≤ log t / log s := by rw [div_le_div_iff₀ hn' hls]; linarith
+    have d2 : log t / log s ≤ (m + 1) / n := by rw [div_le_div_iff₀ hls hn']; linarith
     rw [add_div] at c2 d2
     exact abs_le.2 ⟨by linarith, by linarith⟩
-  have h0 : |A t / A 2 - log t / log 2| ≤ 0 :=
+  have h0 : |A t / A s - log t / log s| ≤ 0 :=
     ge_of_tendsto (tendsto_one_div_atTop_nhds_zero_nat (𝕜 := ℝ))
       ((eventually_gt_atTop 0).mono key)
   exact sub_eq_zero.1 (abs_nonpos_iff.1 h0)
@@ -124,10 +127,11 @@ private theorem continuous_neg_mul_sum_mul_log (K : ℝ) (n : ℕ) :
 
 The proof is Shannon's. A choice among `s ^ m` equally likely possibilities is a series of `m`
 choices among `s`, so `A(s ^ m) = m A(s)`; comparing `s ^ m ≤ t ^ n < s ^ (m + 1)` with the
-monotonicity of `A` gives `A(t) = K log t`. For commensurable probabilities `pᵢ = nᵢ / ∑ nⱼ`, a
-choice among `∑ nⱼ` equally likely possibilities is a choice with the probabilities `pᵢ` followed by
-a choice among `nᵢ`, so `K log ∑ nⱼ = H(p) + K ∑ pᵢ log nᵢ`. Every probability vector, also one with
-zero entries, is a limit of vectors `nᵢ / ∑ nⱼ` with all `nᵢ > 0`. -/
+monotonicity of `A` gives `A(t) / A(s) = log t / log s` for all `s ≥ 2`, hence `A(t) = K log t`. For
+commensurable probabilities `pᵢ = nᵢ / ∑ nⱼ`, a choice among `∑ nⱼ` equally likely possibilities is
+a choice with the probabilities `pᵢ` followed by a choice among `nᵢ`, so
+`K log ∑ nⱼ = H(p) + K ∑ pᵢ log nᵢ`. Every probability vector, also one with zero entries, is a
+limit of vectors `nᵢ / ∑ nⱼ` with all `nᵢ > 0`. -/
 theorem eq_neg_mul_sum_log_of_satisfiesGrouping (H : (n : ℕ) → (Fin n → ℝ) → ℝ)
     (hcont : ∀ n, ContinuousOn (H n) {p | (∀ i, 0 ≤ p i) ∧ ∑ i, p i = 1})
     (hmono : StrictMono fun n : ℕ ↦ H (n + 1) fun _ ↦ 1 / ((n : ℝ) + 1))
@@ -158,7 +162,8 @@ theorem eq_neg_mul_sum_log_of_satisfiesGrouping (H : (n : ℕ) → (Fin n → �
   have hAlog : ∀ {t : ℕ}, 0 < t → A t = A 2 / log 2 * log t := by
     intro t ht
     have h := uniform_div_eq (A := A) (fun a b ha hab ↦ hab.eq_or_lt.elim (fun h ↦ h ▸ le_rfl)
-      fun h ↦ (hAmono ha h).le) hApow (hApos le_rfl) ht
+      fun h ↦ (hAmono ha h).le) hApow le_rfl (hApos le_rfl) ht
+    push_cast at h
     have h2 : A 2 ≠ 0 := (hApos le_rfl).ne'
     rw [div_eq_iff h2] at h
     rw [h]

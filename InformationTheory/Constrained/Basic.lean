@@ -58,12 +58,15 @@ can be reached.
 ## The growth of the counts
 
 The number of signals of duration at most `T` that lead to the state `j` satisfies a linear
-difference equation, with the solution `Aⱼ W ^ T` when `A` is a left null vector of
-`durationMatrix W - 1` (Shannon 1948). A nonnegative `A` with `A ≥ 1 + A durationMatrix x`, which
-exists for `x > W`, makes `Aⱼ x ^ T` a supersolution, and a nonnegative `A` with
-`A ≤ A durationMatrix W` makes a multiple of `Aⱼ W ^ T` a subsolution; induction on the duration, in
-steps of the smallest duration of a symbol, compares the counts with both. Among the vectors `A` of
-the second kind, one of least support is carried by a strongly connected part of the graph.
+difference equation, with a further term `1` for the empty signal. When `A` is a left null vector of
+`durationMatrix W - 1`, `Aⱼ W ^ T` solves the equation without this term (Shannon 1948): a
+nonnegative `A ≠ 0` of this kind makes a multiple of `Aⱼ W ^ T` a subsolution. For `x > W` some
+nonnegative `A` satisfies `A ≥ 1 + A durationMatrix x`, and `Aⱼ x ^ T` is a supersolution. Induction
+on the duration, in steps of the smallest duration of a symbol, compares the counts with both.
+
+For the signals sent from a fixed state, and those that lead from a state back to it, `A` is taken
+among the nonnegative vectors with `A ≤ A durationMatrix W`, of least support: its support is a
+strongly connected part of the graph, of greatest growth.
 -/
 
 @[expose] public section
@@ -655,6 +658,47 @@ theorem exists_numSignals_le {x : ℝ} (hx : 1 ≤ x) (h : (ch.durationMatrix x)
         ch.numPaths_le_mul_rpow hx hv (fun j ↦ by simpa [mul_comm] using hv1 j) q T j
     _ = _ := by simp only [sum_mul]
 
+/-- **The lower bound of the number of signals.** When the Perron root of `durationMatrix x` is one,
+`x ≥ 1`, some `A ≥ 0`, `A ≠ 0`, satisfies `Aⱼ = ∑ᵢ Aᵢ x^{-b}` over the lines into `j`, so that
+`Aⱼ x ^ T` solves the difference equations; the number of signals of duration at most `T` is at
+least a multiple of `x ^ T`. -/
+private theorem exists_le_numSignals {x : ℝ} (hx : 1 ≤ x)
+    (h : (ch.durationMatrix x).perronRoot = 1) :
+    ∃ c : ℝ, 0 < c ∧ ∀ T, 0 ≤ T → c * x ^ T ≤ ch.numSignals T := by
+  have hx0 : 0 < x := one_pos.trans_le hx
+  have hne : Nonempty Q := by
+    by_contra hn
+    rw [not_nonempty_iff] at hn
+    have : (ch.durationMatrix x).perronRoot = 0 := by simp [Matrix.perronRoot, spectralRadius]
+    linarith
+  obtain ⟨u, hu, hu0, hMu⟩ := Matrix.exists_nonneg_eigenvector_perronRoot
+    (A := (ch.durationMatrix x).transpose) fun i j ↦ ch.durationMatrix_nonneg hx0.le j i
+  rw [perronRoot_transpose, h, one_smul] at hMu
+  have heq : ∀ j, u j = ∑ i, u i * ch.durationMatrix x i j := fun j ↦ by
+    have h1 := congrFun hMu j
+    simp only [Matrix.mulVec, dotProduct, Matrix.transpose_apply] at h1
+    rw [← h1]
+    exact sum_congr rfl fun i _ ↦ mul_comm _ _
+  obtain ⟨j, hj⟩ : ∃ j, 0 < u j := by
+    by_contra! h0
+    exact hu0 (funext fun i ↦ le_antisymm (h0 i) (hu i))
+  obtain ⟨c, hc, hbound⟩ := ch.exists_mul_rpow_le_numPaths hx hu fun j ↦ (heq j).le
+  have hcard : (0 : ℝ) < Fintype.card Q := by exact_mod_cast Fintype.card_pos
+  refine ⟨c * u j / Fintype.card Q, by positivity, fun T hT ↦ ?_⟩
+  have h1 : ∑ q with 0 < u q, (ch.numPaths q j (Set.Iic T) : ℝ) ≤
+      Fintype.card Q * ch.numSignals T := by
+    calc _ ≤ ∑ q : Q, (ch.numPaths q j (Set.Iic T) : ℝ) :=
+          sum_le_sum_of_subset_of_nonneg (filter_subset _ _) fun _ _ _ ↦ by positivity
+      _ ≤ ∑ _q : Q, (ch.numSignals T : ℝ) := by
+          refine sum_le_sum fun q _ ↦
+            Nat.cast_le.2 (le_trans ?_ (ch.numSignalsFrom_le_numSignals q T))
+          rw [numSignalsFrom_eq_sum]
+          exact single_le_sum (f := fun j ↦ ch.numPaths q j (Set.Iic T))
+            (fun _ _ ↦ Nat.zero_le _) (mem_univ j)
+      _ = _ := by rw [sum_const, card_univ, nsmul_eq_mul]
+  rw [div_mul_eq_mul_div, div_le_iff₀ hcard]
+  linarith [hbound T hT j]
+
 /-- **Signals from a state back to it.** If the Perron root of `durationMatrix x` is at least one,
 `x ≥ 1`, the number of signals of duration at most `T` that lead from some state `q` back to `q`
 grows at least like `x ^ T`: `q` is a state of a strongly connected part of greatest growth. -/
@@ -913,14 +957,10 @@ theorem hasCapacity_log (hcyc : ch.HasCycle) {W : ℝ}
     (hW : IsGreatest {x : ℝ | 0 < x ∧ (ch.durationMatrix x - 1).det = 0} W) :
     ch.HasCapacity (Real.log W) := by
   obtain ⟨h1, h2, h3⟩ := ch.root_spec hcyc hW
-  obtain ⟨q, c, hc, hlow⟩ := ch.exists_le_numPaths_self h1 h2.ge
+  obtain ⟨c, hc, hlow⟩ := ch.exists_le_numSignals h1 h2
   refine tendsto_log_div h1 ⟨c, hc, ?_⟩ fun x hx ↦ ?_
   · filter_upwards [eventually_ge_atTop 0] with T hT
-    refine (hlow T hT).trans ?_
-    have h4 := ch.numSignalsFrom_le_numSignals q T
-    rw [numSignalsFrom_eq_sum] at h4
-    exact_mod_cast (single_le_sum (f := fun j ↦ ch.numPaths q j (Set.Iic T))
-      (fun _ _ ↦ Nat.zero_le _) (mem_univ q)).trans h4
+    exact hlow T hT
   · obtain ⟨K, hK⟩ := ch.exists_numSignals_le (h1.trans hx.le) (h3 x hx)
     exact ⟨K, Eventually.of_forall hK⟩
 

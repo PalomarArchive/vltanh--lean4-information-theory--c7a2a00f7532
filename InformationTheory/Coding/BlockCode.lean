@@ -1,19 +1,22 @@
 module
 
-public import InformationTheory.Constrained.SignalEntropy
-public import Mathlib.Combinatorics.Pigeonhole
-public import Mathlib.InformationTheory.Coding.PrefixFree
 public import InformationTheory.Constrained.Basic
+public import InformationTheory.Constrained.SignalEntropy
 public import InformationTheory.Entropy.Properties
+public import InformationTheory.Sources.Blocks
+public import InformationTheory.Sources.TypicalSet
 public import InformationTheory.Sources.Unifilar
+public import Mathlib.Algebra.Order.BigOperators.GroupWithZero.Finset
+public import Mathlib.Combinatorics.Pigeonhole
 
 /-! # Block codes into a channel with constraints
 
-A block code of length `N` sends each block of `N` letters of a source as a signal of a channel with
-constraints. The blocks of the source are sent one after another, so the code must make every
-concatenation of codewords an allowed signal (from a fixed state of the channel, `start`) and must
-let the receiver recover the sequence of blocks from the concatenated signal: the code is uniquely
-decodable. Its rate is `N` divided by the mean duration of a codeword, in letters of the source per
+A block code of length `N` for a law `p` of the blocks of `N` letters sends each block of positive
+probability as a signal of a channel with constraints. The blocks of the source are sent one after
+another, so the code must make every concatenation of codewords an allowed signal (from a fixed
+state of the channel, `start`) and must let the receiver recover the sequence of blocks from the
+concatenated signal: the code is uniquely decodable. A block of probability zero needs no codeword.
+The rate of the code is `N` divided by the mean duration of a codeword, in letters of the source per
 unit of time.
 
 For a source of entropy `H` per letter and a channel of capacity `C` per unit of time, no block code
@@ -21,10 +24,10 @@ has a rate above `C / H`, and block codes of rates arbitrarily close to `C / H` 
 fundamental theorem for a noiseless channel, 1948).
 
 The converse holds because the entropy per unit time of the input of the channel is at most the
-capacity: when the blocks follow one another independently, the signal of `k` blocks has `k` times
-the entropy and `k` times the mean duration of the signal of one block. The codes that approach
+capacity: the signal of `k` successive blocks of the source has the entropy `k N G_{k N} ≥ k N H` of
+the blocks, and `k` times the mean duration of the signal of one block. The codes that approach
 `C / H` divide the blocks into the typical ones, at most `e^{(H + η) N}`, and the others, of small
-total probability; the typical blocks are sent one to one as signals of duration at most
+total probability; the typical blocks are sent one to one as signals of one common duration, at most
 `(H / C + lam) N`, and the others as longer signals between two copies of a signal not used for the
 typical ones (Shannon 1948). The codewords of a uniquely decodable code also satisfy the inequality
 `∑_b e^{-C d(b)} ≤ 1`, `d(b)` their durations (McMillan 1956, for channels with constraints
@@ -32,9 +35,10 @@ Csiszár 1969).
 
 ## Main definitions
 
-* `ConstrainedChannel.BlockCode ch α N`
-* `BlockCode.meanDuration c p`, `BlockCode.rate c p`
+* `ConstrainedChannel.BlockCode ch p`
+* `BlockCode.meanDuration c`, `BlockCode.rate c`
 * `BlockCode.ofPrefixFree`: the code of codewords none of which is a prefix of another.
+* `BlockCode.signalEntropy c src π k`: the entropy of the signal of `k` successive blocks.
 
 ## Main results
 
@@ -42,9 +46,12 @@ Csiszár 1969).
 * `BlockCode.sum_exp_neg_mul_duration_le_one`: the Kraft-McMillan inequality for the channel.
 * `BlockCode.entropy_le_mul_meanDuration`: the entropy of the blocks is at most `C` times the mean
   duration.
+* `BlockCode.sum_wordProb_mul_duration`, `BlockCode.signalEntropy_eq`: the mean duration and the
+  entropy of the signal of `k` successive blocks of a source.
+* `BlockCode.mul_entropy_le_mul_meanDuration`: `N H ≤ C d_N`.
 * `BlockCode.rate_le`: no block code exceeds `C / H`.
-* `BlockCode.exists_state_eventually_signals`: more than `e^{r N}` signals of the same number of
-  symbols, from a state back to it, of duration at most `(r / C + lam) N`.
+* `BlockCode.exists_state_eventually_signals`: more than `e^{r N}` signals of the same duration, at
+  most `(r / C + lam) N`, from a state back to it.
 * `BlockCode.exists_rate_ge`: block codes reach rates arbitrarily close to `C / H`.
 -/
 
@@ -58,153 +65,288 @@ namespace ConstrainedChannel
 
 variable {Q A : Type*}
 
-/-- A uniquely decodable block code of length `N`, from the letters `α` into the channel `ch`: each
-block `b` of `N` letters is sent as the signal `enc b`; every concatenation of codewords may be sent
-from the state `start`; and distinct sequences of blocks give distinct concatenations. -/
-structure BlockCode (ch : ConstrainedChannel Q A) (α : Type*) (N : ℕ) where
+/-- Two prefixes of the same signal that have the same duration are equal. -/
+theorem eq_of_prefix_of_duration_eq {ch : ConstrainedChannel Q A} {w w' v : List A}
+    (h : w <+: v) (h' : w' <+: v) (hd : ch.duration w = ch.duration w') : w = w' := by
+  have key : ∀ {w w' : List A}, w <+: w' → ch.duration w = ch.duration w' → w = w' := by
+    rintro w _ ⟨t, rfl⟩ hd
+    rw [duration_append] at hd
+    have ht : t = [] := by
+      by_contra h0
+      linarith [ch.duration_pos h0]
+    rw [ht, List.append_nil]
+  rcases List.prefix_or_prefix_of_prefix h h' with h1 | h1
+  · exact key h1 hd
+  · exact (key h1 hd.symm).symm
+
+/-- A uniquely decodable block code of length `N` into the channel `ch`, for the law `p` of the
+blocks of `N` letters: each block `b` of positive probability is sent as the signal `enc b`; every
+concatenation of codewords of such blocks may be sent from the state `start`; and distinct sequences
+of such blocks give distinct concatenations. The value of `enc` at a block of probability zero has
+no meaning. -/
+structure BlockCode (ch : ConstrainedChannel Q A) {α : Type*} {N : ℕ} (p : (Fin N → α) → ℝ) where
   /-- The codeword of a block. -/
   enc : (Fin N → α) → List A
   /-- The state of the channel in which transmission starts. -/
   start : Q
-  isAllowedFrom_flatMap : ∀ L : List (Fin N → α), ch.IsAllowedFrom start (L.flatMap enc)
-  injective_flatMap : Function.Injective fun L : List (Fin N → α) ↦ L.flatMap enc
+  isAllowedFrom_flatMap : ∀ L : List (Fin N → α), (∀ b ∈ L, 0 < p b) →
+    ch.IsAllowedFrom start (L.flatMap enc)
+  injOn_flatMap : Set.InjOn (fun L : List (Fin N → α) ↦ L.flatMap enc) {L | ∀ b ∈ L, 0 < p b}
 
 namespace BlockCode
 
-variable {ch : ConstrainedChannel Q A} {α : Type*} [Fintype α] {N : ℕ}
+variable {ch : ConstrainedChannel Q A} {α : Type*} [Fintype α] {N : ℕ} {p : (Fin N → α) → ℝ}
 
-/-- The mean duration of a codeword when the blocks have the law `p`. -/
-noncomputable def meanDuration (c : ch.BlockCode α N) (p : (Fin N → α) → ℝ) : ℝ :=
+/-- The mean duration of a codeword. -/
+noncomputable def meanDuration (c : ch.BlockCode p) : ℝ :=
   ∑ b, p b * ch.duration (c.enc b)
 
-/-- The rate of the code when the blocks have the law `p`: `N` letters per mean duration of a
-codeword, in letters per unit of time. -/
-noncomputable def rate (c : ch.BlockCode α N) (p : (Fin N → α) → ℝ) : ℝ :=
-  N / c.meanDuration p
+/-- The rate of the code: `N` letters per mean duration of a codeword, in letters per unit of
+time. -/
+noncomputable def rate (c : ch.BlockCode p) : ℝ :=
+  N / c.meanDuration
 
 omit [Fintype α] in
-theorem injective_enc (c : ch.BlockCode α N) : Function.Injective c.enc := fun b b' h ↦ by
-  have := c.injective_flatMap (a₁ := [b]) (a₂ := [b']) (by simpa using h)
+/-- The codewords of the blocks of positive probability are distinct. -/
+theorem injOn_enc (c : ch.BlockCode p) : Set.InjOn c.enc {b | 0 < p b} := fun b hb b' hb' h ↦ by
+  have := c.injOn_flatMap (x₁ := [b]) (x₂ := [b']) (by simpa using hb) (by simpa using hb')
+    (by simpa using h)
   simpa using this
 
 /-- A code whose codewords lead from a state back to it, are not empty, and none of which is a
 prefix of another, is uniquely decodable. -/
-def ofPrefixFree (enc : (Fin N → α) → List A) (q : Q) (hq : ∀ b, ch.runFrom q (enc b) = some q)
-    (hne : ∀ b, enc b ≠ []) (hpre : ∀ b b', enc b <+: enc b' → b = b') : ch.BlockCode α N where
+def ofPrefixFree (p : (Fin N → α) → ℝ) (enc : (Fin N → α) → List A) (q : Q)
+    (hq : ∀ b, 0 < p b → ch.runFrom q (enc b) = some q) (hne : ∀ b, 0 < p b → enc b ≠ [])
+    (hpre : ∀ b b', 0 < p b → 0 < p b' → enc b <+: enc b' → b = b') : ch.BlockCode p where
   enc := enc
   start := q
-  isAllowedFrom_flatMap L := by
+  isAllowedFrom_flatMap L hL := by
     have h : ch.runFrom q (L.flatMap enc) = some q := by
       induction L with
       | nil => rfl
-      | cons b L ih => rw [List.flatMap_cons, ch.runFrom_append_of_eq (hq b), ih]
+      | cons b L ih =>
+        rw [List.flatMap_cons, ch.runFrom_append_of_eq (hq b (hL b (by simp))),
+          ih fun b hb ↦ hL b (by simp [hb])]
     rw [IsAllowedFrom, h]
     rfl
-  injective_flatMap L L' h := by
-    have hinj : Function.Injective enc := fun b b' h ↦ hpre b b' (h ▸ List.prefix_rfl)
-    have hS : IsPrefixFree (Set.range enc) := by
-      rintro _ ⟨b, rfl⟩ _ ⟨b', rfl⟩ h
-      rw [hpre b b' h]
-    refine hinj.list_map (hS.isUniquelyDecodable ?_ (L.map enc) (L'.map enc) ?_ ?_ ?_)
-    · rintro ⟨b, hb⟩
-      exact hne b hb
-    · simp
-    · simp
-    · simpa [List.flatMap_def] using h
+  injOn_flatMap := by
+    intro L
+    induction L with
+    | nil =>
+      intro _ L' hL' h
+      cases L' with
+      | nil => rfl
+      | cons b' L' =>
+        simp only [List.flatMap_nil, List.flatMap_cons] at h
+        exact absurd (List.append_eq_nil_iff.1 h.symm).1 (hne b' (hL' b' (by simp)))
+    | cons b L ih =>
+      intro hL L' hL' h
+      have hb : 0 < p b := hL b (by simp)
+      cases L' with
+      | nil =>
+        simp only [List.flatMap_nil, List.flatMap_cons] at h
+        exact absurd (List.append_eq_nil_iff.1 h).1 (hne b hb)
+      | cons b' L' =>
+        have hb' : 0 < p b' := hL' b' (by simp)
+        simp only [List.flatMap_cons] at h
+        have h1 : b = b' := by
+          rcases List.prefix_or_prefix_of_prefix (List.prefix_append (enc b) (L.flatMap enc))
+            (h ▸ List.prefix_append (enc b') (L'.flatMap enc)) with h1 | h1
+          · exact hpre b b' hb hb' h1
+          · exact (hpre b' b hb' hb h1).symm
+        subst h1
+        rw [ih (fun b hb ↦ hL b (by simp [hb])) (fun b hb ↦ hL' b (by simp [hb]))
+          (List.append_cancel_left h)]
 
-/-- The mean duration of the codewords is positive when no codeword is empty. -/
-theorem meanDuration_pos (c : ch.BlockCode α N) {p : (Fin N → α) → ℝ}
-    (hp : (∀ b, 0 ≤ p b) ∧ ∑ b, p b = 1) (hne : ∀ b, c.enc b ≠ []) : 0 < c.meanDuration p := by
+/-- The mean duration of the codewords is positive when no codeword of a block of positive
+probability is empty. -/
+theorem meanDuration_pos (c : ch.BlockCode p) (hp : (∀ b, 0 ≤ p b) ∧ ∑ b, p b = 1)
+    (hne : ∀ b, 0 < p b → c.enc b ≠ []) : 0 < c.meanDuration := by
   refine (sum_nonneg fun b _ ↦ mul_nonneg (hp.1 b) (ch.duration_nonneg _)).lt_of_ne fun h ↦ ?_
   have h0 := (sum_eq_zero_iff_of_nonneg fun b _ ↦
     mul_nonneg (hp.1 b) (ch.duration_nonneg (c.enc b))).1 h.symm
-  have : ∑ b, p b = 0 := sum_eq_zero fun b hb ↦
-    (mul_eq_zero.1 (h0 b hb)).resolve_right (ch.duration_pos (hne b)).ne'
+  have : ∑ b, p b = 0 := sum_eq_zero fun b hb ↦ by
+    rcases (hp.1 b).eq_or_lt with h1 | h1
+    · exact h1.symm
+    · exact (mul_eq_zero.1 (h0 b hb)).resolve_right (ch.duration_pos (hne b h1)).ne'
   linarith [hp.2]
 
 /-- The codewords of a block code are distinct, so the signal of a block has the entropy of the
-block, for every law `p` of the blocks. -/
-theorem entropyMap_enc [DecidableEq A] (c : ch.BlockCode α N) (p : (Fin N → α) → ℝ) :
-    entropyMap p c.enc = entropy p := by
-  exact entropyMap.of_injective p c.injective_enc
+block. -/
+theorem entropyMap_enc [DecidableEq A] (c : ch.BlockCode p) (hp : ∀ b, 0 ≤ p b) :
+    entropyMap p c.enc = entropy p :=
+  entropyMap.of_injOn hp fun b hb b' hb' h ↦
+    c.injOn_enc ((hp b).lt_of_ne' hb) ((hp b').lt_of_ne' hb') h
 
-variable [Fintype Q] [Fintype A] [DecidableEq Q]
+section SuccessiveBlocks
 
-/-- **Kraft-McMillan inequality for a channel with constraints.** If the channel has capacity `C`,
-the durations `d(b)` of the codewords of a uniquely decodable code satisfy `∑_b e^{-C d(b)} ≤ 1`.
-McMillan's argument: for `y > C`, the powers of `∑_b e^{-y d(b)}` are sums over distinct signals,
-and are bounded. -/
-theorem sum_exp_neg_mul_duration_le_one {C : ℝ} (hC : ch.HasCapacity C) (c : ch.BlockCode α N) :
-    ∑ b, Real.exp (-(C * ch.duration (c.enc b))) ≤ 1 := by
-  classical
-  -- powers of the sum are sums over concatenations of codewords
-  have key : ∀ y > C, ∑ b, Real.exp y ^ (-ch.duration (c.enc b)) ≤ 1 := by
-    intro y hy
-    obtain ⟨K, hK, hsum⟩ := ch.exists_sum_rpow_neg_duration_le (Real.exp_pos y)
-      (hC.perronRoot_lt_one (Real.exp_lt_exp.2 hy))
-    have hpow : ∀ k : ℕ, (∑ b, Real.exp y ^ (-ch.duration (c.enc b))) ^ k ≤ K := by
-      intro k
-      have hinj : Function.Injective fun f : Fin k → Fin N → α ↦ (List.ofFn f).flatMap c.enc :=
-        c.injective_flatMap.comp List.ofFn_injective
-      have h1 : ∀ f : Fin k → Fin N → α, ∏ i, Real.exp y ^ (-ch.duration (c.enc (f i))) =
-          Real.exp y ^ (-ch.duration ((List.ofFn f).flatMap c.enc)) := fun f ↦ by
-        rw [duration_flatMap, List.map_ofFn, List.sum_ofFn, ← sum_neg_distrib,
-          Real.rpow_sum_of_pos (Real.exp_pos y)]
-        rfl
-      rw [Fintype.sum_pow]
-      simp only [h1]
-      rw [← sum_image (f := fun w ↦ Real.exp y ^ (-ch.duration w)) hinj.injOn]
-      refine hsum c.start _ fun w hw ↦ ?_
-      obtain ⟨f, -, rfl⟩ := mem_image.1 hw
-      exact c.isAllowedFrom_flatMap _
-    by_contra! h
-    obtain ⟨k, hk⟩ := ((tendsto_pow_atTop_atTop_of_one_lt h).eventually_gt_atTop K).exists
-    exact (hpow k).not_gt hk
-  have hlim : Tendsto (fun y ↦ ∑ b, Real.exp (-(y * ch.duration (c.enc b)))) (𝓝[>] C)
-      (𝓝 (∑ b, Real.exp (-(C * ch.duration (c.enc b))))) :=
-    ((show Continuous fun y : ℝ ↦ ∑ b, Real.exp (-(y * ch.duration (c.enc b))) by
-      fun_prop).tendsto C).mono_left nhdsWithin_le_nhds
-  refine le_of_tendsto hlim (eventually_of_mem self_mem_nhdsWithin fun y hy ↦ ?_)
-  refine (sum_congr rfl fun b _ ↦ ?_).trans_le (key y hy)
-  rw [← Real.exp_mul]
-  ring_nf
+variable {S : Type*} [Fintype S] {src : UnifilarSource S α} {π : S → ℝ}
 
-/-- The entropy of the blocks is at most `C` times the mean duration of a codeword, for every law
-`p` of the blocks: the entropy per unit time of the input of the channel, when the blocks follow one
-another independently with the law `p`, is at most the capacity. -/
-theorem entropy_le_mul_meanDuration {C : ℝ} (hC : ch.HasCapacity C) (c : ch.BlockCode α N)
-    {p : (Fin N → α) → ℝ} (hp : (∀ b, 0 ≤ p b) ∧ ∑ b, p b = 1) :
-    entropy p ≤ C * c.meanDuration p := by
-  -- the blocks are the letters of a source with one state, which produces them independently
-  let src : UnifilarSource Unit (Fin N → α) :=
-    { prob := fun _ ↦ p, prob_nonneg := fun _ ↦ hp.1, sum_prob := fun _ ↦ hp.2,
-      next := fun _ _ ↦ () }
-  have hπ : MarkovChain.IsStationary src.stateMatrix fun _ ↦ 1 := by
-    refine ⟨fun _ ↦ zero_le_one, by simp, funext fun _ ↦ ?_⟩
-    simp [Matrix.vecMul, dotProduct, UnifilarSource.stateMatrix, src, hp.2]
-  have h := entropy_le_mul_meanDuration_letter hC src hπ c.enc
-    (fun k w _ ↦ ⟨c.start, c.isAllowedFrom_flatMap _⟩)
-    fun k ↦ c.injective_flatMap.comp List.ofFn_injective
-  simpa [UnifilarSource.entropy, src, meanDuration] using h
+/-- The entropy of the signal of `k` successive blocks of the source, sent by the code. -/
+noncomputable def signalEntropy [DecidableEq A] (c : ch.BlockCode p) (src : UnifilarSource S α)
+    (π : S → ℝ) (k : ℕ) : ℝ :=
+  entropyMap (fun w : Fin k → Fin N → α ↦ (src.blockSource N).wordProb π w)
+    fun w ↦ (List.ofFn w).flatMap c.enc
 
-variable {S : Type*} [Fintype S] [DecidableEq S]
+/-- The mean duration of the signal of `k` successive blocks of the source, sent by the code. -/
+noncomputable def signalDuration (c : ch.BlockCode p) (src : UnifilarSource S α) (π : S → ℝ)
+    (k : ℕ) : ℝ :=
+  ∑ w : Fin k → Fin N → α, (src.blockSource N).wordProb π w *
+    ch.duration ((List.ofFn w).flatMap c.enc)
+
+variable [DecidableEq S]
+
+/-- In a sequence of successive blocks of positive probability, every block has a positive
+probability. -/
+theorem forall_mem_ofFn_pos (hπ : MarkovChain.IsStationary src.stateMatrix π) {k : ℕ}
+    {w : Fin k → Fin N → α} (hw : (src.blockSource N).wordProb π w ≠ 0) :
+    ∀ b ∈ List.ofFn w, 0 < src.wordProb π b := by
+  intro b hb
+  obtain ⟨i, rfl⟩ := List.mem_ofFn.1 hb
+  exact (src.blockSource N).sum_mul_prob_pos_of_wordProb_ne_zero
+    (src.blockSource_isStationary hπ N) hw i
+
+/-- The signals of the sequences of `k` successive blocks of positive probability are distinct. -/
+theorem injOn_flatMap_ofFn (hπ : MarkovChain.IsStationary src.stateMatrix π)
+    (c : ch.BlockCode fun b : Fin N → α ↦ src.wordProb π b) (k : ℕ) :
+    Set.InjOn (fun w : Fin k → Fin N → α ↦ (List.ofFn w).flatMap c.enc)
+      {w | (src.blockSource N).wordProb π w ≠ 0} := fun _ hw _ hw' h ↦
+  List.ofFn_injective (c.injOn_flatMap (forall_mem_ofFn_pos hπ hw) (forall_mem_ofFn_pos hπ hw') h)
+
+/-- The signal of `k` successive blocks has the entropy of the blocks. -/
+theorem signalEntropy_eq [DecidableEq A] (hπ : MarkovChain.IsStationary src.stateMatrix π)
+    (c : ch.BlockCode fun b : Fin N → α ↦ src.wordProb π b) (k : ℕ) :
+    c.signalEntropy src π k = k * (src.blockSource N).blockEntropy π k := by
+  rw [signalEntropy, entropyMap.of_injOn
+    (WordSum.isProb_wordProb (src.blockSource N) ⟨hπ.1, hπ.2.1⟩ k).1 (c.injOn_flatMap_ofFn hπ k),
+    WordSum.entropy_wordProb _ ⟨hπ.1, hπ.2.1⟩]
+
+/-- The signal of `k` successive blocks has `k` times the mean duration of the signal of one. -/
+theorem signalDuration_eq (hπ : MarkovChain.IsStationary src.stateMatrix π)
+    (c : ch.BlockCode fun b : Fin N → α ↦ src.wordProb π b) (k : ℕ) :
+    c.signalDuration src π k = k * c.meanDuration := by
+  simp only [signalDuration, duration_flatMap]
+  rw [WordSum.sum_wordProb_mul_sum _ (src.blockSource_isStationary hπ N)
+    (fun b ↦ ch.duration (c.enc b)) k]
+  congr 1
+  exact (WordSum.sum_wordProb_mul src π _).symm
+
+/-- **The entropy per unit time of the symbols sent.** The entropy of the signal of `k` successive
+blocks, divided by its mean duration, tends to `N H / d_N` as `k → ∞`, `d_N` being the mean duration
+of a codeword. -/
+theorem tendsto_signalEntropy_div [DecidableEq A]
+    (hπ : MarkovChain.IsStationary src.stateMatrix π)
+    (c : ch.BlockCode fun b : Fin N → α ↦ src.wordProb π b) :
+    Tendsto (fun k ↦ c.signalEntropy src π k / c.signalDuration src π k) atTop
+      (𝓝 (N * src.entropy π / c.meanDuration)) := by
+  have h := ((src.blockSource N).tendsto_blockEntropy
+    (src.blockSource_isStationary hπ N)).div_const c.meanDuration
+  rw [src.blockSource_entropy hπ] at h
+  refine h.congr' ?_
+  filter_upwards [eventually_gt_atTop 0] with k hk
+  have hk' : (k : ℝ) ≠ 0 := by positivity
+  rw [signalEntropy_eq hπ, signalDuration_eq hπ, mul_div_mul_left _ _ hk']
+
+variable [Fintype A]
+
+/-- **The entropy of the source is at most `C` times the duration**, `N H ≤ C d_N`: the entropy per
+unit time of the input of the channel, when the successive blocks of the source are sent by the
+code, is that of the source, and does not exceed the capacity. -/
+theorem mul_entropy_le_mul_meanDuration (hπ : MarkovChain.IsStationary src.stateMatrix π) {C : ℝ}
+    (hC : ch.HasCapacity C) (c : ch.BlockCode fun b : Fin N → α ↦ src.wordProb π b) :
+    N * src.entropy π ≤ C * c.meanDuration := by
+  have h := entropy_le_mul_meanDuration_letter hC (src.blockSource N)
+    (src.blockSource_isStationary hπ N) c.enc
+    (fun k w hw ↦ ⟨c.start, c.isAllowedFrom_flatMap _ (forall_mem_ofFn_pos hπ hw)⟩)
+    (c.injOn_flatMap_ofFn hπ)
+  rw [src.blockSource_entropy hπ] at h
+  refine h.trans_eq ?_
+  congr 1
+  exact (WordSum.sum_wordProb_mul src π _).symm
 
 /-- **Converse of the coding theorem.** For a unifilar source with stationary law `π` and entropy
 `H > 0` per letter, and a channel of capacity `C`, every block code of length `N ≥ 1` has a rate at
 most `C / H`. -/
 theorem rate_le (src : UnifilarSource S α) {π : S → ℝ}
     (hπ : MarkovChain.IsStationary src.stateMatrix π) (hH : 0 < src.entropy π) {C : ℝ}
-    (hC : ch.HasCapacity C) (hN : 1 ≤ N) (c : ch.BlockCode α N) :
-    c.rate (src.wordProb π) ≤ C / src.entropy π := by
+    (hC : ch.HasCapacity C) (hN : 1 ≤ N) (c : ch.BlockCode fun b : Fin N → α ↦ src.wordProb π b) :
+    c.rate ≤ C / src.entropy π := by
   have hN' : (0 : ℝ) < N := by positivity
-  have hπ' : (∀ s, 0 ≤ π s) ∧ ∑ s, π s = 1 := ⟨hπ.1, hπ.2.1⟩
-  have h1 := c.entropy_le_mul_meanDuration hC (WordSum.isProb_wordProb src hπ' N)
-  rw [WordSum.entropy_wordProb src hπ'] at h1
-  have h2 : N * src.entropy π ≤ C * c.meanDuration (src.wordProb π) :=
-    (mul_le_mul_of_nonneg_left (src.entropy_le_blockEntropy hπ hN) hN'.le).trans h1
-  have h3 : 0 < C * c.meanDuration (src.wordProb π) := (mul_pos hN' hH).trans_le h2
-  have hd : 0 < c.meanDuration (src.wordProb π) := pos_of_mul_pos_right h3 hC.nonneg
+  have h2 := c.mul_entropy_le_mul_meanDuration hπ hC
+  have hd : 0 < c.meanDuration :=
+    pos_of_mul_pos_right ((mul_pos hN' hH).trans_le h2) hC.nonneg
   rwa [rate, div_le_div_iff₀ hd hH]
+
+end SuccessiveBlocks
+
+variable [Fintype A]
+
+/-- The entropy of the blocks is at most `C` times the mean duration of a codeword, for every law
+`p` of the blocks: the entropy per unit time of the input of the channel, when the blocks follow one
+another independently with the law `p`, is at most the capacity. -/
+theorem entropy_le_mul_meanDuration {C : ℝ} (hC : ch.HasCapacity C) (c : ch.BlockCode p)
+    (hp : (∀ b, 0 ≤ p b) ∧ ∑ b, p b = 1) : entropy p ≤ C * c.meanDuration := by
+  -- the blocks are the letters of a source with one state, which produces them independently
+  have hpos : ∀ (k : ℕ) (w : Fin k → Fin N → α),
+      (UnifilarSource.iid p hp).wordProb (fun _ ↦ 1) w ≠ 0 → ∀ b ∈ List.ofFn w, 0 < p b := by
+    intro k w hw b hb
+    obtain ⟨i, rfl⟩ := List.mem_ofFn.1 hb
+    rw [UnifilarSource.iid_wordProb] at hw
+    exact (hp.1 _).lt_of_ne' (prod_ne_zero_iff.1 hw i (mem_univ i))
+  have h := entropy_le_mul_meanDuration_letter hC (UnifilarSource.iid p hp)
+    (UnifilarSource.iid_isStationary p hp) c.enc
+    (fun k w hw ↦ ⟨c.start, c.isAllowedFrom_flatMap _ (hpos k w hw)⟩)
+    fun k w hw w' hw' h ↦
+      List.ofFn_injective (c.injOn_flatMap (hpos k w hw) (hpos k w' hw') h)
+  rw [UnifilarSource.iid_entropy] at h
+  simpa [meanDuration, UnifilarSource.iid] using h
+
+variable [Fintype Q] [DecidableEq Q]
+
+/-- **Kraft-McMillan inequality for a channel with constraints.** If the channel has capacity `C`,
+the durations `d(b)` of the codewords of a uniquely decodable code satisfy `∑_b e^{-C d(b)} ≤ 1`,
+the sum over the blocks of positive probability. McMillan's argument: for `y > C`, the powers of
+`∑_b e^{-y d(b)}` are sums over distinct signals, and are bounded. -/
+theorem sum_exp_neg_mul_duration_le_one {C : ℝ} (hC : ch.HasCapacity C) (c : ch.BlockCode p) :
+    ∑ b with 0 < p b, Real.exp (-(C * ch.duration (c.enc b))) ≤ 1 := by
+  classical
+  -- powers of the sum are sums over concatenations of codewords
+  have key : ∀ y > C, ∑ b with 0 < p b, Real.exp y ^ (-ch.duration (c.enc b)) ≤ 1 := by
+    intro y hy
+    obtain ⟨K, hK, hsum⟩ := ch.exists_sum_rpow_neg_duration_le (Real.exp_pos y)
+      (hC.perronRoot_lt_one (Real.exp_lt_exp.2 hy))
+    have hpow : ∀ k : ℕ,
+        (∑ b with 0 < p b, Real.exp y ^ (-ch.duration (c.enc b))) ^ k ≤ K := by
+      intro k
+      have hpos : ∀ f ∈ Fintype.piFinset fun _ : Fin k ↦ ({b | 0 < p b} : Finset (Fin N → α)),
+          ∀ b ∈ List.ofFn f, 0 < p b := fun f hf b hb ↦ by
+        obtain ⟨i, rfl⟩ := List.mem_ofFn.1 hb
+        simpa using Fintype.mem_piFinset.1 hf i
+      have hinj : Set.InjOn (fun f : Fin k → Fin N → α ↦ (List.ofFn f).flatMap c.enc)
+          (Fintype.piFinset fun _ : Fin k ↦ ({b | 0 < p b} : Finset (Fin N → α))) :=
+        fun f hf f' hf' h ↦ List.ofFn_injective (c.injOn_flatMap (hpos f hf) (hpos f' hf') h)
+      have h1 : ∀ f : Fin k → Fin N → α, ∏ i, Real.exp y ^ (-ch.duration (c.enc (f i))) =
+          Real.exp y ^ (-ch.duration ((List.ofFn f).flatMap c.enc)) := fun f ↦ by
+        rw [duration_flatMap, List.map_ofFn, List.sum_ofFn, ← sum_neg_distrib,
+          Real.rpow_sum_of_pos (Real.exp_pos y)]
+        rfl
+      rw [sum_pow']
+      simp only [h1]
+      rw [← sum_image (f := fun w ↦ Real.exp y ^ (-ch.duration w)) hinj]
+      refine hsum c.start _ fun w hw ↦ ?_
+      obtain ⟨f, hf, rfl⟩ := mem_image.1 hw
+      exact c.isAllowedFrom_flatMap _ (hpos f hf)
+    by_contra! h
+    obtain ⟨k, hk⟩ := ((tendsto_pow_atTop_atTop_of_one_lt h).eventually_gt_atTop K).exists
+    exact (hpow k).not_gt hk
+  have hlim : Tendsto (fun y ↦ ∑ b with 0 < p b, Real.exp (-(y * ch.duration (c.enc b)))) (𝓝[>] C)
+      (𝓝 (∑ b with 0 < p b, Real.exp (-(C * ch.duration (c.enc b))))) :=
+    ((show Continuous fun y : ℝ ↦ ∑ b with 0 < p b, Real.exp (-(y * ch.duration (c.enc b))) by
+      fun_prop).tendsto C).mono_left nhdsWithin_le_nhds
+  refine le_of_tendsto hlim (eventually_of_mem self_mem_nhdsWithin fun y hy ↦ ?_)
+  refine (sum_congr rfl fun b _ ↦ ?_).trans_le (key y hy)
+  rw [← Real.exp_mul]
+  ring_nf
 
 /-- An exponential outgrows a linear function. -/
 private theorem eventually_linear_lt_exp (a : ℝ) {c κ : ℝ} (hc : 0 < c) (hκ : 0 < κ) :
@@ -221,23 +363,42 @@ private theorem eventually_linear_lt_exp (a : ℝ) {c κ : ℝ} (hc : 0 < c) (h�
         gcongr
         linarith
 
+/-- An exponential outgrows a power of a linear function. -/
+private theorem eventually_linear_pow_lt_exp {a : ℝ} (ha : 0 ≤ a) (m : ℕ) {c κ : ℝ} (hc : 0 < c)
+    (hκ : 0 < κ) : ∀ᶠ N : ℕ in atTop, (a * N + 1) ^ m < c * Real.exp (κ * N) := by
+  filter_upwards [eventually_linear_lt_exp a one_pos (show 0 < κ / (2 * (m + 1)) by positivity),
+    eventually_linear_lt_exp 0 hc (show 0 < κ / 2 by positivity)] with N h1 h2
+  rw [one_mul] at h1
+  rw [zero_mul, zero_add] at h2
+  have h3 : (a * N + 1) ^ m ≤ Real.exp (κ / 2 * N) := by
+    refine (pow_le_pow_left₀ (by positivity) h1.le m).trans ?_
+    rw [← Real.exp_natCast_mul]
+    refine Real.exp_le_exp.2 ?_
+    have : (m : ℝ) / (m + 1) ≤ 1 := by rw [div_le_one (by positivity)]; linarith
+    calc (m : ℝ) * (κ / (2 * (m + 1)) * N) = m / (m + 1) * (κ / 2 * N) := by field_simp
+      _ ≤ _ := mul_le_of_le_one_left (by positivity) this
+  calc (a * N + 1) ^ m ≤ 1 * Real.exp (κ / 2 * N) := by rw [one_mul]; exact h3
+    _ < c * Real.exp (κ / 2 * N) * Real.exp (κ / 2 * N) := by gcongr
+    _ = c * Real.exp (κ * N) := by rw [mul_assoc, ← Real.exp_add]; ring_nf
+
 omit [Fintype α] in
-/-- **Enough signals of a fixed number of symbols.** For a channel of capacity `C > 0`, some state
-`q` has, for every `r ≥ 0`, `lam > 0` and all large `N`, more than `e^{r N}` signals of the same
-number of symbols that lead from `q` back to `q` and have a duration at most `(r / C + lam) N`. The
-number of signals of duration at most `T` from `q` to `q` grows like `e^{C T}`, and their numbers of
-symbols take at most `T / δ + 1` values, `δ` the least duration of a symbol. -/
+/-- **Enough signals of the same duration.** For a channel of capacity `C > 0`, some state `q` has,
+for every `r ≥ 0`, `lam > 0` and all large `N`, more than `e^{r N}` signals of one common duration,
+at most `(r / C + lam) N`, that lead from `q` back to `q`. The number of signals of duration at most
+`T` from `q` to `q` grows like `e^{C T}`. Their durations are determined by the numbers of times the
+symbols occur in them, which take at most `(T / δ + 1) ^ |A|` values, `δ` the least duration of a
+symbol. -/
 theorem exists_state_eventually_signals {C : ℝ} (hC : ch.HasCapacity C) (hCpos : 0 < C) :
     ∃ q : Q, ∀ r : ℝ, 0 ≤ r → ∀ lam : ℝ, 0 < lam → ∃ κ : ℝ, 0 < κ ∧ ∀ᶠ N : ℕ in atTop,
-      ∃ (n : ℕ) (F : Finset (List A)), Real.exp ((r + κ) * N) < #F ∧
-        ∀ w ∈ F, ch.runFrom q w = some q ∧ w.length = n ∧ ch.duration w ≤ (r / C + lam) * N := by
+      ∃ (T : ℝ) (F : Finset (List A)), T ≤ (r / C + lam) * N ∧ Real.exp ((r + κ) * N) < #F ∧
+        ∀ w ∈ F, ch.runFrom q w = some q ∧ ch.duration w = T := by
   classical
   obtain ⟨q, c, hc, hlow⟩ := ch.exists_le_numPaths_self (Real.one_le_exp hC.nonneg)
     (hC.perronRoot_exp (hC.hasCycle hCpos)).ge
   obtain ⟨δ, hδ, hdur⟩ := ch.exists_pos_le_dur
   refine ⟨q, fun r hr lam hlam ↦ ⟨C * lam / 2, by positivity, ?_⟩⟩
-  filter_upwards [eventually_linear_lt_exp ((r / C + lam) / δ) hc
-    (show 0 < C * lam / 2 by positivity)] with N hN
+  filter_upwards [eventually_linear_pow_lt_exp (show 0 ≤ (r / C + lam) / δ by positivity)
+    (Fintype.card A) hc (show 0 < C * lam / 2 by positivity)] with N hN
   set T := (r / C + lam) * N
   have hT : 0 ≤ T := by positivity
   have hfin := ch.finite_setOf_duration_mem (bddAbove_Iic (a := T))
@@ -247,15 +408,30 @@ theorem exists_state_eventually_signals {C : ℝ} (hC : ch.HasCapacity C) (hCpos
     have h := hlow T hT
     rwa [numPaths, Set.ncard_eq_toFinset_card _ hfin, ← Real.exp_mul] at h
   set m := ⌊Real.exp ((r + C * lam / 2) * N)⌋₊
-  have hlen : ∀ w ∈ L, w.length ∈ range (⌊T / δ⌋₊ + 1) := fun w hw ↦ by
+  -- the numbers of times the symbols occur
+  let cnt : List A → A → ℕ := fun w a ↦ w.count a
+  let t : Finset (A → ℕ) := Fintype.piFinset fun _ ↦ range (⌊T / δ⌋₊ + 1)
+  have hcnt : ∀ w ∈ L, cnt w ∈ t := fun w hw ↦ by
+    refine Fintype.mem_piFinset.2 fun a ↦ ?_
     rw [mem_range, Nat.lt_succ_iff]
-    refine Nat.le_floor ?_
+    refine List.count_le_length.trans (Nat.le_floor ?_)
     rw [le_div_iff₀ hδ]
     exact (ch.length_mul_le_duration hdur w).trans (hfin.mem_toFinset.1 hw).2
-  have hcard : #(range (⌊T / δ⌋₊ + 1)) * m < #L := by
-    have h1 : ((⌊T / δ⌋₊ : ℝ) + 1) * m < #L := by
-      calc ((⌊T / δ⌋₊ : ℝ) + 1) * m ≤
-            ((r / C + lam) / δ * N + 1) * Real.exp ((r + C * lam / 2) * N) := by
+  have hcntdur : ∀ w, ch.duration w = ∑ a, (cnt w a : ℝ) * ch.dur a := fun w ↦ by
+    induction w with
+    | nil => simp [cnt]
+    | cons b w ih =>
+      rw [duration_cons, ih]
+      have h : ∀ a, (cnt (b :: w) a : ℝ) * ch.dur a =
+          (if a = b then ch.dur a else 0) + cnt w a * ch.dur a := fun a ↦ by
+        simp only [cnt, List.count_cons, beq_iff_eq, eq_comm (a := b)]
+        split_ifs <;> push_cast <;> ring
+      simp [h, sum_add_distrib]
+  have hcard : #t * m < #L := by
+    have h1 : ((⌊T / δ⌋₊ : ℝ) + 1) ^ Fintype.card A * m < #L := by
+      calc ((⌊T / δ⌋₊ : ℝ) + 1) ^ Fintype.card A * m ≤
+            ((r / C + lam) / δ * N + 1) ^ Fintype.card A *
+              Real.exp ((r + C * lam / 2) * N) := by
             have h2 : (⌊T / δ⌋₊ : ℝ) ≤ T / δ := Nat.floor_le (by positivity)
             have h3 : T / δ = (r / C + lam) / δ * N := by simp only [T]; ring
             have h4 : (m : ℝ) ≤ Real.exp ((r + C * lam / 2) * N) := Nat.floor_le (by positivity)
@@ -269,23 +445,40 @@ theorem exists_state_eventually_signals {C : ℝ} (hC : ch.HasCapacity C) (hCpos
             field_simp
             ring
         _ ≤ _ := hL
-    rw [card_range]
+    rw [Fintype.card_piFinset, prod_const, card_univ, card_range]
     exact_mod_cast h1
-  obtain ⟨n, -, hn⟩ := exists_lt_card_fiber_of_mul_lt_card_of_maps_to hlen hcard
-  refine ⟨n, {w ∈ L | w.length = n}, Nat.lt_of_floor_lt hn, fun w hw ↦ ?_⟩
-  obtain ⟨hwL, hwn⟩ := mem_filter.1 hw
-  exact ⟨(hfin.mem_toFinset.1 hwL).1, hwn, (hfin.mem_toFinset.1 hwL).2⟩
+  obtain ⟨n, hnt, hn⟩ := exists_lt_card_fiber_of_mul_lt_card_of_maps_to hcnt hcard
+  have hmem : ∀ w ∈ ({w ∈ L | cnt w = n} : Finset (List A)),
+      ch.runFrom q w = some q ∧ ch.duration w = ∑ a, (n a : ℝ) * ch.dur a ∧ ch.duration w ≤ T := by
+    intro w hw
+    obtain ⟨hwL, hwn⟩ := mem_filter.1 hw
+    refine ⟨(hfin.mem_toFinset.1 hwL).1, ?_, (hfin.mem_toFinset.1 hwL).2⟩
+    rw [hcntdur, hwn]
+  obtain ⟨w₀, hw₀⟩ := card_pos.1 ((Nat.zero_le m).trans_lt hn)
+  exact ⟨∑ a, (n a : ℝ) * ch.dur a, {w ∈ L | cnt w = n}, (hmem w₀ hw₀).2.1 ▸ (hmem w₀ hw₀).2.2,
+    Nat.lt_of_floor_lt hn, fun w hw ↦ ⟨(hmem w hw).1, (hmem w hw).2.1⟩⟩
+
+omit [Fintype Q] [Fintype A] [DecidableEq Q] [Fintype α] in
+/-- Two signals of the same duration are not both empty, so that duration is positive. -/
+theorem duration_pos_of_one_lt_card {F : Finset (List A)} {T : ℝ}
+    (hF : ∀ w ∈ F, ch.duration w = T) (hcard : 1 < #F) : 0 < T := by
+  obtain ⟨w, hw, w', hw', hne⟩ := one_lt_card.1 hcard
+  by_cases h : w = []
+  · rw [← hF w' hw']
+    exact ch.duration_pos fun h' ↦ hne (h.trans h'.symm)
+  · rw [← hF w hw]
+    exact ch.duration_pos h
 
 omit [Fintype Q] [Fintype A] [DecidableEq Q] in
 /-- **The code of the two groups of blocks.** The blocks of `G` are sent one to one as signals of
-`n` symbols, and the others as other signals of a fixed number of symbols between two copies of a
-signal `s` of `n` symbols that is not used for `G`: the signal `s` tells the receiver that a block
-outside `G` follows. -/
-private theorem exists_twoGroupCode (G : Finset (Fin N → α)) (q : Q) {n n₁ : ℕ}
-    {F F₁ : Finset (List A)} (hF : ∀ w ∈ F, ch.runFrom q w = some q ∧ w.length = n)
-    (hF₁ : ∀ w ∈ F₁, ch.runFrom q w = some q ∧ w.length = n₁) (hn : 0 < n) (hG : #G < #F)
+the duration `T`, and the others as other signals of one duration between two copies of a signal `s`
+of duration `T` that is not used for `G`: the signal `s` tells the receiver that a block outside `G`
+follows. -/
+private theorem exists_twoGroupCode (p : (Fin N → α) → ℝ) (G : Finset (Fin N → α)) (q : Q)
+    {T T₁ : ℝ} {F F₁ : Finset (List A)} (hF : ∀ w ∈ F, ch.runFrom q w = some q ∧ ch.duration w = T)
+    (hF₁ : ∀ w ∈ F₁, ch.runFrom q w = some q ∧ ch.duration w = T₁) (hT : 0 < T) (hG : #G < #F)
     (hall : Fintype.card (Fin N → α) ≤ #F₁) :
-    ∃ c : ch.BlockCode α N, (∀ b, c.enc b ≠ []) ∧ (∀ b ∈ G, c.enc b ∈ F) ∧
+    ∃ c : ch.BlockCode p, (∀ b, c.enc b ≠ []) ∧ (∀ b ∈ G, c.enc b ∈ F) ∧
       ∀ b, ∃ s ∈ F, ∃ w ∈ F₁, b ∉ G → c.enc b = s ++ (w ++ s) := by
   classical
   obtain ⟨g, hg, hginj⟩ : ∃ g : (Fin N → α) → List A, (∀ b ∈ G, g b ∈ F) ∧
@@ -308,17 +501,21 @@ private theorem exists_twoGroupCode (G : Finset (Fin N → α)) (q : Q) {n n₁ 
   let enc : (Fin N → α) → List A := fun b ↦ if b ∈ G then g b else s ++ (h b ++ s)
   have hencG : ∀ b ∈ G, enc b = g b := fun b hb ↦ ite_eq_left hb
   have hencN : ∀ b, b ∉ G → enc b = s ++ (h b ++ s) := fun b hb ↦ ite_eq_right hb
-  have hsn := (hF s hsF).2
+  have hsT := (hF s hsF).2
+  have hdurG : ∀ b ∈ G, ch.duration (enc b) = T := fun b hb ↦ by
+    rw [hencG b hb, (hF _ (hg b hb)).2]
+  have hdurN : ∀ b, b ∉ G → ch.duration (enc b) = T + (T₁ + T) := fun b hb ↦ by
+    rw [hencN b hb, duration_append, duration_append, hsT, (hF₁ _ (hh b)).2]
+  have hT₁ : ∀ _b : Fin N → α, 0 ≤ T₁ := fun b ↦ (hF₁ _ (hh b)).2 ▸ ch.duration_nonneg _
   have hne : ∀ b, enc b ≠ [] := fun b hb ↦ by
-    have h1 := congrArg List.length hb
+    have h1 := congrArg ch.duration hb
+    rw [duration_nil] at h1
     by_cases hbG : b ∈ G
-    · rw [hencG b hbG, (hF _ (hg b hbG)).2] at h1
-      simp at h1
-      omega
-    · rw [hencN b hbG] at h1
-      simp [hsn] at h1
-      omega
-  refine ⟨ofPrefixFree enc q (fun b ↦ ?_) hne fun b b' hbb ↦ ?_, hne,
+    · rw [hdurG b hbG] at h1
+      linarith
+    · rw [hdurN b hbG] at h1
+      linarith [hT₁ b]
+  refine ⟨ofPrefixFree p enc q (fun b _ ↦ ?_) (fun b _ ↦ hne b) fun b b' _ _ hbb ↦ ?_, hne,
     fun b hb ↦ (hencG b hb).symm ▸ hg b hb, fun b ↦ ⟨s, hsF, h b, hh b, hencN b⟩⟩
   · by_cases hbG : b ∈ G
     · rw [hencG b hbG]
@@ -326,59 +523,54 @@ private theorem exists_twoGroupCode (G : Finset (Fin N → α)) (q : Q) {n n₁ 
     · rw [hencN b hbG, ch.runFrom_append_of_eq (hF s hsF).1,
         ch.runFrom_append_of_eq (hF₁ _ (hh b)).1]
       exact (hF s hsF).1
-  · have hlen := hbb.length_le
-    by_cases hb : b ∈ G <;> by_cases hb' : b' ∈ G
-    · rw [hencG b hb, hencG b' hb'] at hbb
-      exact hginj hb hb' (hbb.eq_of_length (by rw [(hF _ (hg b hb)).2, (hF _ (hg b' hb')).2]))
+  · by_cases hb : b ∈ G <;> by_cases hb' : b' ∈ G
+    · have h1 := eq_of_prefix_of_duration_eq hbb List.prefix_rfl
+        ((hdurG b hb).trans (hdurG b' hb').symm)
+      rw [hencG b hb, hencG b' hb'] at h1
+      exact hginj hb hb' h1
     · rw [hencG b hb, hencN b' hb'] at hbb
-      have h1 := (List.prefix_of_prefix_length_le hbb (List.prefix_append s _)
-        (by rw [(hF _ (hg b hb)).2, hsn])).eq_of_length (by rw [(hF _ (hg b hb)).2, hsn])
+      have h1 := eq_of_prefix_of_duration_eq hbb (List.prefix_append s _)
+        ((hF _ (hg b hb)).2.trans hsT.symm)
       exact absurd (mem_image.2 ⟨b, hb, h1⟩) hsG
-    · rw [hencN b hb, hencG b' hb', (hF _ (hg b' hb')).2] at hlen
-      simp [hsn] at hlen
-      omega
-    · rw [hencN b hb, hencN b' hb'] at hbb
-      have h1 := hbb.eq_of_length (by simp [(hF₁ _ (hh b)).2, (hF₁ _ (hh b')).2])
+    · obtain ⟨t, ht⟩ := hbb
+      have h1 := congrArg ch.duration ht
+      rw [duration_append, hdurN b hb, hdurG b' hb'] at h1
+      linarith [ch.duration_nonneg t, hT₁ b]
+    · have h1 := eq_of_prefix_of_duration_eq hbb List.prefix_rfl
+        ((hdurN b hb).trans (hdurN b' hb').symm)
+      rw [hencN b hb, hencN b' hb'] at h1
       exact h.injective (List.append_cancel_right (List.append_cancel_left h1))
 
 /-- The blocks that are not typical have a small probability, and the typical blocks are at most
 `e^{(H + η) N}`. -/
-private theorem exists_typical [DecidableEq α] (src : UnifilarSource S α)
-    (hirr : src.stateMatrix.IsIrreducible) {π : S → ℝ}
+private theorem exists_typical [DecidableEq α] {S : Type*} [Fintype S] [DecidableEq S]
+    (src : UnifilarSource S α) (hirr : src.stateMatrix.IsIrreducible) {π : S → ℝ}
     (hπ : MarkovChain.IsStationary src.stateMatrix π) {η τ : ℝ} (hη : 0 < η) (hτ : 0 < τ) :
     ∀ᶠ N : ℕ in atTop, ∃ G : Finset (Fin N → α),
       (#G : ℝ) ≤ Real.exp ((src.entropy π + η) * N) ∧
         ∑ b with b ∉ G, src.wordProb π b < τ := by
-  classical
-  filter_upwards [(src.tendsto_sum_wordProb_not_typical hirr hπ hη).eventually_lt_const hτ,
+  filter_upwards [(src.isEquipartitioned_wordProb hirr hπ η hη).eventually_lt_const hτ,
     eventually_ge_atTop 1] with N hN hN1
-  have hN' : (0 : ℝ) < N := by positivity
   have hp := WordSum.isProb_wordProb src ⟨hπ.1, hπ.2.1⟩ N
-  refine ⟨({w | 0 < src.wordProb π w ∧
-    |Real.log (src.wordProb π w)⁻¹ / N - src.entropy π| < η} : Finset (Fin N → α)), ?_, ?_⟩
-  · set G := ({w | 0 < src.wordProb π w ∧
-      |Real.log (src.wordProb π w)⁻¹ / N - src.entropy π| < η} : Finset (Fin N → α))
-    have h1 : ∀ w ∈ G, Real.exp (-((src.entropy π + η) * N)) ≤ src.wordProb π w := by
-      intro w hw
-      obtain ⟨-, h0, h⟩ := mem_filter.1 hw
-      have h2 := (abs_lt.1 h).2
-      rw [sub_lt_iff_lt_add, div_lt_iff₀ hN', Real.log_inv] at h2
-      rw [← Real.le_log_iff_exp_le h0]
-      linarith
-    have h2 := (card_nsmul_le_sum G _ _ h1).trans
-      (sum_le_sum_of_subset_of_nonneg (subset_univ G) fun w _ _ ↦ hp.1 w)
-    rwa [hp.2, nsmul_eq_mul, Real.exp_neg, ← div_eq_mul_inv, div_le_one (Real.exp_pos _)] at h2
-  · simpa using hN
+  refine ⟨typicalSet (fun N (w : Fin N → α) ↦ src.wordProb π w) (src.entropy π) η N, ?_, ?_⟩
+  · rw [mul_comm]
+    exact card_typicalSet_le (p := fun N (w : Fin N → α) ↦ src.wordProb π w) hp.1 hp.2 hN1
+  · refine lt_of_eq_of_lt (sum_congr ?_ fun _ _ ↦ rfl) hN
+    ext b
+    simp only [mem_filter]
+
+variable {S : Type*} [Fintype S] [DecidableEq S]
 
 /-- **The coding theorem for a noiseless channel.** For an irreducible unifilar source with
 stationary law `π` and entropy `H > 0` per letter, and a channel of capacity `C > 0`, block codes
-reach every rate below `C / H`. The typical blocks are sent one to one as signals of one number of
-symbols and of duration at most `(H / C + lam) N`, and the other blocks as longer signals between
+reach every rate below `C / H`. The typical blocks are sent one to one as signals of one
+duration, at most `(H / C + lam) N`, and the other blocks as longer signals between
 two copies of a signal that is not used for the typical blocks. -/
 theorem exists_rate_ge (src : UnifilarSource S α) (hirr : src.stateMatrix.IsIrreducible)
     {π : S → ℝ} (hπ : MarkovChain.IsStationary src.stateMatrix π) (hH : 0 < src.entropy π)
     {C : ℝ} (hC : ch.HasCapacity C) (hCpos : 0 < C) {ε : ℝ} (hε : 0 < ε) :
-    ∃ (M : ℕ) (c : ch.BlockCode α M), C / src.entropy π - ε ≤ c.rate (src.wordProb π) := by
+    ∃ (M : ℕ) (c : ch.BlockCode fun b : Fin M → α ↦ src.wordProb π b),
+      C / src.entropy π - ε ≤ c.rate := by
   classical
   set H := src.entropy π
   have hπ' : (∀ s, 0 ≤ π s) ∧ ∑ s, π s = 1 := ⟨hπ.1, hπ.2.1⟩
@@ -399,18 +591,15 @@ theorem exists_rate_ge (src : UnifilarSource S α) (hirr : src.stateMatrix.IsIrr
   obtain ⟨q, hq⟩ := exists_state_eventually_signals hC hCpos
   obtain ⟨κ, hκ, hhigh⟩ := hq H hH.le lam hlam
   obtain ⟨κ₁, hκ₁, hlow⟩ := hq r hr lam hlam
-  obtain ⟨N, ⟨n, F, hFcard, hF⟩, ⟨n₁, F₁, hF₁card, hF₁⟩, ⟨G, hGcard, hGprob⟩, hN⟩ :=
+  obtain ⟨N, ⟨T, F, hT, hFcard, hF⟩, ⟨T₁, F₁, hT₁, hF₁card, hF₁⟩, ⟨G, hGcard, hGprob⟩, hN⟩ :=
     (hhigh.and (hlow.and ((exists_typical src hirr hπ hκ
       (show 0 < lam / M by positivity)).and (eventually_ge_atTop 1)))).exists
   have hN' : (0 : ℝ) < N := by positivity
   have hp := WordSum.isProb_wordProb src hπ' N
-  have hn : 0 < n := by
-    refine Nat.pos_of_ne_zero fun h0 ↦ ?_
-    have h1 : #F ≤ 1 := card_le_one.2 fun w hw w' hw' ↦ by
-      rw [List.eq_nil_of_length_eq_zero ((hF w hw).2.1.trans h0),
-        List.eq_nil_of_length_eq_zero ((hF w' hw').2.1.trans h0)]
+  have hTpos : 0 < T := by
+    refine duration_pos_of_one_lt_card (fun w hw ↦ (hF w hw).2) ?_
     have h2 : (1 : ℝ) < #F := (Real.one_le_exp (by positivity)).trans_lt hFcard
-    exact absurd (Nat.one_lt_cast.1 h2) (not_lt.2 h1)
+    exact_mod_cast h2
   have hall : Fintype.card (Fin N → α) ≤ #F₁ := by
     have hα : 0 < Fintype.card α := by
       rw [Fintype.card_pos_iff]
@@ -423,27 +612,26 @@ theorem exists_rate_ge (src : UnifilarSource S α) (hirr : src.stateMatrix.IsIrr
         Real.exp_natCast_mul, Real.exp_log (by exact_mod_cast hα)]
       exact le_mul_of_one_le_right (by positivity) (Real.one_le_exp (by positivity))
     exact_mod_cast h1.trans hF₁card.le
-  obtain ⟨c, hne, hcG, hcN⟩ := exists_twoGroupCode G q (fun w hw ↦ ⟨(hF w hw).1, (hF w hw).2.1⟩)
-    (fun w hw ↦ ⟨(hF₁ w hw).1, (hF₁ w hw).2.1⟩) hn
+  obtain ⟨c, hne, hcG, hcN⟩ := exists_twoGroupCode (fun b ↦ src.wordProb π b) G q hF hF₁ hTpos
     (by exact_mod_cast hGcard.trans_lt hFcard) hall
   refine ⟨N, c, hrate.le.trans ?_⟩
-  have hd := c.meanDuration_pos hp hne
+  have hd := c.meanDuration_pos hp fun b _ ↦ hne b
   -- the mean duration of a codeword
-  have hdur : c.meanDuration (src.wordProb π) ≤ (H / C + 2 * lam) * N := by
+  have hdur : c.meanDuration ≤ (H / C + 2 * lam) * N := by
     have h1 : ∀ b, src.wordProb π b * ch.duration (c.enc b) ≤
         src.wordProb π b * ((H / C + lam) * N) +
           if b ∉ G then src.wordProb π b * (M * N) else 0 := by
       intro b
       by_cases hb : b ∈ G
       · simp only [hb, not_true_eq_false, ite_false, add_zero]
-        exact mul_le_mul_of_nonneg_left (hF _ (hcG b hb)).2.2 (hp.1 b)
+        exact mul_le_mul_of_nonneg_left ((hF _ (hcG b hb)).2.trans_le hT) (hp.1 b)
       · simp only [hb, not_false_eq_true, ite_true]
         rw [← mul_add]
         refine mul_le_mul_of_nonneg_left ?_ (hp.1 b)
         obtain ⟨s, hs, w, hw, h⟩ := hcN b
         rw [h hb, duration_append, duration_append]
-        have h2 := (hF s hs).2.2
-        have h3 := (hF₁ w hw).2.2
+        have h2 := (hF s hs).2.trans_le hT
+        have h3 := (hF₁ w hw).2.trans_le hT₁
         have h4 : 0 ≤ (H / C + lam) * N := by positivity
         simp only [M]
         linarith

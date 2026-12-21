@@ -266,7 +266,7 @@ theorem entropyPerTime_le {C : ℝ} (hC : ch.HasCapacity C) {p : Q → A → ℝ
       obtain ⟨s, -, hs⟩ := WordSum.exists_ne_zero_of_wordProb_ne_zero _ hw
       rw [List.flatMap_singleton']
       exact ⟨s, ch.isAllowedFrom_of_probFrom_ne_zero hp hs⟩)
-    fun N w w' h ↦ List.ofFn_injective (by simpa using h)
+    fun N w _ w' _ h ↦ List.ofFn_injective (by simpa using h)
   simp only [duration_cons, duration_nil, add_zero] at h
   exact h
 

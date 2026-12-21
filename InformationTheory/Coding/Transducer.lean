@@ -36,6 +36,8 @@ entropy of the input, and equal to it when the transducer is non-singular (Shann
 * `Transducer.outputSource`, `Transducer.outputSource_letterLaw`,
   `Transducer.outputEntropy_eq_mul_blockEntropy`: the output source and its entropy.
 * `Transducer.exists_finiteStateSource_letterLaw_eq_outputLaw`
+* `Transducer.sum_mul_entropyMap_out_le`: the weighted sum over the pairs of states of the entropies
+  of the blocks is at most the entropy of the source.
 * `Transducer.IsNonsingular.exists_entropyMap_le`: the entropy of the input of a non-singular
   transducer is at most that of its output, up to a constant.
 * `Transducer.exists_tendsto_outputEntropy`
@@ -247,7 +249,7 @@ theorem outputEntropy_eq_mul_blockEntropy (T : Transducer X Y Q) (src : Unifilar
     T.outputEntropy src ν N = N * (T.outputSource src).blockEntropy ν N := by
   have hN' : (N : ℝ) ≠ 0 := by positivity
   rw [FiniteStateSource.blockEntropy, mul_div_cancel₀ _ hN',
-    ← entropyMap.comp_injective _ _ (h := (List.ofFn : (Fin N → List Y) → List (List Y)))
+    ← entropyMap_comp_injective _ _ (g := (List.ofFn : (Fin N → List Y) → List (List Y)))
       List.ofFn_injective, outputEntropy]
   refine entropyMap.congr fun c ↦ ?_
   have h := T.sum_lineLaw_eq src ν (N := N) c
@@ -277,11 +279,30 @@ private theorem reduceOption_ofFn_getElem? {D : ℕ} (l : List X) (hl : l.length
     rw [List.ofFn_succ]
     cases l with
     | nil =>
-      have h := ih [] (by simp)
-      simpa [List.reduceOption] using h
+      simp [List.reduceOption]
     | cons a l =>
       have h := ih l (by simpa using hl)
       simpa [List.reduceOption] using h
+
+omit [DecidableEq S] [DecidableEq Q] in
+/-- **The weighted sum over the pairs of states.** The entropy of the block that `T` produces from
+the pair of states `(s, σ)`, weighted by the probabilities `ν (s, σ)` of the pairs, is at most the
+entropy `∑ₛ πₛ H(pₛ)` of the source: in each pair of states the block is a function of the input
+symbol, so its entropy is at most `H(pₛ)`, and the sum over `σ` of `ν (s, σ)` is `πₛ`. The weighted
+sum is the entropy of a block when the pair of states before it is known; when only the blocks
+before it are known the entropy is at least as large, so the weighted sum is at most the entropy of
+the output per input symbol. -/
+theorem sum_mul_entropyMap_out_le (T : Transducer X Y Q) (src : UnifilarSource S X) {π : S → ℝ}
+    {ν : S × Q → ℝ} (hν : ∀ z, 0 ≤ ν z) (hνπ : ∀ s, ∑ σ, ν (s, σ) = π s) :
+    ∑ z : S × Q, ν z * entropyMap (src.prob z.1) (fun x ↦ T.out x z.2) ≤ src.entropy π := by
+  calc _ ≤ ∑ z : S × Q, ν z * InformationTheory.entropy (src.prob z.1) :=
+        sum_le_sum fun z _ ↦ mul_le_mul_of_nonneg_left
+          (entropyMap.le_entropy (src.prob_nonneg z.1) _) (hν z)
+    _ = _ := by
+        rw [Fintype.sum_prod_type, UnifilarSource.entropy]
+        refine sum_congr rfl fun s _ ↦ ?_
+        change ∑ σ, ν (s, σ) * InformationTheory.entropy (src.prob s) = _
+        rw [← sum_mul, hνπ]
 
 omit [Fintype Q] [DecidableEq Q] in
 /-- **The input of a non-singular transducer is recovered by the inverse transducer.** There is a
@@ -311,7 +332,7 @@ theorem IsNonsingular.exists_entropyMap_le [DecidableEq X] {T : Transducer X Y Q
       have hv : (List.ofFn (v ω)).reduceOption = (List.ofFn (x ω)).drop (N - D) := by
         exact reduceOption_ofFn_getElem? _ hlen
       simp only [r, hv, u, List.take_append_drop]
-    rw [← entropyMap.comp_injective p x (h := (List.ofFn : (Fin N → X) → List X))
+    rw [← entropyMap_comp_injective p x (g := (List.ofFn : (Fin N → X) → List X))
       List.ofFn_injective]
     simp only [← hr]
     exact entropyMap.comp_le hp.1 (fun ω ↦ (u ω, v ω)) r
@@ -341,7 +362,7 @@ theorem IsNonsingular.exists_entropyMap_le [DecidableEq X] {T : Transducer X Y Q
 /-- The limit of the entropy of the output per input symbol is at most that of the input: the output
 is a function of the input and of the initial states. -/
 private theorem limit_le [DecidableEq X] (T : Transducer X Y Q) (src : UnifilarSource S X)
-    {π : S → ℝ} {ν : S × Q → ℝ} (hν : MarkovChain.IsStationary (jointMatrix src T) ν)
+    {π : S → ℝ} {ν : S × Q → ℝ}
     (hp : ∀ N, (∀ z : (S × Q) × (Fin N → X), 0 ≤ ν z.1 * src.probFrom z.1.1 (List.ofFn z.2)) ∧
       ∑ z : (S × Q) × (Fin N → X), ν z.1 * src.probFrom z.1.1 (List.ofFn z.2) = 1)
     (hinput : ∀ N, entropyMap (fun z : (S × Q) × (Fin N → X) ↦
@@ -390,11 +411,12 @@ theorem exists_tendsto_outputEntropy (T : Transducer X Y Q) (src : UnifilarSourc
   let p : ∀ N : ℕ, (S × Q) × (Fin N → X) → ℝ :=
     fun N z ↦ ν z.1 * src.probFrom z.1.1 (List.ofFn z.2)
   have hp : ∀ N, (∀ z, 0 ≤ p N z) ∧ ∑ z, p N z = 1 := fun N ↦ by
-    refine ⟨fun z ↦ mul_nonneg (hν.1 _) (WordSum.probFrom_nonneg src _ _), ?_⟩
+    refine ⟨fun z ↦ mul_nonneg (hν.1 _) (UnifilarSource.probFrom_nonneg src _ _), ?_⟩
     simp only [p, Fintype.sum_prod_type (f := fun z : (S × Q) × (Fin N → X) ↦
-      ν z.1 * src.probFrom z.1.1 (List.ofFn z.2)), ← mul_sum, WordSum.sum_probFrom, mul_one, hν.2.1]
+      ν z.1 * src.probFrom z.1.1 (List.ofFn z.2)), ← mul_sum,
+      UnifilarSource.sum_probFrom, mul_one, hν.2.1]
   have hinput : ∀ N, entropyMap (p N) Prod.snd = N * src.blockEntropy π N := fun N ↦ by
-    rw [← WordSum.entropy_wordProb src ⟨hπ.1, hπ.2.1⟩, entropyMap.eq_entropy]
+    rw [← WordSum.entropy_wordProb src ⟨hπ.1, hπ.2.1⟩, entropyMap_eq_entropy]
     congr 1
     funext w
     rw [sum_filter, Fintype.sum_prod_type]
@@ -402,8 +424,8 @@ theorem exists_tendsto_outputEntropy (T : Transducer X Y Q) (src : UnifilarSourc
     rw [Fintype.sum_prod_type]
   refine ⟨H, hlim, ?_, fun hT ↦ le_antisymm ?_ ?_⟩
   -- the output is a function of the input and of the initial states
-  · exact T.limit_le src hν hp hinput hlim hG
-  · exact T.limit_le src hν hp hinput hlim hG
+  · exact T.limit_le src hp hinput hlim hG
+  · exact T.limit_le src hp hinput hlim hG
   -- the input is recovered by the inverse transducer
   · obtain ⟨K, hK⟩ := hT.exists_entropyMap_le
     refine le_of_tendsto_of_tendsto hG (by simpa using hlim.add (hconst K)) ?_

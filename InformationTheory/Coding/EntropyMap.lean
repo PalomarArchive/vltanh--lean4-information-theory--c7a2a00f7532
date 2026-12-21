@@ -1,6 +1,7 @@
 module
 
 public import InformationTheory.Entropy.Properties
+public import InformationTheory.Sources.StationaryLaw
 
 /-! # The entropy of a function of a chance variable
 
@@ -12,7 +13,7 @@ pair `(f x, g x)` is at most the sum of the entropies of `f x` and `g x`.
 ## Main results
 
 * `InformationTheory.entropyMap.congr`: equal laws have equal entropies.
-* `InformationTheory.entropyMap.of_injective`, `InformationTheory.entropyMap.comp_injective`
+* `InformationTheory.entropyMap.of_injective`, `InformationTheory.entropyMap.of_injOn`
 * `InformationTheory.entropyMap.comp_le`, `InformationTheory.entropyMap.le_entropy`
 * `InformationTheory.entropyMap.prodMk_le`
 * `InformationTheory.entropyMap.le_log_card`
@@ -34,11 +35,6 @@ theorem entropyMap.eq_sum {p : α → ℝ} {f : α → γ} {T : Finset γ} (hT :
   rw [filter_eq_empty_iff.2 fun a _ h ↦ hc (mem_image.2 ⟨a, mem_univ a, h⟩), sum_empty,
     negMulLog_zero]
 
-/-- For a function with values in a finite type, `entropyMap p f` is the entropy of its law. -/
-theorem entropyMap.eq_entropy [Fintype γ] (p : α → ℝ) (f : α → γ) :
-    entropyMap p f = entropy fun c ↦ ∑ a with f a = c, p a :=
-  entropyMap.eq_sum fun _ ↦ mem_univ _
-
 /-- The entropy of a function of a chance variable depends on its law only. -/
 theorem entropyMap.congr {p : α → ℝ} {f : α → γ} {q : β → ℝ} {g : β → γ}
     (h : ∀ c, ∑ a with f a = c, p a = ∑ b with g b = c, q b) : entropyMap p f = entropyMap q g := by
@@ -46,16 +42,8 @@ theorem entropyMap.congr {p : α → ℝ} {f : α → γ} {q : β → ℝ} {g : 
     entropyMap.eq_sum (T := univ.image f ∪ univ.image g) fun a ↦ by simp]
   exact sum_congr rfl fun c _ ↦ by rw [h]
 
-/-- An injective function does not change the entropy. -/
-theorem entropyMap.comp_injective (p : α → ℝ) (f : α → γ) {h : γ → δ}
-    (hh : Function.Injective h) : entropyMap p (fun a ↦ h (f a)) = entropyMap p f := by
-  have : univ.image (fun a ↦ h (f a)) = (univ.image f).image h := by
-    rw [image_image]; rfl
-  rw [entropyMap, this, sum_image hh.injOn]
-  simp only [hh.eq_iff, entropyMap]
-
 theorem entropyMap.of_id [DecidableEq α] (p : α → ℝ) : entropyMap p id = entropy p := by
-  rw [entropyMap.eq_entropy]
+  rw [entropyMap_eq_entropy]
   simp [Finset.filter_eq']
 
 /-- The entropy of an injective function of `x` is the entropy of `x`. -/
@@ -63,7 +51,7 @@ theorem entropyMap.of_injective (p : α → ℝ) {f : α → γ} (hf : Function.
     entropyMap p f = entropy p := by
   classical
   rw [← entropyMap.of_id p]
-  exact entropyMap.comp_injective p id hf
+  exact entropyMap_comp_injective p id hf
 
 private theorem negMulLog_sum_le {ι : Type*} (s : Finset ι) {r : ι → ℝ} (hr : ∀ i, 0 ≤ r i) :
     negMulLog (∑ i ∈ s, r i) ≤ ∑ i ∈ s, negMulLog (r i) := by
@@ -104,6 +92,26 @@ theorem entropyMap.le_entropy {p : α → ℝ} (hp : ∀ a, 0 ≤ p a) (f : α �
   rw [← entropyMap.of_id p]
   exact entropyMap.comp_le hp id f
 
+/-- The entropy of a function of `x` that is injective on the values of positive probability is the
+entropy of `x`. -/
+theorem entropyMap.of_injOn {p : α → ℝ} (hp : ∀ a, 0 ≤ p a) {f : α → γ}
+    (hf : Set.InjOn f {a | p a ≠ 0}) : entropyMap p f = entropy p := by
+  classical
+  refine le_antisymm (entropyMap.le_entropy hp f) ?_
+  rcases isEmpty_or_nonempty α with h | h
+  · simp [entropy, entropyMap]
+  let g : γ → α := Function.invFunOn f {a | p a ≠ 0}
+  have h1 : entropyMap p (fun a ↦ g (f a)) = entropy p := by
+    rw [← entropyMap.of_id p]
+    refine entropyMap.congr fun c ↦ ?_
+    rw [sum_filter, sum_filter]
+    refine sum_congr rfl fun a _ ↦ ?_
+    by_cases ha : p a = 0
+    · simp [ha]
+    · rw [show g (f a) = a from hf.leftInvOn_invFunOn ha, id]
+  rw [← h1]
+  exact entropyMap.comp_le hp f g
+
 private theorem law_isProb [Fintype γ] {p : α → ℝ} (hp : (∀ a, 0 ≤ p a) ∧ ∑ a, p a = 1)
     (f : α → γ) :
     (∀ c, 0 ≤ ∑ a with f a = c, p a) ∧ ∑ c, ∑ a with f a = c, p a = 1 :=
@@ -112,13 +120,13 @@ private theorem law_isProb [Fintype γ] {p : α → ℝ} (hp : (∀ a, 0 ≤ p a
 /-- The entropy of a function with values in a finite type is at most the logarithm of its size. -/
 theorem entropyMap.le_log_card [Fintype γ] {p : α → ℝ} (hp : (∀ a, 0 ≤ p a) ∧ ∑ a, p a = 1)
     (f : α → γ) : entropyMap p f ≤ log (Fintype.card γ) := by
-  rw [entropyMap.eq_entropy]
+  rw [entropyMap_eq_entropy]
   exact (entropy_le_log_card (law_isProb hp f)).1
 
 private theorem entropyMap_codRestrict (p : α → ℝ) (f : α → γ) :
     entropyMap p (fun a ↦ (⟨f a, mem_image_of_mem f (mem_univ a)⟩ : univ.image f)) =
       entropyMap p f :=
-  (entropyMap.comp_injective p _ (h := (Subtype.val : univ.image f → γ))
+  (entropyMap_comp_injective p _ (g := (Subtype.val : univ.image f → γ))
     Subtype.val_injective).symm
 
 /-- **Subadditivity.** The entropy of the pair `(f x, g x)` is at most the sum of the entropies of
@@ -133,7 +141,7 @@ theorem entropyMap.prodMk_le {p : α → ℝ} (hp : (∀ a, 0 ≤ p a) ∧ ∑ a
   have hv : Function.Injective v := fun c c' h ↦
     Prod.ext (Subtype.ext (congrArg Prod.fst h)) (Subtype.ext (congrArg Prod.snd h))
   have hfg : entropyMap p (fun a ↦ (f a, g a)) = entropyMap p fun a ↦ (f' a, g' a) :=
-    entropyMap.comp_injective p (fun a ↦ (f' a, g' a)) hv
+    entropyMap_comp_injective p (fun a ↦ (f' a, g' a)) hv
   have h := (entropy_le_entropy_marginalFst_add (law_isProb hp fun a ↦ (f' a, g' a))).1
   have h1 : marginalFst (fun c ↦ ∑ a with (f' a, g' a) = c, p a) =
       fun c ↦ ∑ a with f' a = c, p a := by
@@ -150,6 +158,6 @@ theorem entropyMap.prodMk_le {p : α → ℝ} (hp : (∀ a, 0 ≤ p a) ∧ ∑ a
     refine sum_congr rfl fun a _ ↦ ?_
     split_ifs <;> simp
   rw [h1, h2] at h
-  rwa [hf, hg, hfg, entropyMap.eq_entropy, entropyMap.eq_entropy, entropyMap.eq_entropy]
+  rwa [hf, hg, hfg, entropyMap_eq_entropy, entropyMap_eq_entropy, entropyMap_eq_entropy]
 
 end InformationTheory
