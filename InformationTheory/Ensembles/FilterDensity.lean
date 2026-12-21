@@ -27,7 +27,8 @@ For white noise every square integrable frequency response has an output
 
 * `InformationTheory.exists_hasBlockDensities_of_isFilterOutput`
 * `InformationTheory.det_toeplitz_impulseResponse_ne_zero`
-* `InformationTheory.exists_isFilterOutput_whiteNoise`
+* `InformationTheory.exists_isFilterOutput_whiteNoise`,
+  `InformationTheory.exists_hasSymbol_whiteNoise`
 -/
 
 @[expose] public section
@@ -501,12 +502,16 @@ theorem isSpectralMeasure_gaussianSequence (hN : 0 ≤ N) :
     rw [h2, hmean, zero_mul]
     simp [hm]
 
-/-- For white noise, every real filter of square integrable frequency response has an output. -/
-theorem exists_isFilterOutput_whiteNoise (hN : 0 ≤ N) {R : ℝ → ℂ}
+/-- For white noise, every real filter of square integrable frequency response `R` has an output: the
+shifts of a variable `y` whose symbol is `R`. -/
+theorem exists_hasSymbol_whiteNoise (hN : 0 ≤ N) {R : ℝ → ℂ}
     (hR : MemLp R 2 (volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))))
     (hRconj : ∀ ν, R (-ν) = (starRingEnd ℂ) (R ν)) :
-    ∃ Z : ℤ → (ℤ → ℝ) → ℝ,
-      IsFilterOutput (fun j ↦ (impulseResponse R j).re) coordSequence Z (gaussianSequence N) := by
+    ∃ y : (ℤ → ℝ) → ℝ, Measurable y ∧
+      HasSymbol pathShift (fun ω : ℤ → ℝ ↦ ω 0) (gaussianSequence N)
+        (ENNReal.ofReal N • circleMeasure) y (AddCircle.liftIoc (1 : ℝ) (-1 / 2) R) ∧
+      IsFilterOutput (fun j ↦ (impulseResponse R j).re) coordSequence
+        (fun k ω ↦ y (pathShift k ω)) (gaussianSequence N) := by
   have hσ := isShiftAction_pathShift (isStationarySequence_coordSequence N)
   have hx := memLp_coord (P := gaussianSequence N) measurable_coordSequence
     (integrable_sq_coordSequence N)
@@ -530,10 +535,10 @@ theorem exists_isFilterOutput_whiteNoise (hN : 0 ≤ N) {R : ℝ → ℂ}
     have hm : AEStronglyMeasurable (trigPoly (c M) - AddCircle.liftIoc (1 : ℝ) (-1 / 2) R)
         circleMeasure := (continuous_trigPoly _).aestronglyMeasurable.sub hL.aestronglyMeasurable
     rw [eLpNorm_smul_measure_of_ne_top (by simp) _ _ hm, smul_eq_mul]
-  obtain ⟨y, -, hy, hylim⟩ := exists_hasSymbol_of_tendsto hν hσ hx hsym
+  obtain ⟨y, hym, hy, hylim⟩ := exists_hasSymbol_of_tendsto hν hσ hx hsym
     (hL.aestronglyMeasurable.smul_measure _) hlim'
   have hyL := (hy.eLpNorm_eq hν hσ hx).1
-  refine ⟨fun k ω ↦ y (pathShift k ω), fun k ↦ hylim.congr fun M ↦ ?_⟩
+  refine ⟨y, hym, hy, fun k ↦ hylim.congr fun M ↦ ?_⟩
   rw [← eLpNorm_comp_measurePreserving ((memLp_shiftSum hσ hx (c M)).sub hyL).aestronglyMeasurable
     (hσ.preserving k)]
   congr 1
@@ -541,6 +546,15 @@ theorem exists_isFilterOutput_whiteNoise (hN : 0 ≤ N) {R : ℝ → ℂ}
   simp only [Function.comp_apply, Pi.sub_apply]
   congr 1
   exact shiftSum_filterPartial (X := coordSequence) (fun j ↦ (impulseResponse R j).re) M k ω
+
+/-- For white noise, every real filter of square integrable frequency response has an output. -/
+theorem exists_isFilterOutput_whiteNoise (hN : 0 ≤ N) {R : ℝ → ℂ}
+    (hR : MemLp R 2 (volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))))
+    (hRconj : ∀ ν, R (-ν) = (starRingEnd ℂ) (R ν)) :
+    ∃ Z : ℤ → (ℤ → ℝ) → ℝ,
+      IsFilterOutput (fun j ↦ (impulseResponse R j).re) coordSequence Z (gaussianSequence N) := by
+  obtain ⟨y, -, -, hy⟩ := exists_hasSymbol_whiteNoise hN hR hRconj
+  exact ⟨_, hy⟩
 
 end WhiteNoise
 
