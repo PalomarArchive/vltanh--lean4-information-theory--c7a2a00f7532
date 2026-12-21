@@ -1,5 +1,7 @@
 module
 
+public import InformationTheory.Entropy.Basic
+public import Mathlib.Algebra.BigOperators.Field
 public import Mathlib.Algebra.Order.Floor.Semifield
 public import Mathlib.Analysis.SpecialFunctions.Log.Base
 public import Mathlib.InformationTheory.Coding.PrefixFree
@@ -24,6 +26,7 @@ its mean length lies between the entropy in bits and the entropy plus one (Shann
 * `InformationTheory.shannonLength_spec`, `InformationTheory.two_pow_le_and_lt`
 * `InformationTheory.not_isPrefix_shannonCodeword`, `InformationTheory.isPrefixFree_shannonCodeword`
 * `InformationTheory.sum_shannonLength_mul_le`: the mean length.
+* `InformationTheory.entropy_le_sum_shannonLength_mul`: the mean length and the entropy.
 -/
 
 @[expose] public section
@@ -172,5 +175,29 @@ theorem sum_shannonLength_mul_le {p : Fin n → ℝ} (hp : ∀ s, 0 < p s) (hsum
             mul_lt_mul_of_pos_right (shannonLength_spec (hp s) (hple s)).2 (hp s)
       _ = 1 + ∑ s, p s * Real.logb 2 (1 / p s) := by
           simp only [add_mul, one_mul, sum_add_distrib, hsum, mul_comm (p _)]
+
+/-- **The mean length of the Shannon code and the entropy.** Let `e` arrange the values of positive
+probability of a chance variable with the law `p`. The mean length of the Shannon code is at least
+the entropy in bits, and less than the entropy in bits plus one. -/
+theorem entropy_le_sum_shannonLength_mul {β : Type*} [Fintype β] {p : β → ℝ}
+    (hp : (∀ b, 0 ≤ p b) ∧ ∑ b, p b = 1) (e : Fin n ≃ {b // 0 < p b}) :
+    entropy p / Real.log 2 ≤ ∑ s, (shannonLength (fun s ↦ p (e s).1) s : ℝ) * p (e s).1 ∧
+      ∑ s, (shannonLength (fun s ↦ p (e s).1) s : ℝ) * p (e s).1 <
+        entropy p / Real.log 2 + 1 := by
+  classical
+  -- a sum over the values of positive probability is a sum over all the values
+  have hsum : ∀ f : ℝ → ℝ, f 0 = 0 → ∑ s, f (p (e s).1) = ∑ b, f (p b) := fun f hf ↦ by
+    rw [e.sum_comp fun b ↦ f (p b.1), ← sum_filter_of_ne (p := fun b ↦ 0 < p b)]
+    · exact (sum_subtype _ (by simp) fun b ↦ f (p b)).symm
+    · exact fun b _ hb ↦ (hp.1 b).lt_of_ne fun h ↦ hb (by rw [← h, hf])
+  have h := sum_shannonLength_mul_le (p := fun s ↦ p (e s).1) (fun s ↦ (e s).2)
+    ((hsum id rfl).trans hp.2)
+  have h1 : ∑ s, p (e s).1 * Real.logb 2 (1 / p (e s).1) = entropy p / Real.log 2 := by
+    rw [entropy, ← hsum Real.negMulLog Real.negMulLog_zero, sum_div]
+    refine sum_congr rfl fun s _ ↦ ?_
+    rw [Real.logb, one_div, Real.log_inv, Real.negMulLog]
+    ring
+  rw [h1, add_comm] at h
+  exact h
 
 end InformationTheory
