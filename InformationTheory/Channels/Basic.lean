@@ -3,6 +3,7 @@ module
 public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Basic.Real.Basic
+public import InformationTheory.Sources.StationaryLaw
 
 /-! # Discrete noisy channels
 
@@ -82,6 +83,42 @@ noncomputable def blockProb (ch : FiniteStateChannel Q X Y) (α : Q) {N : ℕ} (
     (y : Fin N → Y) : ℝ :=
   ch.outputProbFrom α (List.ofFn x) (List.ofFn y)
 
+theorem outputProbFrom_nonneg (ch : FiniteStateChannel Q X Y) (α : Q) (x : List X)
+    (y : List Y) : 0 ≤ ch.outputProbFrom α x y := by
+  induction x generalizing α y with
+  | nil => cases y <;> simp [outputProbFrom]
+  | cons i x ih =>
+    cases y with
+    | nil => simp [outputProbFrom]
+    | cons j y =>
+      simp only [outputProbFrom]
+      exact Finset.sum_nonneg fun β _ ↦ mul_nonneg (ch.prob_nonneg _ _ _ _) (ih _ _)
+
+theorem blockProb_nonneg (ch : FiniteStateChannel Q X Y) (α : Q) {N : ℕ} (x : Fin N → X)
+    (y : Fin N → Y) : 0 ≤ ch.blockProb α x y :=
+  ch.outputProbFrom_nonneg α _ _
+
+theorem blockProb_cons (ch : FiniteStateChannel Q X Y) (α : Q) {N : ℕ} (i : X) (x : Fin N → X)
+    (j : Y) (y : Fin N → Y) :
+    ch.blockProb α (Fin.cons i x : Fin (N + 1) → X) (Fin.cons j y : Fin (N + 1) → Y) =
+      ∑ β, ch.prob α i β j * ch.blockProb β x y := by
+  simp [blockProb, List.ofFn_succ, outputProbFrom]
+
+/-- The probabilities of the blocks received for a given block sent sum to one. -/
+theorem sum_blockProb (ch : FiniteStateChannel Q X Y) (α : Q) {N : ℕ} (x : Fin N → X) :
+    ∑ y, ch.blockProb α x y = 1 := by
+  induction N generalizing α with
+  | zero => simp [blockProb, outputProbFrom]
+  | succ N ih =>
+    rw [sum_block_cons]
+    have hx : x = Fin.cons (x 0) (Fin.tail x) := (Fin.cons_self_tail x).symm
+    rw [hx]
+    simp only [blockProb_cons]
+    rw [Finset.sum_comm]
+    simp_rw [Finset.sum_comm (γ := Fin N → Y), ← Finset.mul_sum, ih, mul_one]
+    rw [Finset.sum_comm]
+    exact ch.sum_prob α (x 0)
+
 variable [DecidableEq Q]
 
 /-- The probability that the channel, started in the state `α`, is in the state `β` after the
@@ -123,7 +160,14 @@ def blockProb (ch : MemorylessChannel X Y) {N : ℕ} (x : Fin N → X) (y : Fin 
 probabilities of its symbols. -/
 theorem blockProb_toFiniteStateChannel (ch : MemorylessChannel X Y) {N : ℕ} (x : Fin N → X)
     (y : Fin N → Y) : ch.toFiniteStateChannel.blockProb () x y = ch.blockProb x y := by
-  sorry
+  induction N with
+  | zero => simp [FiniteStateChannel.blockProb, FiniteStateChannel.outputProbFrom, blockProb]
+  | succ N ih =>
+    have hx : x = Fin.cons (x 0) (Fin.tail x) := (Fin.cons_self_tail x).symm
+    have hy : y = Fin.cons (y 0) (Fin.tail y) := (Fin.cons_self_tail y).symm
+    rw [hx, hy, FiniteStateChannel.blockProb_cons]
+    simp only [Fintype.univ_unit, Finset.sum_singleton, ih]
+    simp [blockProb, Fin.prod_univ_succ, toFiniteStateChannel, Fin.tail]
 
 end MemorylessChannel
 

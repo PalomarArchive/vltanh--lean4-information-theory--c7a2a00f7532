@@ -8,29 +8,30 @@ public import Mathlib.Logic.Equiv.Fin.Basic
 
 A finite-state source of letters `A`, with letters on its lines, is sent over a finite-state channel
 with inputs `X` and outputs `Y`. The channel sends one symbol per unit of time and the source
-produces `r > 0` letters per unit of time, so that a source of entropy `H` per letter has the entropy
-`r H` per unit of time. A block code sends each block of `k` letters as a block of `n` inputs
-(`enc`) and decodes each block of `n` outputs into a block of `k` letters (`dec`); it keeps up with
-the source when `r n ≤ k`. The message is sent as `b` successive blocks, the source starting with
-the law `μ` of its state and the channel in the state `α`, or with the law `ρ` of its state. The
-frequency of errors is the expected fraction of the `b k` letters decoded wrongly; the equivocation
-is the conditional entropy of the `b k` letters of the message when the received signal is known,
-per letter, and `r` times it per unit of time.
+produces `r > 0` letters per unit of time, so that a source of entropy `H` per letter has the
+entropy `r H` per unit of time. A block code sends each block of `k` letters as a block of `n`
+inputs (`enc`) and decodes each block of `n` outputs into a block of `k` letters (`dec`); it keeps
+up with the source when `r n ≤ k`. The message is sent as `b` successive blocks, the source starting
+with the law `μ` of its state and the channel in the state `α`, or with the law `ρ` of its state.
+The frequency of errors is the expected fraction of the `b k` letters decoded wrongly; the
+equivocation is the conditional entropy of the `b k` letters of the message when the received signal
+is known, per letter, and `r` times it per unit of time.
 
 The capacity `C` of the channel from the law `ρ` of its initial state is the maximum of the rate of
 transmission over all sources (`FiniteStateChannel.IsCapacityFromAll`). When it is approached by
-sources whose joint process with the channel is ergodic (`FiniteStateChannel.HasNearCapacitySources`),
-an ergodic source of entropy `H` per letter is sent, by block codes of long duration, with a
-frequency of errors and an equivocation as small as desired if `r H ≤ C`, and with an equivocation
-per unit of time below `r H - C + ε` if `r H > C`. For every channel and every block code, the
-equivocation per unit of time of a long message is at least `r H - C`: the code applied to the
-source makes a finite-state source, whose rate of transmission is at most `C`. These are Shannon's
-fundamental theorem for a discrete channel with noise (1948). For an indecomposable channel the
-capacity over all sources is that over the stationary unifilar sources, it is approached by ergodic
-sources, and the codes can be taken good from every initial state and for every number of blocks
-(Blackwell, Breiman and Thomasian 1958; Gallager, *Information Theory and Reliable Communication*,
-1968, Sections 4.6 and 5.9). For a memoryless channel the equivocation per unit of time is at least
-`r H - C` for every number of blocks, since `n` uses of the channel carry at most `n C`.
+sources whose joint process with the channel is ergodic
+(`FiniteStateChannel.HasNearCapacitySources`), an ergodic source of entropy `H` per letter is sent,
+by block codes of long duration, with a frequency of errors and an equivocation as small as desired
+if `r H ≤ C`, and with an equivocation per unit of time below `r H - C + ε` if `r H > C`. For every
+channel and every block code, the equivocation per unit of time of a long message is at least
+`r H - C`: the code applied to the source makes a finite-state source, whose rate of transmission is
+at most `C`. These are Shannon's fundamental theorem for a discrete channel with noise (1948). For
+an indecomposable channel the capacity over all sources is that over the stationary unifilar
+sources, it is approached by ergodic sources, and the codes can be taken good from every initial
+state and for every number of blocks (Blackwell, Breiman and Thomasian 1958; Gallager, *Information
+Theory and Reliable Communication*, 1968, Sections 4.6 and 5.9). For a memoryless channel the
+equivocation per unit of time is at least `r H - C` for every number of blocks, since `n` uses of
+the channel carry at most `n C`.
 
 The codes of the proof associate the messages at random with input blocks chosen independently with
 the law of a source of rate close to `C`; the receiver selects the message of largest probability of
@@ -315,8 +316,8 @@ variable (ch : FiniteStateChannel Q X Y) (src : UnifilarSource S X)
 channel the initial law `ρ`, and the chain of pairs (state of the source, state of the channel),
 started with the law `π ⊗ ρ`, one reachable closed class. Let the correction channel have the
 `N(n)` signals of duration `n`, with `log N(n) / n → C'`. If `0 < C'` and `C' ≥ H_y(x)`, for every
-`ε > 0` there are a block length `n ≥ 1` and a correction scheme with the signals of duration `n`
-leaving a frequency of errors below `ε` on the first `n` symbols. -/
+`ε > 0` and every long enough duration `n` there is a correction scheme with the signals of duration
+`n` leaving a frequency of errors below `ε` on the first `n` symbols. -/
 theorem exists_correctionErrorFreq_lt {π : S → ℝ}
     (hπ : MarkovChain.IsStationary src.stateMatrix π) {ρ : Q → ℝ}
     (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1)
@@ -324,7 +325,7 @@ theorem exists_correctionErrorFreq_lt {π : S → ℝ}
     (N : ℕ → ℕ) (hN : Tendsto (fun n : ℕ ↦ Real.log (N n) / n) atTop (𝓝 C'))
     (hC' : ch.equivocationRate src (indepLaw π ρ) ≤ C') (hC'pos : 0 < C') {ε : ℝ}
     (hε : 0 < ε) :
-    ∃ (n : ℕ) (_ : 0 < n) (f : (Fin n → X) × (Fin n → Y) → Fin (N n))
+    ∀ᶠ n : ℕ in atTop, ∃ (f : (Fin n → X) × (Fin n → Y) → Fin (N n))
       (g : (Fin n → Y) → Fin (N n) → Fin n → X),
       ch.correctionErrorFreq src (indepLaw π ρ) f g < ε := by
   sorry

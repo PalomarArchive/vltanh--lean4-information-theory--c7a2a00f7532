@@ -3,7 +3,9 @@ module
 public import InformationTheory.Channels.MemorylessRandomCode
 public import InformationTheory.Channels.SourceChannel
 public import InformationTheory.Sources.TypicalSet
+public import Mathlib.Analysis.Calculus.LagrangeMultipliers
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
+public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 public import Mathlib.Analysis.SpecialFunctions.Pow.Real
 
 /-! # Memoryless channels
@@ -13,10 +15,13 @@ output `j`. With the law `P` of a single input, the input and the output have th
 `Pᵢ pᵢ(j)` (`jointOf P`), the output has the law `qⱼ = ∑ᵢ Pᵢ pᵢ(j)` (`outputLaw P`), and the rate of
 transmission is the mutual information `I(P) = H(x) - H_y(x)` (`mutualInfoOf P`). The capacity of
 the channel, the least upper bound of the rates of transmission of all sources
-(`FiniteStateChannel.IsCapacityFrom`), is the largest value of `I(P)` (Shannon 1948; Cover and
+(`FiniteStateChannel.IsCapacityFromAll`), is the largest value of `I(P)` (Shannon 1948; Cover and
 Thomas, *Elements of Information Theory*, 2nd ed., Lemma 7.9.2 for the bound `I(Xⁿ; Yⁿ) ≤ n C`).
 
-The laws `P` of largest `I(P)` are characterized by the conditions of Kuhn and Tucker:
+A positive law of largest `I(P)` satisfies the equations that the method of Lagrange gives for the
+condition `∑ᵢ Pᵢ = 1`, `∑ⱼ pₛ(j) log (pₛ(j) / qⱼ) = μ` for every `s`, and `μ` is then the capacity
+(Shannon 1948). In general the laws `P` of largest `I(P)` are characterized by the conditions of
+Kuhn and Tucker:
 `∑ⱼ pₛ(j) log (pₛ(j) / qⱼ)` equals the capacity when `Pₛ > 0` and is at most the capacity when
 `Pₛ = 0` (Gallager, *Information Theory and Reliable Communication*, 1968, Theorem 4.5.1). When
 the matrix `p` is square and invertible and all `Pₛ > 0`, these equations can be solved for `P`
@@ -33,10 +38,12 @@ A set `S` of input blocks of length `n`, used with equal probabilities, is decod
 likelihood: the receiver selects, from the received block, the most probable cause in `S`. The
 largest number of blocks for which the probability of an incorrect decoding is at most `q`,
 `N(n, q)`, satisfies `log N(n, q) / n → C` for `0 < q < 1`: the coding theorem and the strong
-converse (Shannon 1948; Wolfowitz 1957 for the maximal probability of error; for the
-average probability of error the strong converse follows from Arimoto's bound, 1973). Random codes
-whose codewords have independent letters with a law of largest `I(P)` are almost all good: below
-capacity, the probability that such a code has a probability of error above `δ` tends to zero.
+converse (Shannon 1948; Wolfowitz 1957). The converse is proved by a bound of the form
+`1 - K / (n (R - C)²) - e^{-n (R - C) / 2}` for the probability of error at the rate `R > C`,
+averaged over the blocks of `S`, which is the form that Gallager (1968) gives to Wolfowitz's
+converse; Arimoto (1973) has an exponential bound of the probability of a correct decoding. Random
+codes whose codewords have independent letters with a law of largest `I(P)` are almost all good:
+below capacity, the probability that such a code has a probability of error above `δ` tends to zero.
 
 ## Main definitions
 
@@ -50,9 +57,12 @@ capacity, the probability that such a code has a probability of error above `δ`
 
 ## Main results
 
-* `MemorylessChannel.isCapacityFrom_iff_isGreatest`: the capacity is the largest `I(P)`.
+* `MemorylessChannel.isCapacityFromAll_iff_isGreatest`,
+  `MemorylessChannel.isCapacityFrom_iff_isGreatest`: the capacity is the largest `I(P)`.
 * `MemorylessChannel.exists_isGreatest_inputRates`
 * `MemorylessChannel.mutualInfoOf_eq`: `I(P) = ∑ Pᵢ pᵢⱼ log pᵢⱼ - ∑ Pᵢ pᵢⱼ log qⱼ`.
+* `MemorylessChannel.exists_multiplier_of_isGreatest`,
+  `MemorylessChannel.mutualInfoOf_eq_of_forall_sum_eq`: the equations of Lagrange.
 * `MemorylessChannel.isGreatest_iff_kkt`: the conditions of Kuhn and Tucker.
 * `MemorylessChannel.isGreatest_blockChannel`: blocks of independent inputs attain `n C`.
 * `MemorylessChannel.isGreatest_of_eq_inverse_formula`,
@@ -223,6 +233,106 @@ private theorem mutualInfoOf_le_sum {P : X → ℝ} (hP : (∀ i, 0 ≤ P i) ∧
   rw [sum_mul_sum_log_div ch hPq, sum_mul_log_outputLaw, ch.mutualInfoOf_eq_add hP.1]
   rw [entropy] at hG
   linarith
+
+/-- **The equations of Lagrange** (Shannon 1948). A positive law `P` that attains the largest value
+of `I` satisfies `∑ⱼ pₛ(j) log (pₛ(j) / qⱼ) = μ` for one number `μ` and every input `s`. By the
+method of Lagrange, with a multiplier for `∑ᵢ Pᵢ = 1`: the derivative of `I` with respect to `Pₛ` is
+`∑ⱼ pₛ(j) log (pₛ(j) / qⱼ) - 1`. The largest value is a local maximum under this condition alone,
+since the laws near `P` are positive. -/
+theorem exists_multiplier_of_isGreatest {P : X → ℝ} (hP : (∀ i, 0 < P i) ∧ ∑ i, P i = 1) {C : ℝ}
+    (hC : IsGreatest ch.inputRates C) (hPC : ch.mutualInfoOf P = C) :
+    ∃ μ : ℝ, ∀ s, ∑ j, ch.prob s j * log (ch.prob s j / ch.outputLaw P j) = μ := by
+  classical
+  have hP₀ : ∀ i, 0 ≤ P i := fun i ↦ (hP.1 i).le
+  let pr : X → StrongDual ℝ (X → ℝ) := fun i ↦ ContinuousLinearMap.proj i
+  let φ : (X → ℝ) → ℝ := fun P ↦ ∑ i, P i * ∑ j, ch.prob i j * log (ch.prob i j) +
+    ∑ j, negMulLog (ch.outputLaw P j)
+  have hφ : ∀ P', (∀ i, 0 ≤ P' i) → φ P' = ch.mutualInfoOf P' := fun P' h ↦ by
+    rw [ch.mutualInfoOf_eq_add h]
+    simp only [φ, mul_sum, mul_assoc]
+  -- the derivative of the rate
+  have hout : ∀ j, HasStrictFDerivAt (fun P' : X → ℝ ↦ ch.outputLaw P' j)
+      (∑ i, ch.prob i j • pr i) P := fun j ↦
+    HasStrictFDerivAt.fun_sum fun i _ ↦ (pr i).hasStrictFDerivAt.mul_const (ch.prob i j)
+  have hneg : ∀ j, HasStrictFDerivAt (fun P' : X → ℝ ↦ negMulLog (ch.outputLaw P' j))
+      ((-(log (ch.outputLaw P j) + 1)) • ∑ i, ch.prob i j • pr i) P := fun j ↦ by
+    by_cases hj : ∀ i, ch.prob i j = 0
+    · have h1 : (fun P' : X → ℝ ↦ negMulLog (ch.outputLaw P' j)) = fun _ ↦ 0 := by
+        funext P'
+        simp [outputLaw, hj]
+      rw [h1]
+      simpa [hj] using hasStrictFDerivAt_const (0 : ℝ) P
+    · push Not at hj
+      obtain ⟨i, hi⟩ := hj
+      have hq : ch.outputLaw P j ≠ 0 :=
+        (ch.outputLaw_pos hP₀ (hP.1 i).ne' ((ch.prob_nonneg i j).lt_of_ne' hi)).ne'
+      have h1 : HasStrictDerivAt negMulLog (-(log (ch.outputLaw P j) + 1)) (ch.outputLaw P j) := by
+        have h2 := ((hasStrictDerivAt_id (ch.outputLaw P j)).mul (hasStrictDerivAt_log hq)).neg
+        have h3 : -(1 * log (ch.outputLaw P j) + id (ch.outputLaw P j) * (ch.outputLaw P j)⁻¹) =
+            -(log (ch.outputLaw P j) + 1) := by
+          rw [one_mul, id, mul_inv_cancel₀ hq]
+        rw [h3] at h2
+        refine h2.congr_of_eventuallyEq (.of_forall fun x ↦ ?_)
+        simp [negMulLog]
+      exact h1.comp_hasStrictFDerivAt P (hout j)
+  have hderiv : HasStrictFDerivAt φ (∑ i, (∑ j, ch.prob i j * log (ch.prob i j)) • pr i +
+      ∑ j, (-(log (ch.outputLaw P j) + 1)) • ∑ i, ch.prob i j • pr i) P :=
+    (HasStrictFDerivAt.fun_sum fun i _ ↦ (pr i).hasStrictFDerivAt.mul_const _).add
+      (HasStrictFDerivAt.fun_sum fun j _ ↦ hneg j)
+  have hsum : HasStrictFDerivAt (fun P' : X → ℝ ↦ ∑ i, P' i) (∑ i, pr i) P :=
+    HasStrictFDerivAt.fun_sum fun i _ ↦ (pr i).hasStrictFDerivAt
+  have hmax : IsLocalExtrOn φ {P' : X → ℝ | ∑ i, P' i = ∑ i, P i} P := by
+    refine .inr ?_
+    have hpos : ∀ᶠ P' : X → ℝ in 𝓝 P, ∀ i, 0 < P' i :=
+      eventually_all.2 fun i ↦ (continuous_apply i).continuousAt.eventually (lt_mem_nhds (hP.1 i))
+    filter_upwards [mem_nhdsWithin_of_mem_nhds hpos, self_mem_nhdsWithin] with P' h₀ h₁
+    have h₀' : ∀ i, 0 ≤ P' i := fun i ↦ (h₀ i).le
+    rw [hφ P' h₀', hφ P hP₀, hPC]
+    exact hC.2 ⟨P', h₀', Eq.trans h₁ hP.2, rfl⟩
+  obtain ⟨a, b, hab, h⟩ := hmax.exists_multipliers_of_hasStrictFDerivAt_1d hsum hderiv
+  have hlin : ∀ s, a + b * (∑ j, ch.prob s j * log (ch.prob s j / ch.outputLaw P j) - 1) = 0 :=
+    fun s ↦ by
+      have h1 := congrArg (fun L : StrongDual ℝ (X → ℝ) ↦ L (Pi.single s 1)) h
+      have h2 : ∑ j, ch.prob s j * log (ch.prob s j / ch.outputLaw P j) =
+          ∑ j, ch.prob s j * log (ch.prob s j) - ∑ j, ch.prob s j * log (ch.outputLaw P j) := by
+        rw [← sum_sub_distrib]
+        refine sum_congr rfl fun j _ ↦ ?_
+        by_cases hj : ch.prob s j = 0
+        · simp [hj]
+        · rw [log_div hj (ch.outputLaw_pos hP₀ (hP.1 s).ne'
+            ((ch.prob_nonneg s j).lt_of_ne' hj)).ne', mul_sub]
+      have h3 : ∑ j, (-(log (ch.outputLaw P j) + 1)) * ch.prob s j =
+          -∑ j, ch.prob s j * log (ch.outputLaw P j) - 1 := by
+        simp only [neg_mul, add_mul, one_mul, sum_neg_distrib, sum_add_distrib, ch.sum_prob,
+          mul_comm (log _)]
+        ring
+      simp only [pr, add_apply, smul_apply, sum_apply,
+        ContinuousLinearMap.proj_apply, Pi.single_apply,
+        smul_eq_mul, mul_ite, mul_one, mul_zero, sum_ite_eq', mem_univ, ite_true, h3,
+        zero_apply] at h1
+      rw [h2]
+      linarith
+  have hb : b ≠ 0 := by
+    rintro rfl
+    have : Nonempty X := by
+      by_contra hX
+      rw [not_nonempty_iff] at hX
+      simpa using hP.2
+    have ha := hlin (Classical.arbitrary X)
+    exact hab (by simpa using ha)
+  refine ⟨1 - a / b, fun s ↦ ?_⟩
+  have h1 := hlin s
+  field_simp
+  linarith
+
+/-- Multiplying the equations of Lagrange by `Pₛ` and summing on `s` shows that the multiplier is
+the rate: if `∑ⱼ pₛ(j) log (pₛ(j) / qⱼ) = μ` for every `s`, then `I(P) = μ` (Shannon 1948). -/
+theorem mutualInfoOf_eq_of_forall_sum_eq {P : X → ℝ} (hP : (∀ i, 0 ≤ P i) ∧ ∑ i, P i = 1) {μ : ℝ}
+    (h : ∀ s, ∑ j, ch.prob s j * log (ch.prob s j / ch.outputLaw P j) = μ) :
+    ch.mutualInfoOf P = μ := by
+  rw [ch.mutualInfoOf_eq_sum hP]
+  simp only [h]
+  rw [← sum_mul, hP.2, one_mul]
 
 /-- Let `P` have the largest value `C` of `I`. For `0 < t < 1`, the law `q` of the output for the
 input law `(1 - t) P + t δₛ` satisfies `∑ⱼ pₛⱼ log (pₛⱼ / qⱼ) ≤ C`. -/
@@ -495,6 +605,116 @@ theorem isCapacityFrom_iff_isGreatest [Nonempty X] {C : ℝ} :
         exact_mod_cast hN.ne'
   exact ⟨fun h ↦ h.unique hLUB ▸ hC₀, fun h ↦ h.unique hC₀ ▸ hLUB⟩
 
+/-- The first `n` lines of a finite-state source have probabilities that sum to one. -/
+private theorem sum_pathProbFrom {S E L : Type*} [Fintype E] [DecidableEq S]
+    (F : FiniteStateSource S E L) (n : ℕ) (s : S) :
+    ∑ l : Fin n → E, F.pathProbFrom s (List.ofFn l) = 1 := by
+  induction n generalizing s with
+  | zero => simp [FiniteStateSource.pathProbFrom]
+  | succ n ih =>
+    rw [← Equiv.sum_comp (Fin.consEquiv fun _ ↦ E), Fintype.sum_prod_type, ← F.sum_prob s,
+      sum_filter]
+    refine sum_congr rfl fun e _ ↦ ?_
+    have h : ∀ l : Fin n → E, F.pathProbFrom s (List.ofFn ((Fin.consEquiv fun _ ↦ E) (e, l))) =
+        if F.fromState e = s then F.prob e * F.pathProbFrom (F.toState e) (List.ofFn l) else 0 :=
+      fun l ↦ by simp [Fin.consEquiv, List.ofFn_succ, FiniteStateSource.pathProbFrom]
+    simp only [h]
+    split_ifs
+    · rw [← mul_sum, ih, mul_one]
+    · simp
+
+/-- The first `n` letters of a finite-state source, from every law of its initial state, have
+nonnegative probabilities that sum to one. -/
+theorem _root_.InformationTheory.FiniteStateSource.letterLaw_isProb {S E L : Type*} [Fintype S]
+    [Fintype E] [Fintype L] [DecidableEq S] [DecidableEq L] (F : FiniteStateSource S E L)
+    {μ : S → ℝ} (hμ : (∀ s, 0 ≤ μ s) ∧ ∑ s, μ s = 1) (n : ℕ) :
+    (∀ w : Fin n → L, 0 ≤ F.letterLaw μ w) ∧ ∑ w : Fin n → L, F.letterLaw μ w = 1 := by
+  refine ⟨fun w ↦ sum_nonneg fun l _ ↦ sum_nonneg fun s _ ↦
+    mul_nonneg (hμ.1 s) (F.pathProbFrom_nonneg s _), ?_⟩
+  simp only [FiniteStateSource.letterLaw]
+  rw [sum_fiberwise univ (fun l : Fin n → E ↦ F.label ∘ l) fun l ↦ F.lineLaw μ l]
+  simp only [FiniteStateSource.lineLaw]
+  rw [sum_comm]
+  simp only [← mul_sum, sum_pathProbFrom, mul_one, hμ.2]
+
+private theorem mutualInfoOf_nonneg {P : X → ℝ} (hP : (∀ i, 0 ≤ P i) ∧ ∑ i, P i = 1) :
+    0 ≤ ch.mutualInfoOf P := by
+  have hsum : ∑ ij, ch.jointOf P ij = 1 := by
+    rw [Fintype.sum_prod_type]
+    simp only [jointOf, ← mul_sum, ch.sum_prob, mul_one, hP.2]
+  have h := (condEntropy_le_entropy_marginalSnd (p := ch.jointOf P)
+    ⟨ch.jointOf_nonneg hP.1, hsum⟩).1
+  rw [mutualInfoOf_eq_sub ch hP.1]
+  exact sub_nonneg.2 h
+
+/-- **The capacity of a memoryless channel over all sources** is the largest value of `I(P)` over
+the laws of a single input (Shannon 1948). By the conditions of Kuhn and Tucker for blocks
+(`isGreatest_blockChannel`), the rate of `n` symbols is at most `n` times this value for every law
+of the input block; a source of independent letters attains it. -/
+theorem isCapacityFromAll_iff_isGreatest [Nonempty X] [DecidableEq X] {C : ℝ} :
+    ch.toFiniteStateChannel.IsCapacityFromAll (fun _ ↦ 1) C ↔ IsGreatest ch.inputRates C := by
+  obtain ⟨C₀, hC₀⟩ := ch.exists_isGreatest_inputRates
+  obtain ⟨P, hP₀, hP₁, hPC⟩ := hC₀.1
+  have hjoint : ∀ {n m : ℕ} (F : FiniteStateSource (Fin n) (Fin m) X) (μ : Fin n → ℝ) (N : ℕ),
+      mutualInfo (ch.toFiniteStateChannel.jointLawFS F μ (fun _ ↦ 1) N) =
+        (ch.blockChannel N).mutualInfoOf fun x ↦ F.letterLaw μ x := fun F μ N ↦ by
+    rw [mutualInfoOf]
+    congr 1
+    funext xy
+    simp [FiniteStateChannel.jointLawFS, jointOf, blockChannel, blockProb_toFiniteStateChannel]
+  have hLUB : ch.toFiniteStateChannel.IsCapacityFromAll (fun _ ↦ 1) C₀ := by
+    constructor
+    · rintro R ⟨n, m, F, μ, hμ, rfl⟩
+      simp only [hjoint]
+      refine limsup_le_of_le (isCoboundedUnder_le_of_le atTop (x := 0) fun N ↦
+        div_nonneg (mutualInfoOf_nonneg _ (F.letterLaw_isProb hμ N)) N.cast_nonneg) ?_
+      filter_upwards [eventually_gt_atTop 0] with N hN
+      rw [div_le_iff₀ (by exact_mod_cast hN), mul_comm]
+      have hw := F.letterLaw_isProb hμ N
+      exact (ch.isGreatest_blockChannel ⟨hP₀, hP₁⟩ hC₀ hPC.symm N).1.2 ⟨_, hw.1, hw.2, rfl⟩
+    · intro b hb
+      let e := Fintype.equivFin X
+      let F : FiniteStateSource (Fin 1) (Fin (Fintype.card X)) X :=
+        { fromState := fun _ ↦ 0
+          toState := fun _ ↦ 0
+          label := e.symm
+          prob := fun i ↦ P (e.symm i)
+          prob_nonneg := fun i ↦ hP₀ _
+          sum_prob := fun s ↦ by
+            simp only [Subsingleton.elim (0 : Fin 1) s, filter_true]
+            rw [e.symm.sum_comp P, hP₁] }
+      have hpath : ∀ (l : List (Fin (Fintype.card X))) (s : Fin 1),
+          F.pathProbFrom s l = (l.map fun i ↦ P (e.symm i)).prod := by
+        intro l
+        induction l with
+        | nil => intro s; simp [FiniteStateSource.pathProbFrom]
+        | cons a l ih =>
+          intro s
+          rw [FiniteStateSource.pathProbFrom, ite_eq_left (Subsingleton.elim _ _), ih,
+            List.map_cons, List.prod_cons]
+      have hletter : ∀ N, (fun x : Fin N → X ↦ F.letterLaw (fun _ ↦ 1) x) =
+          fun x ↦ ∏ k, P (x k) := fun N ↦ by
+        funext x
+        have hx : ∀ l : Fin N → Fin (Fintype.card X), F.label ∘ l = x ↔ l = e ∘ x := fun l ↦
+          ⟨fun h ↦ by rw [← h]; funext k; exact (e.apply_symm_apply (l k)).symm,
+            fun h ↦ by rw [h]; funext k; exact e.symm_apply_apply (x k)⟩
+        simp only [FiniteStateSource.letterLaw, hx, FiniteStateSource.lineLaw, hpath]
+        simp [filter_eq', List.prod_ofFn]
+      refine hb ⟨1, _, F, fun _ ↦ 1, ⟨fun _ ↦ zero_le_one, by simp⟩,
+        Eq.symm (Tendsto.limsup_eq (tendsto_const_nhds.congr' ?_))⟩
+      filter_upwards [eventually_gt_atTop 0] with N hN
+      rw [hjoint, hletter, (ch.isGreatest_blockChannel ⟨hP₀, hP₁⟩ hC₀ hPC.symm N).2,
+        mul_div_cancel_left₀]
+      exact_mod_cast hN.ne'
+  exact ⟨fun h ↦ h.unique hLUB ▸ hC₀, fun h ↦ h.unique hC₀ ▸ hLUB⟩
+
+/-- For a memoryless channel the capacity over all sources is the capacity over the stationary
+unifilar sources. -/
+theorem isCapacityFromAll_iff_isCapacityFrom [Nonempty X] [DecidableEq X] {C : ℝ} :
+    ch.toFiniteStateChannel.IsCapacityFromAll (fun _ ↦ 1) C ↔
+      ch.toFiniteStateChannel.IsCapacityFrom (fun _ ↦ 1) C :=
+  ch.isCapacityFromAll_iff_isGreatest.trans ch.isCapacityFrom_iff_isGreatest.symm
+
 section Square
 
 variable [DecidableEq X]
@@ -564,7 +784,9 @@ theorem eq_inverse_formula_of_isGreatest (ch : MemorylessChannel X X) {h : Matri
     ∀ i, P i = ∑ t, h i t *
       exp (-C * ∑ s, h s t + ∑ s, ∑ j, h s t * ch.prob s j * log (ch.prob s j)) := by
   have hP' : (∀ i, 0 ≤ P i) ∧ ∑ i, P i = 1 := ⟨fun i ↦ (hP.1 i).le, hP.2⟩
-  have hk := fun s ↦ ((ch.isGreatest_iff_kkt hP').1 ⟨hC, hPC⟩ s).1 (hP.1 s)
+  obtain ⟨μ, hμ⟩ := ch.exists_multiplier_of_isGreatest hP hC hPC
+  have hk : ∀ s, ∑ j, ch.prob s j * log (ch.prob s j / ch.outputLaw P j) = C := fun s ↦
+    (hμ s).trans ((ch.mutualInfoOf_eq_of_forall_sum_eq hP' hμ).symm.trans hPC)
   have hq : ∀ t, 0 < ch.outputLaw P t := fun t ↦ by
     refine ((ch.outputLaw_isProb hP').1 t).lt_of_ne' fun h0 ↦ ?_
     have h1 : ∀ s, ch.prob s t = 0 := fun s ↦ by
