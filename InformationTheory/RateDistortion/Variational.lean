@@ -17,7 +17,8 @@ finite value, and let `q = κ ∘ₘ μ` be its output law and `Z(x) = ∫ e^{-s
 has the density `B(x) e^{-s ρ(x, y)}` with respect to `μ × q`, and the second marginal being `q`,
 `∫ B(x) e^{-s ρ(x, y)} μ(dx) = 1` for `q`-almost every `y`. Moving a little of the output law to a
 point `y` does not decrease the value `-∫ log Z dμ` of the minimizer, which gives
-`∫ B(x) e^{-s ρ(x, y)} μ(dx) ≤ 1` for every `y`. For a source of density `p` on `ℝⁿ`, the
+`∫ B(x) e^{-s ρ(x, y)} μ(dx) ≤ 1` for every `y`, a lower Lebesgue integral: it converges at every
+`y`. For a source of density `p` on `ℝⁿ`, the
 conditional law of `x` given `y` has the density `p(x) B(x) e^{-s ρ(x, y)}`.
 
 **A distance depending on the difference.** If `ρ(x, y) = r(x - y)` on `ℝⁿ`, with `r` continuous and
@@ -303,8 +304,8 @@ measurable nonnegative distance `ρ` and a multiplier `s > 0`, let the Markov ke
 law `q = κ ∘ₘ μ`, minimize the Lagrangian with a finite value. Then there is a measurable `B > 0`
 (the reciprocal of `∫ e^{-s ρ(x, y)} q(dy)`) such that the joint law has the density
 `B(x) e^{-s ρ(x, y)}` with respect to `μ × q`, `B(x) ∫ e^{-s ρ(x, y)} q(dy) = 1` for `μ`-almost
-every `x`, `∫ B(x) e^{-s ρ(x, y)} μ(dx) = 1` for `q`-almost every `y`, and at most `1` for every
-`y`. -/
+every `x`, `∫ B(x) e^{-s ρ(x, y)} μ(dx) = 1` for `q`-almost every `y`, and the integral, in
+`[0, ∞]`, is at most `1` for every `y`. -/
 theorem exists_gibbs_form_of_isMinOn (μ : Measure α) [IsProbabilityMeasure μ] {ρ : α → β → ℝ}
     (hρ : Measurable (Function.uncurry ρ)) (hρ₀ : ∀ x y, 0 ≤ ρ x y) {s : ℝ} (hs : 0 < s)
     {κ : Kernel α β} [IsMarkovKernel κ]
@@ -315,7 +316,7 @@ theorem exists_gibbs_form_of_isMinOn (μ : Measure α) [IsProbabilityMeasure μ]
         (fun z ↦ ENNReal.ofReal (B z.1 * exp (-s * ρ z.1 z.2))) ∧
       (∀ᵐ x ∂μ, B x * ∫ y, exp (-s * ρ x y) ∂(κ ∘ₘ μ) = 1) ∧
       (∀ᵐ y ∂(κ ∘ₘ μ), ∫ x, B x * exp (-s * ρ x y) ∂μ = 1) ∧
-      ∀ y, ∫ x, B x * exp (-s * ρ x y) ∂μ ≤ 1 := by
+      ∀ y, ∫⁻ x, ENNReal.ofReal (B x * exp (-s * ρ x y)) ∂μ ≤ 1 := by
   obtain ⟨hP, h1, h2⟩ := compProd_eq_withDensity_gibbsDensity_of_isMinOn μ hρ hρ₀ hs hmin hfin
   set q := κ ∘ₘ μ with hq
   have hZ := gibbsNorm_pos hρ hρ₀ hs q
@@ -326,11 +327,9 @@ theorem exists_gibbs_form_of_isMinOn (μ : Measure α) [IsProbabilityMeasure μ]
       (Filter.Eventually.of_forall fun x ↦ mul_nonneg (inv_nonneg.2 (hZ x).le) (exp_pos _).le)
       (hZm.inv.mul ((measurable_exp_neg_mul hρ).comp measurable_prodMk_right)).aestronglyMeasurable
   refine ⟨fun x ↦ (gibbsNorm ρ s q x)⁻¹, hZm.inv, fun x ↦ inv_pos.2 (hZ x), hP,
-    Filter.Eventually.of_forall fun x ↦ inv_mul_cancel₀ (hZ x).ne', ?_, fun y ↦ ?_⟩
-  · filter_upwards [h1] with y hy
-    rw [hreal, hy, ENNReal.toReal_one]
-  · rw [hreal]
-    exact ENNReal.toReal_le_of_le_ofReal zero_le_one (by rw [ENNReal.ofReal_one]; exact h2 y)
+    Filter.Eventually.of_forall fun x ↦ inv_mul_cancel₀ (hZ x).ne', ?_, h2⟩
+  filter_upwards [h1] with y hy
+  rw [hreal, hy, ENNReal.toReal_one]
 
 /-- **The form of the systems of least rate, for a source with a density.** For a source of density
 `p` on `ℝⁿ`, a measurable nonnegative distance `ρ`, and a multiplier `s > 0`, let the Markov kernel
@@ -338,8 +337,9 @@ theorem exists_gibbs_form_of_isMinOn (μ : Measure α) [IsProbabilityMeasure μ]
 `B ≥ 0` such that the joint law of `(x, y)` has the density `B(x) e^{-s ρ(x, y)}` with respect to
 `dx q(dy)`, the conditional density of `x` given `y` being `B(x) e^{-s ρ(x, y)}`;
 `B(x) ∫ e^{-s ρ(x, y)} q(dy) = p(x)` for almost every `x`; and
-`∫ B(x) e^{-s ρ(x, y)} dx = 1` for `q`-almost every `y`, and at most `1` for every `y`. It follows
-from `exists_gibbs_form_of_isMinOn`, with `p` times the reciprocal of `∫ e^{-s ρ(x, y)} q(dy)`. -/
+`∫ B(x) e^{-s ρ(x, y)} dx = 1` for `q`-almost every `y`, the integral, in `[0, ∞]`, being at most
+`1` for every `y`. It follows from `exists_gibbs_form_of_isMinOn`, with `p` times the reciprocal of
+`∫ e^{-s ρ(x, y)} q(dy)`. -/
 theorem exists_posterior_density_of_isMinOn {n : ℕ} {p : (Fin n → ℝ) → ℝ}
     (hp : IsProbDensity p) {ρ : (Fin n → ℝ) → β → ℝ} (hρ : Measurable (Function.uncurry ρ))
     (hρ₀ : ∀ x y, 0 ≤ ρ x y) {s : ℝ} (hs : 0 < s) {κ : Kernel (Fin n → ℝ) β} [IsMarkovKernel κ]
@@ -355,7 +355,7 @@ theorem exists_posterior_density_of_isMinOn {n : ℕ} {p : (Fin n → ℝ) → �
         ∂(κ ∘ₘ volume.withDensity fun x ↦ ENNReal.ofReal (p x)) = p x) ∧
       (∀ᵐ y ∂(κ ∘ₘ volume.withDensity fun x ↦ ENNReal.ofReal (p x)),
         ∫ x, B x * exp (-s * ρ x y) = 1) ∧
-      ∀ y, ∫ x, B x * exp (-s * ρ x y) ≤ 1 := by
+      ∀ y, ∫⁻ x, ENNReal.ofReal (B x * exp (-s * ρ x y)) ≤ 1 := by
   set μ : Measure (Fin n → ℝ) := volume.withDensity fun x ↦ ENNReal.ofReal (p x) with hμ
   have hμp : IsProbabilityMeasure μ := hp.isProbabilityMeasure_withDensity
   obtain ⟨B, hBm, hB0, hP, hBq, hBy, hBy'⟩ := exists_gibbs_form_of_isMinOn μ hρ hρ₀ hs hmin hfin
@@ -366,8 +366,15 @@ theorem exists_posterior_density_of_isMinOn {n : ℕ} {p : (Fin n → ℝ) → �
   have hint : ∀ y, ∫ x, B x * exp (-s * ρ x y) ∂μ = ∫ x, p₀ x * B x * exp (-s * ρ x y) := fun y ↦ by
     rw [hμ₀, integral_withDensity_ofReal hp₀m.aemeasurable hp₀.1]
     simp only [mul_assoc]
+  have hint' : ∀ y, ∫⁻ x, ENNReal.ofReal (B x * exp (-s * ρ x y)) ∂μ =
+      ∫⁻ x, ENNReal.ofReal (p₀ x * B x * exp (-s * ρ x y)) := fun y ↦ by
+    have hm : Measurable fun x ↦ ENNReal.ofReal (B x * exp (-s * ρ x y)) :=
+      (hBm.mul ((measurable_exp_neg_mul hρ).comp measurable_prodMk_right)).ennreal_ofReal
+    rw [hμ₀, lintegral_withDensity_eq_lintegral_mul _ hp₀m.ennreal_ofReal hm]
+    refine lintegral_congr fun x ↦ ?_
+    rw [Pi.mul_apply, ← ENNReal.ofReal_mul (hp₀.1 x), mul_assoc]
   refine ⟨fun x ↦ p₀ x * B x, hp₀m.mul hBm, fun x ↦ mul_nonneg (hp₀.1 x) (hB0 x).le, ?_, ?_, ?_,
-    fun y ↦ (hint y).symm.trans_le (hBy' y)⟩
+    fun y ↦ (hint' y).symm.trans_le (hBy' y)⟩
   · have h1 : μ.prod q = (volume.prod q).withDensity fun z ↦ ENNReal.ofReal (p₀ z.1) := by
       rw [hμ₀, prod_withDensity_left hp₀m.ennreal_ofReal]
     have hm1 : Measurable fun z : (Fin n → ℝ) × β ↦ ENNReal.ofReal (p₀ z.1) :=
