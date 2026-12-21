@@ -160,8 +160,9 @@ private theorem memLp_exp (u : ℂ) :
   filter_upwards [ae_restrict_mem measurableSet_Ioc] with x hx
   exact hC x (Set.Ioc_subset_Icc_self hx)
 
-/-- The function whose spectrum on `[-W, W]` is `1`. -/
-private theorem integral_exp_eq_sinc (hW : 0 < W) (u : ℝ) :
+/-- The function whose spectrum on `[-W, W]` is `1`:
+`∫_{-W}^{W} e^{2πiνu} dν = 2W sinc (2πWu)`. -/
+theorem integral_exp_eq_sinc (hW : 0 < W) (u : ℝ) :
     ∫ ν in (-W)..W, Complex.exp (2 * π * Complex.I * ν * u) =
       2 * W * (sinc (2 * π * W * u) : ℂ) := by
   by_cases hu : u = 0
