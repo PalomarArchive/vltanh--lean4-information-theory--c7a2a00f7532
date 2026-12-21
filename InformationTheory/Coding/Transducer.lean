@@ -304,6 +304,33 @@ theorem sum_mul_entropyMap_out_le (T : Transducer X Y Q) (src : UnifilarSource S
         change ∑ σ, ν (s, σ) * InformationTheory.entropy (src.prob s) = _
         rw [← sum_mul, hνπ]
 
+omit [Fintype Q] [DecidableEq Q] [DecidableEq Y] in
+/-- A non-singular transducer, started in a given state, sends at most `|X| ^ D` words of `N ≥ D`
+symbols to the same output: the inverse transducer recovers all but the last `D` symbols. -/
+theorem IsNonsingular.exists_ncard_le {T : Transducer X Y Q} (hT : T.IsNonsingular) :
+    ∃ D : ℕ, ∀ (σ : Q) (N : ℕ), D ≤ N → ∀ s : List Y,
+      {w : Fin N → X | T.outputFrom σ (List.ofFn w) = s}.ncard ≤ Fintype.card X ^ D := by
+  obtain ⟨n, T', init, D, hinv⟩ := hT
+  refine ⟨D, fun σ N hN s ↦ ?_⟩
+  have hinj : Set.InjOn (fun (w : Fin N → X) (i : Fin D) ↦ w ⟨N - D + i, by omega⟩)
+      {w | T.outputFrom σ (List.ofFn w) = s} := by
+    intro w hw w' hw' h
+    rw [Set.mem_ofPred_eq] at hw hw'
+    obtain ⟨h1, h2⟩ := hinv σ (List.ofFn w)
+    obtain ⟨h1', -⟩ := hinv σ (List.ofFn w')
+    rw [hw] at h1 h2
+    rw [hw'] at h1'
+    rw [List.length_ofFn] at h2
+    funext j
+    by_cases hj : (j : ℕ) < N - D
+    · have hj' : (j : ℕ) < (T'.outputFrom (init σ) s).length := by omega
+      have h3 := (h1.getElem hj').symm.trans (h1'.getElem hj')
+      simpa using h3
+    · have h3 := congrFun h ⟨j - (N - D), by omega⟩
+      simpa [Nat.add_sub_cancel' (not_lt.1 hj)] using h3
+  refine (Set.ncard_le_ncard_of_injOn _ (fun _ _ ↦ Set.mem_univ _) hinj).trans ?_
+  rw [Set.ncard_univ, Nat.card_eq_fintype_card, Fintype.card_fun, Fintype.card_fin]
+
 omit [Fintype Q] [DecidableEq Q] in
 /-- **The input of a non-singular transducer is recovered by the inverse transducer.** There is a
 constant `K` such that, for every law of the initial state and of the first `N` input symbols, the

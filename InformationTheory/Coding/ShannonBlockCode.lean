@@ -22,8 +22,8 @@ channel).
 
 * `ConstrainedChannel.BlockCode.exists_shannonBlockCode`: the translated Shannon code of a law, and
   the duration of its codewords.
-* `ConstrainedChannel.BlockCode.exists_rate_ge_of_shannonCode`: the rates reached. No irreducibility
-  of the source is needed.
+* `ConstrainedChannel.BlockCode.exists_rate_ge_of_shannonCode`: the rates reached, for all families
+  of laws of the blocks whose entropy per letter has a positive limit.
 -/
 
 @[expose] public section
@@ -174,27 +174,26 @@ theorem exists_shannonBlockCode {p : (Fin N → α) → ℝ} (hp : (∀ b, 0 ≤
           (shannonCodeword P s).length / k + 1 := by gcongr; exact Nat.cast_div_le
       _ ≤ _ := by gcongr
 
-variable [Fintype Q] [Fintype A] [DecidableEq Q] {S : Type*} [Fintype S] [DecidableEq S]
+variable [Fintype Q] [Fintype A] [DecidableEq Q]
 
-/-- **The coding theorem for a noiseless channel, by the Shannon code.** For a unifilar source with
-stationary law `π` and entropy `H > 0` per letter, and a channel of capacity `C > 0`, the Shannon
-codes of long blocks, translated into signals of the channel, reach every rate below `C / H`: for
-every `ε > 0` there are a block length `M`, an arrangement `e` of the blocks of positive probability
-in order of decreasing probability, and a one-to-one translation `φ` of the groups of `k` binary
-digits into signals, such that the code that sends each block as its Shannon codeword, cut into
-groups and translated, has a rate at least `C / H - ε`. -/
-theorem exists_rate_ge_of_shannonCode (src : UnifilarSource S α) {π : S → ℝ}
-    (hπ : MarkovChain.IsStationary src.stateMatrix π) (hH : 0 < src.entropy π)
+/-- **The coding theorem for a noiseless channel, by the Shannon code.** Let `p N` be the law of the
+blocks of `N` letters, with an entropy per letter that tends to `H > 0`, and let the channel have
+the capacity `C > 0`. The Shannon codes of long blocks, translated into signals of the channel,
+reach every rate below `C / H`: for every `ε > 0` there are a block length `M`, an arrangement `e`
+of the blocks of positive probability in order of decreasing probability, and a one-to-one
+translation `φ` of the groups of `k` binary digits into signals, such that the code that sends each
+block as its Shannon codeword, cut into groups and translated, has a rate at least `C / H - ε`. Only
+the probabilities of the blocks play a part. -/
+theorem exists_rate_ge_of_shannonCode {p : (N : ℕ) → (Fin N → α) → ℝ}
+    (hprob : ∀ N, (∀ b, 0 ≤ p N b) ∧ ∑ b, p N b = 1) {H : ℝ}
+    (hlimH : Tendsto (lawBlockEntropy p) atTop (𝓝 H)) (hH : 0 < H)
     {C : ℝ} (hC : ch.HasCapacity C) (hCpos : 0 < C) {ε : ℝ} (hε : 0 < ε) :
-    ∃ (M n : ℕ) (e : Fin n ≃ {b : Fin M → α // 0 < src.wordProb π b})
-      (_ : Antitone fun s ↦ src.wordProb π (e s).1) (k : ℕ) (φ : (Fin k → Bool) → List A)
-      (_ : Function.Injective φ) (c : ch.BlockCode fun b : Fin M → α ↦ src.wordProb π b),
-      (∀ s, c.enc (e s) = ((digitGroups k
-        (shannonCodeword (fun s ↦ src.wordProb π (e s).1) s)).map φ).flatten) ∧
-        C / src.entropy π - ε ≤ c.rate := by
+    ∃ (M n : ℕ) (e : Fin n ≃ {b : Fin M → α // 0 < p M b}) (_ : Antitone fun s ↦ p M (e s).1)
+      (k : ℕ) (φ : (Fin k → Bool) → List A) (_ : Function.Injective φ) (c : ch.BlockCode (p M)),
+      (∀ s, c.enc (e s) =
+        ((digitGroups k (shannonCodeword (fun s ↦ p M (e s).1) s)).map φ).flatten) ∧
+        C / H - ε ≤ c.rate := by
   classical
-  set H := src.entropy π
-  have hπ' : (∀ s, 0 ≤ π s) ∧ ∑ s, π s = 1 := ⟨hπ.1, hπ.2.1⟩
   have hl2 : 0 < Real.log 2 := Real.log_pos one_lt_two
   -- the choice of the margin `lam`
   obtain ⟨lam, hrate, hlam⟩ : ∃ lam : ℝ,
@@ -232,40 +231,39 @@ theorem exists_rate_ge_of_shannonCode (src : UnifilarSource S α) {π : S → �
   have hE : 0 < E := by positivity
   -- the bound of the mean duration per letter, and its limit
   have hlim : Tendsto
-      (fun N : ℕ ↦ 1 / ((((1 + k : ℝ) / N) + src.blockEntropy π N / Real.log 2) * E))
+      (fun N : ℕ ↦ 1 / ((((1 + k : ℝ) / N) + lawBlockEntropy p N / Real.log 2) * E))
       atTop (𝓝 (1 / (H / Real.log 2 * E))) := by
-    have h1 : Tendsto (fun N : ℕ ↦ ((1 + k : ℝ) / N) + src.blockEntropy π N / Real.log 2) atTop
+    have h1 : Tendsto (fun N : ℕ ↦ ((1 + k : ℝ) / N) + lawBlockEntropy p N / Real.log 2) atTop
         (𝓝 (0 + H / Real.log 2)) :=
-      (tendsto_const_div_atTop_nhds_zero_nat _).add ((src.tendsto_blockEntropy hπ).div_const _)
+      (tendsto_const_div_atTop_nhds_zero_nat _).add (hlimH.div_const _)
     rw [zero_add] at h1
     exact tendsto_const_nhds.div (h1.mul_const E) (by positivity)
   obtain ⟨N, hN, hN1⟩ := ((hlim.eventually_const_lt hrate).and (eventually_ge_atTop 1)).exists
   have hN' : (0 : ℝ) < N := by positivity
-  have hp := WordSum.isProb_wordProb src hπ' N
-  set p := src.wordProb π (N := N)
-  obtain ⟨e, he⟩ := exists_antitone_equiv fun b : {b // 0 < p b} ↦ p b
+  have hp := hprob N
+  obtain ⟨e, he⟩ := exists_antitone_equiv fun b : {b // 0 < p N b} ↦ p N b
   obtain ⟨c, hcne, hc⟩ := exists_shannonBlockCode (ch := ch) hp e he hk hT
     (φ := fun g ↦ φ g) (Subtype.val_injective.comp φ.injective) (fun g ↦ (hF _ (φ g).2).1)
     fun g ↦ (hF _ (φ g).2).2
   refine ⟨N, _, e, he, k, fun g ↦ φ g, Subtype.val_injective.comp φ.injective, c,
     fun s ↦ (hc s).1, hN.le.trans ?_⟩
   have hd := c.meanDuration_pos hp hcne
-  have hG0 : 0 ≤ src.blockEntropy π N :=
-    hH.le.trans (src.entropy_le_blockEntropy hπ hN1)
+  have hG0 : 0 ≤ lawBlockEntropy p N := div_nonneg (entropy_nonneg hp) hN'.le
   have hdur : c.meanDuration ≤
-      (((1 + k : ℝ) / N) + src.blockEntropy π N / Real.log 2) * E * N := by
-    have h1 : ∀ b, p b * ch.duration (c.enc b) ≤
-        p b * ((1 + k) * E) + Real.negMulLog (p b) * (E / Real.log 2) := by
+      (((1 + k : ℝ) / N) + lawBlockEntropy p N / Real.log 2) * E * N := by
+    have h1 : ∀ b, p N b * ch.duration (c.enc b) ≤
+        p N b * ((1 + k) * E) + Real.negMulLog (p N b) * (E / Real.log 2) := by
       intro b
       rcases (hp.1 b).eq_or_lt with h0 | h0
       · simp [← h0]
       obtain ⟨s, hs⟩ : ∃ s, (e s : Fin N → α) = b :=
         ⟨e.symm ⟨b, h0⟩, by rw [Equiv.apply_symm_apply]⟩
-      have h2 : ch.duration (c.enc b) ≤ ((1 + -Real.log (p b) / Real.log 2) / k + 1) * (E * k) := by
+      have h2 : ch.duration (c.enc b) ≤
+          ((1 + -Real.log (p N b) / Real.log 2) / k + 1) * (E * k) := by
         have h3 := (hc s).2
         rw [hs, Real.logb, one_div, Real.log_inv] at h3
         refine h3.trans (mul_le_mul_of_nonneg_left hTle ?_)
-        have h4 : 0 ≤ -Real.log (p b) :=
+        have h4 : 0 ≤ -Real.log (p N b) :=
           neg_nonneg.2 (Real.log_nonpos h0.le
             (hp.2 ▸ single_le_sum (fun b _ ↦ hp.1 b) (mem_univ b)))
         positivity
@@ -275,8 +273,8 @@ theorem exists_rate_ge_of_shannonCode (src : UnifilarSource S α) {π : S → �
       ring
     refine (sum_le_sum fun b _ ↦ h1 b).trans_eq ?_
     rw [sum_add_distrib, ← sum_mul, ← sum_mul, hp.2]
-    have h2 := WordSum.entropy_wordProb src hπ' N
-    rw [entropy] at h2
+    have h2 : ∑ b, Real.negMulLog (p N b) = N * lawBlockEntropy p N := by
+      rw [lawBlockEntropy, entropy, mul_div_cancel₀ _ hN'.ne']
     rw [h2]
     field_simp
   rw [rate, div_le_div_iff₀ (by positivity) hd]

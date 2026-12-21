@@ -17,6 +17,8 @@ pair `(f x, g x)` is at most the sum of the entropies of `f x` and `g x`.
 * `InformationTheory.entropyMap.comp_le`, `InformationTheory.entropyMap.le_entropy`
 * `InformationTheory.entropyMap.prodMk_le`
 * `InformationTheory.entropyMap.le_log_card`
+* `InformationTheory.entropy_le_entropyMap_add_log`: a function that gives the same value to at most
+  `K` values of `x` loses at most `log K` of the entropy.
 -/
 
 @[expose] public section
@@ -159,5 +161,34 @@ theorem entropyMap.prodMk_le {p : α → ℝ} (hp : (∀ a, 0 ≤ p a) ∧ ∑ a
     split_ifs <;> simp
   rw [h1, h2] at h
   rwa [hf, hg, hfg, entropyMap_eq_entropy, entropyMap_eq_entropy, entropyMap_eq_entropy]
+
+/-- **A function that identifies few values loses little entropy.** If at most `K` values of `x` of
+positive probability have the same image under `f`, the entropy of `x` is at most the entropy of
+`f x` plus `log K`: the value of `x` is determined by `f x` and by one of `K` labels. -/
+theorem entropy_le_entropyMap_add_log {p : α → ℝ} (hp : (∀ a, 0 ≤ p a) ∧ ∑ a, p a = 1) (f : α → γ)
+    {K : ℕ} (hK : ∀ c, {a | 0 < p a ∧ f a = c}.ncard ≤ K) :
+    entropy p ≤ entropyMap p f + log K := by
+  classical
+  have h1 : ∀ c, Nonempty ({a // 0 < p a ∧ f a = c} ↪ Fin K) := fun c ↦
+    Function.Embedding.nonempty_of_card_le <| by
+      rw [Fintype.card_fin, ← Nat.card_eq_fintype_card]
+      exact hK c
+  let e := fun c ↦ (h1 c).some
+  obtain ⟨a₀, ha₀⟩ : ∃ a, 0 < p a := by
+    by_contra! h
+    linarith [sum_nonpos fun a (_ : a ∈ univ) ↦ h a, hp.2]
+  -- the label of a value among those that have the same image
+  let g : α → Fin K := fun a ↦ if h : 0 < p a then e (f a) ⟨a, h, rfl⟩ else e (f a₀) ⟨a₀, ha₀, rfl⟩
+  have hg : ∀ a (ha : 0 < p a) c (hc : f a = c), g a = e c ⟨a, ha, hc⟩ := by
+    rintro a ha _ rfl
+    simp only [g, dite_eq_left ha]
+  have hinj : Set.InjOn (fun a ↦ (f a, g a)) {a | p a ≠ 0} := by
+    intro a ha b hb hab
+    obtain ⟨h2, h3⟩ := Prod.mk.inj hab
+    rw [hg a ((hp.1 a).lt_of_ne' ha) (f b) h2, hg b ((hp.1 b).lt_of_ne' hb) (f b) rfl] at h3
+    exact congrArg Subtype.val ((e (f b)).injective h3)
+  rw [← entropyMap.of_injOn hp.1 hinj]
+  refine (entropyMap.prodMk_le hp f g).trans (add_le_add_right ?_ _)
+  simpa using entropyMap.le_log_card hp g
 
 end InformationTheory

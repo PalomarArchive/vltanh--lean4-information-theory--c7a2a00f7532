@@ -24,6 +24,8 @@ entropy rate, the limit of `G_N`, the entropy of the first `N` letters divided b
 
 ## Main results
 
+* `FiniteStateSource.isStationaryLaw_letterLaw`: for a stationary law of the states, the letters
+  have a stationary family of laws.
 * `FiniteStateSource.exists_tendsto_blockEntropy`: for a stationary law of the states, `G_N`
   converges.
 * `UnifilarSource.toFiniteStateSource`, `UnifilarSource.toFiniteStateSource_letterLaw`,
@@ -134,6 +136,18 @@ theorem isStationaryLaw_lineLaw (F : FiniteStateSource S E L) {μ : S → ℝ}
     rw [h, sum_mul]
     refine sum_congr rfl fun e he ↦ ?_
     rw [(mem_filter.1 he).2, mul_assoc]
+
+/-- With a stationary law of the states, the letters have a stationary family of laws. -/
+theorem isStationaryLaw_letterLaw [Fintype L] (F : FiniteStateSource S E L) {μ : S → ℝ}
+    (hμ : MarkovChain.IsStationary F.stateMatrix μ) :
+    IsStationaryLaw fun N (w : Fin N → L) ↦ F.letterLaw μ w :=
+  (F.isStationaryLaw_lineLaw hμ).map F.label
+
+/-- `G_N` is the entropy per letter of the law of the letters. -/
+theorem lawBlockEntropy_letterLaw [Fintype L] (F : FiniteStateSource S E L) (μ : S → ℝ) (N : ℕ) :
+    lawBlockEntropy (fun N (w : Fin N → L) ↦ F.letterLaw μ w) N = F.blockEntropy μ N := by
+  rw [lawBlockEntropy, blockEntropy, entropyMap_eq_entropy]
+  rfl
 
 /-- For a stationary law of the states, `G_N` converges: the entropy rate of the source. Proof: the
 letters have a stationary family of laws, for which the entropy of a letter given the letters before

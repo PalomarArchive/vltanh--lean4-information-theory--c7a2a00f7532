@@ -30,6 +30,8 @@ the two have the same limit. The argument is Shannon's (1948).
 * `IsStationaryLaw.antitone_lawCondEntropy`, `IsStationaryLaw.antitone_lawBlockEntropy`,
   `IsStationaryLaw.lawCondEntropy_le_lawBlockEntropy`
 * `IsStationaryLaw.exists_tendsto`: the common limit of `F_N` and `G_N`.
+* `IsStationaryLaw.sum_mul_window`: the letters at any places in succession have the law of the
+  first ones.
 * `IsStationaryLaw.map`: the image of a stationary family of laws under a map of the letters.
 -/
 
@@ -265,6 +267,55 @@ theorem exists_tendsto (hp : IsStationaryLaw p) :
   rw [hp.lawBlockEntropy_eq_sum, div_eq_inv_mul, range_eq_Ico,
     sum_Ico_add' (lawCondEntropy p) 0 N 1]
   rfl
+
+/-- The limit of `G_N` is at most `G_N`, for every `N ≥ 1`. -/
+theorem le_lawBlockEntropy (hp : IsStationaryLaw p) {H : ℝ}
+    (hH : Tendsto (lawBlockEntropy p) atTop (𝓝 H)) {N : ℕ} (hN : 1 ≤ N) :
+    H ≤ lawBlockEntropy p N :=
+  le_of_tendsto hH ((eventually_ge_atTop N).mono fun _ hM ↦ hp.antitone_lawBlockEntropy hN hM)
+
+/-- The `n` letters that follow the first `k` letters have the law `p n` of the first `n`. -/
+theorem sum_mul_window (hp : IsStationaryLaw p) {n M : ℕ} (k : ℕ) (h : k + n ≤ M)
+    (f : (Fin n → A) → ℝ) :
+    ∑ w : Fin M → A, p M w * f (fun i ↦ w ⟨k + i, by omega⟩) = ∑ v, p n v * f v := by
+  induction M generalizing k with
+  | zero =>
+    obtain ⟨rfl, rfl⟩ : k = 0 ∧ n = 0 := by omega
+    exact sum_congr rfl fun w _ ↦ by congr 2; exact Subsingleton.elim _ _
+  | succ M ih =>
+    rcases k with _ | k
+    · rcases (show n ≤ M + 1 by omega).eq_or_lt with rfl | hn
+      · exact sum_congr rfl fun w _ ↦ by simp
+      · rw [sum_block_snoc, ← ih 0 (by omega)]
+        refine sum_congr rfl fun w _ ↦ ?_
+        rw [← hp.sum_snoc M w, sum_mul]
+        refine sum_congr rfl fun a _ ↦ ?_
+        congr 2
+        funext i
+        exact Fin.snoc_castSucc (α := fun _ ↦ A) a w ⟨0 + i, by omega⟩
+    · rw [sum_block_cons, sum_comm, ← ih k (by omega)]
+      refine sum_congr rfl fun w _ ↦ ?_
+      rw [← hp.sum_cons M w, sum_mul]
+      refine sum_congr rfl fun a _ ↦ ?_
+      congr 2
+      funext i
+      rw [show (⟨k + 1 + i, by omega⟩ : Fin (M + 1)) = Fin.succ ⟨k + i, by omega⟩ from
+        Fin.ext (by simp; omega), Fin.cons_succ]
+
+/-- Letters that occur in a block of positive probability, one after another, form a block of
+positive probability. -/
+theorem pos_window (hp : IsStationaryLaw p) {n M : ℕ} (k : ℕ) (h : k + n ≤ M) {w : Fin M → A}
+    (hw : 0 < p M w) : 0 < p n fun i ↦ w ⟨k + i, by omega⟩ := by
+  classical
+  set v : Fin n → A := fun i ↦ w ⟨k + i, by omega⟩
+  have h1 := hp.sum_mul_window k h fun u ↦ if u = v then 1 else 0
+  simp only [mul_ite, mul_one, mul_zero, sum_ite_eq', mem_univ, ite_true] at h1
+  rw [← h1]
+  refine hw.trans_le ?_
+  have h2 := single_le_sum (f := fun u : Fin M → A ↦
+    if (fun i : Fin n ↦ u ⟨k + i, by omega⟩) = v then p M u else 0)
+    (fun u _ ↦ by split_ifs; exacts [hp.nonneg M u, le_rfl]) (mem_univ w)
+  simpa [v] using h2
 
 end IsStationaryLaw
 

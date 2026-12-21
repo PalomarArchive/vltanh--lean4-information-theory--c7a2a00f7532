@@ -1,5 +1,6 @@
 module
 
+public import InformationTheory.Coding.Transmitter
 public import InformationTheory.Constrained.Basic
 public import InformationTheory.Constrained.SignalEntropy
 public import InformationTheory.Entropy.Properties
@@ -25,7 +26,10 @@ fundamental theorem for a noiseless channel, 1948).
 
 The converse holds because the entropy per unit time of the input of the channel is at most the
 capacity: the signal of `k` successive blocks of the source has the entropy `k N G_{k N} ≥ k N H` of
-the blocks, and `k` times the mean duration of the signal of one block. The codes that approach
+the blocks, and `k` times the mean duration of the signal of one block. It is the case of the
+converse for all maps of the blocks into signals (`InformationTheory.Coding.Transmitter`) in which
+the message of `k N` letters is sent block by block, and it holds for every stationary family of
+laws of the blocks, `H` being the limit of the entropy per letter. The codes that approach
 `C / H` divide the blocks into the typical ones, at most `e^{(H + η) N}`, and the others, of small
 total probability; the typical blocks are sent one to one as signals of one common duration, at most
 `(H / C + lam) N`, and the others as longer signals between two copies of a signal not used for the
@@ -48,8 +52,10 @@ Csiszár 1969).
   duration.
 * `BlockCode.sum_wordProb_mul_duration`, `BlockCode.signalEntropy_eq`: the mean duration and the
   entropy of the signal of `k` successive blocks of a source.
-* `BlockCode.mul_entropy_le_mul_meanDuration`: `N H ≤ C d_N`.
-* `BlockCode.rate_le`: no block code exceeds `C / H`.
+* `BlockCode.mul_le_mul_meanDuration`, `BlockCode.mul_entropy_le_mul_meanDuration`: `N H ≤ C d_N`,
+  for a stationary family of laws of the blocks and for a unifilar source.
+* `BlockCode.rate_le_of_tendsto`, `BlockCode.rate_le`: no block code exceeds `C / H`, for the same
+  sources.
 * `BlockCode.exists_state_eventually_signals`: more than `e^{r N}` signals of the same duration, at
   most `(r / C + lam) N`, from a state back to it.
 * `BlockCode.exists_rate_ge`: block codes reach rates arbitrarily close to `C / H`.
@@ -178,6 +184,87 @@ theorem entropyMap_enc [DecidableEq A] (c : ch.BlockCode p) (hp : ∀ b, 0 ≤ p
   entropyMap.of_injOn hp fun b hb b' hb' h ↦
     c.injOn_enc ((hp b).lt_of_ne' hb) ((hp b').lt_of_ne' hb') h
 
+section Converse
+
+variable [Fintype A] {p : (N : ℕ) → (Fin N → α) → ℝ}
+
+/-- **The entropy of the source is at most `C` times the duration**, `N H ≤ C d_N`, for a stationary
+family of laws of the blocks whose entropy per letter tends to `H`, and a code of the blocks of `N`
+letters. A message of `k N` letters, sent block by block, takes the mean time `k d_N` and is
+determined by its signal, so its entropy, which is at least `k N H`, is at most `y k d_N` up to a
+constant, for every `y > C`. -/
+theorem mul_le_mul_meanDuration (hp : IsStationaryLaw p) {H : ℝ}
+    (hH : Tendsto (lawBlockEntropy p) atTop (𝓝 H)) {C : ℝ} (hC : ch.HasCapacity C) {N : ℕ}
+    (c : ch.BlockCode (p N)) : N * H ≤ C * c.meanDuration := by
+  classical
+  have hd : 0 ≤ c.meanDuration :=
+    sum_nonneg fun b _ ↦ mul_nonneg (hp.nonneg N b) (ch.duration_nonneg _)
+  rcases N.eq_zero_or_pos with rfl | hN
+  · simpa using mul_nonneg hC.nonneg hd
+  -- the blocks of `N` letters of a message of `k N` letters, and its signal
+  have hle : ∀ {k : ℕ} (j : Fin k), j * N + N ≤ k * N := fun {k} j ↦ by
+    rw [← Nat.succ_mul]
+    exact Nat.mul_le_mul_right N j.2
+  let block : ∀ {k : ℕ}, (Fin (k * N) → α) → Fin k → Fin N → α := fun w j i ↦
+    w ⟨j * N + i, (Nat.add_lt_add_left i.2 _).trans_le (hle j)⟩
+  let sig : ∀ {k : ℕ}, (Fin (k * N) → α) → List A := fun w ↦ (List.ofFn (block w)).flatMap c.enc
+  have hpos : ∀ {k : ℕ} (w : Fin (k * N) → α), 0 < p (k * N) w →
+      ∀ b ∈ List.ofFn (block w), 0 < p N b := fun w hw b hb ↦ by
+    obtain ⟨j, rfl⟩ := List.mem_ofFn.1 hb
+    exact hp.pos_window (j * N) (hle j) hw
+  have hinj : ∀ {k : ℕ}, Set.InjOn (sig (k := k)) {w | 0 < p (k * N) w} := by
+    intro k w hw w' hw' h
+    have h1 := List.ofFn_injective (c.injOn_flatMap (hpos w hw) (hpos w' hw') h)
+    funext t
+    have h2 := congrFun (congrFun h1 ⟨t / N, Nat.div_lt_of_lt_mul (mul_comm k N ▸ t.2)⟩)
+      ⟨t % N, Nat.mod_lt _ hN⟩
+    simpa only [block, Nat.div_add_mod'] using h2
+  have hdur : ∀ k : ℕ, ∑ w, p (k * N) w * ch.duration (sig w) = k * c.meanDuration := fun k ↦ by
+    have h1 : ∀ w : Fin (k * N) → α, p (k * N) w * ch.duration (sig w) =
+        ∑ j : Fin k, p (k * N) w * ch.duration (c.enc (block w j)) := fun w ↦ by
+      rw [duration_flatMap, List.map_ofFn, List.sum_ofFn, mul_sum]
+      rfl
+    have h2 : ∀ j : Fin k, ∑ w, p (k * N) w * ch.duration (c.enc (block w j)) = c.meanDuration :=
+      fun j ↦ hp.sum_mul_window (j * N) (hle j) fun b ↦ ch.duration (c.enc b)
+    simp only [h1]
+    rw [sum_comm]
+    simp [h2]
+  refine ge_of_tendsto (((continuous_id.mul_const c.meanDuration).tendsto C).mono_left
+    (nhdsWithin_le_nhds (s := Set.Ioi C))) (eventually_of_mem self_mem_nhdsWithin fun y hy ↦ ?_)
+  obtain ⟨L, hL⟩ := exists_entropy_le_mul_add hC 1 hy
+  have hlim : Tendsto (fun k : ℕ ↦ y * c.meanDuration + L / k) atTop
+      (𝓝 (y * c.meanDuration)) := by
+    simpa using tendsto_const_nhds.add (tendsto_const_div_atTop_nhds_zero_nat L)
+  refine ge_of_tendsto hlim ?_
+  filter_upwards [eventually_ge_atTop 1] with k hk
+  have hk' : (0 : ℝ) < k := by positivity
+  have h1 := hL (p (k * N)) sig ⟨hp.nonneg _, hp.sum_eq_one _⟩
+    (fun w hw ↦ ⟨c.start, c.isAllowedFrom_flatMap _ (hpos w hw)⟩) fun s ↦
+      (Set.ncard_le_one (Set.toFinite _)).2 fun w hw w' hw' ↦
+        hinj hw.1 hw'.1 (hw.2.trans hw'.2.symm)
+  have h2 := mul_le_mul_of_nonneg_left (hp.le_lawBlockEntropy hH (Nat.mul_pos hk hN))
+    (Nat.cast_nonneg (α := ℝ) (k * N))
+  rw [hdur] at h1
+  rw [hp.mul_lawBlockEntropy, Nat.cast_mul] at h2
+  refine le_of_mul_le_mul_left ?_ hk'
+  calc k * (N * H) = k * N * H := by ring
+    _ ≤ y * (k * c.meanDuration) + L := h2.trans h1
+    _ = _ := by field_simp
+
+/-- **Converse of the coding theorem for block codes.** For a stationary family of laws of the
+blocks whose entropy per letter tends to `H > 0`, and a channel of capacity `C`, every block code of
+length `N ≥ 1` has a rate at most `C / H`. -/
+theorem rate_le_of_tendsto (hp : IsStationaryLaw p) {H : ℝ}
+    (hH : Tendsto (lawBlockEntropy p) atTop (𝓝 H)) (hHpos : 0 < H) {C : ℝ} (hC : ch.HasCapacity C)
+    {N : ℕ} (hN : 1 ≤ N) (c : ch.BlockCode (p N)) : c.rate ≤ C / H := by
+  have hN' : (0 : ℝ) < N := by positivity
+  have h := c.mul_le_mul_meanDuration hp hH hC
+  have hd : 0 < c.meanDuration :=
+    pos_of_mul_pos_right ((mul_pos hN' hHpos).trans_le h) hC.nonneg
+  rwa [rate, div_le_div_iff₀ hd hHpos]
+
+end Converse
+
 section SuccessiveBlocks
 
 variable {S : Type*} [Fintype S] {src : UnifilarSource S α} {π : S → ℝ}
@@ -249,20 +336,12 @@ theorem tendsto_signalEntropy_div [DecidableEq A]
 
 variable [Fintype A]
 
-/-- **The entropy of the source is at most `C` times the duration**, `N H ≤ C d_N`: the entropy per
-unit time of the input of the channel, when the successive blocks of the source are sent by the
-code, is that of the source, and does not exceed the capacity. -/
+/-- **The entropy of the source is at most `C` times the duration**, `N H ≤ C d_N`, for a unifilar
+source with stationary law `π` and entropy `H` per letter. -/
 theorem mul_entropy_le_mul_meanDuration (hπ : MarkovChain.IsStationary src.stateMatrix π) {C : ℝ}
     (hC : ch.HasCapacity C) (c : ch.BlockCode fun b : Fin N → α ↦ src.wordProb π b) :
-    N * src.entropy π ≤ C * c.meanDuration := by
-  have h := entropy_le_mul_meanDuration_letter hC (src.blockSource N)
-    (src.blockSource_isStationary hπ N) c.enc
-    (fun k w hw ↦ ⟨c.start, c.isAllowedFrom_flatMap _ (forall_mem_ofFn_pos hπ hw)⟩)
-    (c.injOn_flatMap_ofFn hπ)
-  rw [src.blockSource_entropy hπ] at h
-  refine h.trans_eq ?_
-  congr 1
-  exact (WordSum.sum_wordProb_mul src π _).symm
+    N * src.entropy π ≤ C * c.meanDuration :=
+  c.mul_le_mul_meanDuration (src.isStationaryLaw_wordProb hπ) (src.tendsto_blockEntropy hπ) hC
 
 /-- **Converse of the coding theorem.** For a unifilar source with stationary law `π` and entropy
 `H > 0` per letter, and a channel of capacity `C`, every block code of length `N ≥ 1` has a rate at
@@ -270,12 +349,8 @@ most `C / H`. -/
 theorem rate_le (src : UnifilarSource S α) {π : S → ℝ}
     (hπ : MarkovChain.IsStationary src.stateMatrix π) (hH : 0 < src.entropy π) {C : ℝ}
     (hC : ch.HasCapacity C) (hN : 1 ≤ N) (c : ch.BlockCode fun b : Fin N → α ↦ src.wordProb π b) :
-    c.rate ≤ C / src.entropy π := by
-  have hN' : (0 : ℝ) < N := by positivity
-  have h2 := c.mul_entropy_le_mul_meanDuration hπ hC
-  have hd : 0 < c.meanDuration :=
-    pos_of_mul_pos_right ((mul_pos hN' hH).trans_le h2) hC.nonneg
-  rwa [rate, div_le_div_iff₀ hd hH]
+    c.rate ≤ C / src.entropy π :=
+  c.rate_le_of_tendsto (src.isStationaryLaw_wordProb hπ) (src.tendsto_blockEntropy hπ) hH hC hN
 
 end SuccessiveBlocks
 
