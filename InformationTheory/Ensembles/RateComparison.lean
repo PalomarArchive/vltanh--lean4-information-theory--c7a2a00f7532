@@ -356,7 +356,8 @@ theorem setIntegral_le_of_isPositiveApprox (hx : IsOrbitDensity T x p μ)
     (hy : IsOrbitDensity T y q μ) (hqc : ∀ n, Continuous (q n)) {c : ℝ} (hc : 0 < c) (hc1 : c ≤ 1)
     {g : ℕ → ℤ → ℝ} (h : IsPositiveApprox T x y μ c g) {A : Set Ω} (hA : MeasurableSet A)
     (hAT : T ⁻¹' A =ᵐ[μ] A) {Gx : Ω → ℝ} (hGx : Integrable Gx μ)
-    (hlim : Tendsto (fun n ↦ ∫ ω, |infoRate T x p n ω - Gx ω| ∂μ) atTop (𝓝 0)) {N : ℕ} (hN : 0 < N) :
+    (hlim : Tendsto (fun n ↦ ∫ ω, |infoRate T x p n ω - Gx ω| ∂μ) atTop (𝓝 0))
+    {N : ℕ} (hN : 0 < N) :
     ∫ ω in A, Gx ω ∂μ ≤ μ.real A * log (1 / c) +
       (3 + ∫ ω in A, -log (q N (orbitBlock T y N ω)) ∂μ) / N := by
   classical
@@ -416,7 +417,8 @@ theorem setIntegral_le_of_isPositiveApprox (hx : IsOrbitDensity T x p μ)
     | succ j ih =>
       rw [Function.iterate_succ, Set.preimage_comp]
       exact (hT.quasiMeasurePreserving.preimage_ae_eq ih).trans hAT
-  have hAinv : ∀ (F : Ω → ℝ), Integrable F μ → ∀ j, ∫ ω in A, F (T^[j] ω) ∂μ = ∫ ω in A, F ω ∂μ := by
+  have hAinv : ∀ (F : Ω → ℝ), Integrable F μ →
+      ∀ j, ∫ ω in A, F (T^[j] ω) ∂μ = ∫ ω in A, F ω ∂μ := by
     intro F hF j
     rw [← setIntegral_congr_set (hAk j), ← integral_indicator ((hT.measurable.iterate j) hA),
       ← integral_indicator hA]
@@ -519,7 +521,8 @@ theorem setIntegral_le_of_isPositiveApprox (hx : IsOrbitDensity T x p μ)
             congr 3
             push_cast
             ring
-          have h3 : orbitBlock T y N (T^[M] (T^[N * a - M] ω)) = orbitBlock T y N (T^[N * a] ω) := by
+          have h3 : orbitBlock T y N (T^[M] (T^[N * a - M] ω)) =
+              orbitBlock T y N (T^[N * a] ω) := by
             rw [← Function.iterate_add_apply, Nat.add_sub_cancel' ha1.1]
           have h4 := hKδ _ ha2.1 (fun b ↦ (blockToeplitz (g M) k N *ᵥ u) (a, b)) (by
             rw [dist_pi_le_iff hδ.le]
@@ -528,8 +531,8 @@ theorem setIntegral_le_of_isPositiveApprox (hx : IsOrbitDensity T x p μ)
             rw [h1, Real.dist_eq]
             have h6 : orbitBlock T y N (T^[M] (T^[N * a - M] ω)) b =
                 y (T^[M] (T^[b] (T^[N * a - M] ω))) := by
-              rw [orbitBlock, ← Function.iterate_add_apply T b M, ← Function.iterate_add_apply T M b,
-                add_comm (b : ℕ)]
+              rw [orbitBlock, ← Function.iterate_add_apply T b M,
+                ← Function.iterate_add_apply T M b, add_comm (b : ℕ)]
             rw [h6]
             exact h5)
           rw [h3] at h4
@@ -552,7 +555,8 @@ theorem setIntegral_le_of_isPositiveApprox (hx : IsOrbitDensity T x p μ)
               rw [← Function.iterate_add_apply, Nat.add_sub_cancel' hi.1]
             · simp only [hW, hi, ite_false]
           rw [hWa, log_prod fun b _ ↦ (hpos b).ne', ← Finset.sum_neg_distrib]
-          have h1 : ∑ b : Fin N, -log (p 1 fun _ ↦ u (a, b)) ≤ ∑ b : Fin N, ψ (T^[b] (T^[N * a] ω)) := by
+          have h1 : ∑ b : Fin N, -log (p 1 fun _ ↦ u (a, b)) ≤
+              ∑ b : Fin N, ψ (T^[b] (T^[N * a] ω)) := by
             refine Finset.sum_le_sum fun b _ ↦ ?_
             have : (fun _ : Fin 1 ↦ u (a, b)) = orbitBlock T x 1 (T^[b] (T^[N * a] ω)) := by
               ext i
@@ -606,8 +610,8 @@ theorem setIntegral_le_of_isPositiveApprox (hx : IsOrbitDensity T x p μ)
         rw [setIntegral_const, smul_eq_mul, mul_one]
         exact measureReal_le_one
       refine (add_le_add_right (Finset.sum_le_sum h3) _).trans ?_
-      rw [setIntegral_const, smul_eq_mul, Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ,
-        Fintype.card_fin, nsmul_eq_mul]
+      rw [setIntegral_const, smul_eq_mul, Finset.sum_add_distrib, Finset.sum_const,
+        Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
       have h4 : ∑ a : Fin k, (if int a then (1 : ℝ) else I) ≤ k + 2 * M * I := by
         have h5 : ∀ a ∈ (Finset.univ : Finset (Fin k)), (if int a then (1 : ℝ) else I) ≤
             1 + if ¬ int a then I else 0 := fun a _ ↦ by

@@ -63,7 +63,8 @@ theorem klDiv_prod_prod_eq_mutualInfoMeasure_add [StandardBorelSpace β]
   have hT : Measurable fun z : (α × β) × γ ↦ ((z.1.1, z.2), z.1.2) := by fun_prop
   have hU : Measurable fun z : (α × β) × γ ↦ (z.1.1, z.2) := by fun_prop
   set T := P.map fun z ↦ ((z.1.1, z.2), z.1.2) with hTdef
-  have hTp : IsProbabilityMeasure T := (Measure.isProbabilityMeasure_map_iff hT.aemeasurable).2 inferInstance
+  have hTp : IsProbabilityMeasure T :=
+    (Measure.isProbabilityMeasure_map_iff hT.aemeasurable).2 inferInstance
   have h1 : T.fst = P.map fun z ↦ (z.1.1, z.2) := by
     rw [Measure.fst, hTdef, Measure.map_map measurable_fst hT]; rfl
   have h2 : T.snd = P.fst.snd := by

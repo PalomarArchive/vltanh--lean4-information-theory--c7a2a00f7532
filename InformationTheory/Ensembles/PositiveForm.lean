@@ -150,7 +150,8 @@ theorem lintegral_prod_le_one {κ E : Type*} [Fintype κ] [MeasureSpace E]
   rw [← ofReal_integral_eq_lintegral_ofReal hi
       (ae_of_all _ fun z ↦ Finset.prod_nonneg fun a _ ↦ h0 a _),
     integral_fintype_prod_volume_eq_prod, ← ENNReal.ofReal_one]
-  refine ENNReal.ofReal_le_ofReal (Finset.prod_le_one₀ (fun a _ ↦ integral_nonneg (h0 a)) fun a _ ↦ ?_)
+  refine ENNReal.ofReal_le_ofReal
+    (Finset.prod_le_one₀ (fun a _ ↦ integral_nonneg (h0 a)) fun a _ ↦ ?_)
   rw [integral_eq_lintegral_of_nonneg_ae (ae_of_all _ (h0 a)) (hm a).aestronglyMeasurable]
   exact ENNReal.toReal_le_of_le_ofReal zero_le_one (by simpa using h1 a)
 

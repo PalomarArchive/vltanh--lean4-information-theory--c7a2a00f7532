@@ -44,8 +44,9 @@ theorem log_volume_sum_sq_le {n : ℕ} (hn : 0 < n) {a : ℝ} (ha : 0 < a) :
     exact sqrt_le_sqrt_iff (by positivity)
   have hG : 0 < Gamma ((n : ℝ) / 2 + 1) := Gamma_pos_of_pos (by positivity)
   rw [← hset, h, ENNReal.toReal_mul, ENNReal.toReal_pow, ENNReal.toReal_ofReal (sqrt_nonneg _),
-    ENNReal.toReal_ofReal (by positivity), Fintype.card_fin, log_mul (by positivity) (by positivity),
-    log_div (by positivity) hG.ne', log_pow, log_pow, log_sqrt (by positivity),
+    ENNReal.toReal_ofReal (by positivity), Fintype.card_fin,
+    log_mul (by positivity) (by positivity), log_div (by positivity) hG.ne', log_pow, log_pow,
+    log_sqrt (by positivity),
     log_sqrt pi_pos.le, log_mul hn'.ne' ha.ne', logVolumeTerm]
   field_simp
   ring
@@ -53,9 +54,10 @@ theorem log_volume_sum_sq_le {n : ℕ} (hn : 0 < n) {a : ℝ} (ha : 0 < a) :
 /-- `log n! / n - log n → -1`. -/
 theorem tendsto_log_factorial_div : Tendsto (fun n : ℕ ↦ log (n.factorial) / n - log n) atTop
     (𝓝 (-1)) := by
-  have h1 : Tendsto (fun n : ℕ ↦ log (Stirling.stirlingSeq n) * (n : ℝ)⁻¹) atTop (𝓝 (log √π * 0)) :=
-    ((continuousAt_log (sqrt_pos.2 pi_pos).ne').tendsto.comp Stirling.tendsto_stirlingSeq_sqrt_pi).mul
-      tendsto_inv_atTop_nhds_zero_nat
+  have h1 : Tendsto (fun n : ℕ ↦ log (Stirling.stirlingSeq n) * (n : ℝ)⁻¹) atTop
+      (𝓝 (log √π * 0)) :=
+    ((continuousAt_log (sqrt_pos.2 pi_pos).ne').tendsto.comp
+      Stirling.tendsto_stirlingSeq_sqrt_pi).mul tendsto_inv_atTop_nhds_zero_nat
   have h2 : Tendsto (fun n : ℕ ↦ log (n : ℝ) / n) atTop (𝓝 0) :=
     (isLittleO_log_id_atTop.tendsto_div_nhds_zero).comp tendsto_natCast_atTop_atTop
   have h3 := (h1.add ((h2.const_mul (1 / 2)).add
@@ -73,7 +75,8 @@ theorem tendsto_log_factorial_div : Tendsto (fun n : ℕ ↦ log (n.factorial) /
 divided by `n`: the case `a = 1`. -/
 theorem tendsto_logVolumeTerm : Tendsto logVolumeTerm atTop (𝓝 (1 / 2 * log (2 * π * exp 1))) := by
   have hhalf : ∀ n : ℕ, 3 ≤ n → ∃ t ∈ Set.Icc (0 : ℝ) (1 / 2 * log n),
-      log (Gamma ((n : ℝ) / 2 + 1)) = 1 / 2 * (log n.factorial - n * log 2 + 1 / 2 * log π) + t := by
+      log (Gamma ((n : ℝ) / 2 + 1)) =
+        1 / 2 * (log n.factorial - n * log 2 + 1 / 2 * log π) + t := by
     intro n hn
     have hn3 : (3 : ℝ) ≤ n := by exact_mod_cast hn
     set s : ℝ := (n + 1) / 2 with hs
