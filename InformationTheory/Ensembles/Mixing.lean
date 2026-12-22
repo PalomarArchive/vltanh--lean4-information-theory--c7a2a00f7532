@@ -133,92 +133,111 @@ section Iid
 
 variable {E : Type*} [MeasurableSpace E]
 
-/-- The coordinates of indices in `[-k, k]` generate σ-algebras that increase to the product
-σ-algebra of `ℤ → E`. -/
-@[instance_reducible]
-private def windowSpace (E : Type*) [MeasurableSpace E] (k : ℕ) : MeasurableSpace (ℤ → E) :=
-  ⨆ i ∈ Finset.Icc (-(k : ℤ)) k, MeasurableSpace.comap (fun x : ℤ → E ↦ x i) inferInstance
+/-- The coordinates of indices in `[-k, k]`. -/
+def centralWindow (k : ℕ) (y : ℤ → E) : Finset.Icc (-(k : ℤ)) k → E := fun i ↦ y i
 
-private theorem windowSpace_eq_comap (k : ℕ) : windowSpace E k = MeasurableSpace.comap
-    (fun (x : ℤ → E) (i : Finset.Icc (-(k : ℤ)) k) ↦ x i) MeasurableSpace.pi := by
-  rw [windowSpace, MeasurableSpace.pi, MeasurableSpace.comap_iSup, iSup_subtype']
-  simp_rw [MeasurableSpace.comap_comp]
-  rfl
+theorem measurable_centralWindow (k : ℕ) : Measurable (centralWindow (E := E) k) :=
+  Measurable.of_eval fun _ ↦ measurable_pi_apply _
 
-private theorem measurePreserving_shift (ν : Measure E) [IsProbabilityMeasure ν] :
-    MeasurePreserving (fun (x : ℤ → E) k ↦ x (k + 1)) (Measure.infinitePi fun _ : ℤ ↦ ν)
+/-- The shift of a sequence. -/
+def seqShift (y : ℤ → E) : ℤ → E := fun k ↦ y (k + 1)
+
+theorem measurable_seqShift : Measurable (seqShift (E := E)) :=
+  Measurable.of_eval fun _ ↦ measurable_pi_apply _
+
+omit [MeasurableSpace E] in
+theorem iterate_seqShift (m : ℕ) (y : ℤ → E) (k : ℤ) : seqShift^[m] y k = y (k + m) := by
+  induction m generalizing k with
+  | zero => simp
+  | succ m ih =>
+    rw [Function.iterate_succ_apply', seqShift, ih]
+    congr 1
+    push_cast
+    ring
+
+variable (ν : Measure E) [IsProbabilityMeasure ν]
+
+theorem measurePreserving_seqShift :
+    MeasurePreserving (seqShift (E := E)) (Measure.infinitePi fun _ : ℤ ↦ ν)
       (Measure.infinitePi fun _ : ℤ ↦ ν) := by
   have hm : ∀ i : ℤ, Measurable fun x : ℤ → E ↦ x i := fun i ↦ measurable_pi_apply i
   have h0 : iIndepFun (fun (i : ℤ) (x : ℤ → E) ↦ x i) (Measure.infinitePi fun _ : ℤ ↦ ν) :=
     iIndepFun_infinitePi (X := fun _ x ↦ x) fun _ ↦ measurable_id
   have h1 : iIndepFun (fun (i : ℤ) (x : ℤ → E) ↦ x (i + 1)) (Measure.infinitePi fun _ : ℤ ↦ ν) :=
     h0.precomp (g := fun i : ℤ ↦ i + 1) (add_left_injective 1)
-  refine ⟨Measurable.of_eval fun k ↦ hm _, ?_⟩
+  refine ⟨measurable_seqShift, ?_⟩
+  change Measure.map (fun (x : ℤ → E) k ↦ x (k + 1)) _ = _
   rw [(iIndepFun_iff_map_fun_eq_infinitePi_map fun i ↦ hm (i + 1)).1 h1]
   congr 1
   ext1 i
   exact Measure.infinitePi_map_eval _ _
 
+/-- For independent variables of one law, events on the coordinates in `[-k, k]` are independent of
+the events on the same coordinates shifted by `2k + 1`. -/
+theorem measure_inter_preimage_seqShift (k : ℕ) {D D' : Set (Finset.Icc (-(k : ℤ)) k → E)}
+    (hD : MeasurableSet D) (hD' : MeasurableSet D') :
+    (Measure.infinitePi fun _ : ℤ ↦ ν) (centralWindow k ⁻¹' D ∩
+      seqShift^[2 * k + 1] ⁻¹' (centralWindow k ⁻¹' D')) =
+      (Measure.infinitePi fun _ : ℤ ↦ ν) (centralWindow k ⁻¹' D) *
+        (Measure.infinitePi fun _ : ℤ ↦ ν) (centralWindow k ⁻¹' D') := by
+  set π := Measure.infinitePi fun _ : ℤ ↦ ν
+  have hm : ∀ i : ℤ, Measurable fun x : ℤ → E ↦ x i := fun i ↦ measurable_pi_apply i
+  have h0 : iIndepFun (fun (i : ℤ) (x : ℤ → E) ↦ x i) π :=
+    iIndepFun_infinitePi (X := fun _ x ↦ x) fun _ ↦ measurable_id
+  set J : Finset ℤ := (Finset.Icc (-(k : ℤ)) k).map (addRightEmbedding (2 * k + 1 : ℤ)) with hJ
+  have hdisj : Disjoint (Finset.Icc (-(k : ℤ)) k) J := by
+    rw [Finset.disjoint_left]
+    intro i hi hi'
+    simp only [hJ, Finset.mem_map, addRightEmbedding_apply, Finset.mem_Icc] at hi hi'
+    obtain ⟨j, hj, rfl⟩ := hi'
+    omega
+  have hind := h0.indepFun_finset _ J hdisj hm
+  -- the shifted window as a function of the coordinates in `J`
+  set g : (J → E) → (Finset.Icc (-(k : ℤ)) k → E) := fun y i ↦
+    y ⟨i + (2 * k + 1), Finset.mem_map.2 ⟨i, i.2, rfl⟩⟩ with hg
+  have hgm : Measurable g := Measurable.of_eval fun i ↦ measurable_pi_apply _
+  have h1 := hind.measure_inter_preimage_eq_mul D (g ⁻¹' D') hD (hgm hD')
+  have h2 : seqShift^[2 * k + 1] ⁻¹' (centralWindow k ⁻¹' D') =
+      (fun (x : ℤ → E) (i : J) ↦ x i) ⁻¹' (g ⁻¹' D') := by
+    ext x
+    have : centralWindow k (seqShift^[2 * k + 1] x) = g fun i : J ↦ x i := by
+      funext i
+      simp only [centralWindow, iterate_seqShift, hg]
+      push_cast
+      rfl
+    simp only [Set.mem_preimage, this]
+  rw [← ((measurePreserving_seqShift ν).iterate (2 * k + 1)).measure_preimage
+    (measurable_centralWindow k hD').nullMeasurableSet, h2]
+  exact h1
+
 /-- The shift of a sequence of independent random variables with the same law `ν` is ergodic: a set
 of sequences that it leaves invariant has probability `0` or `1`. -/
-theorem measure_eq_zero_or_one_of_iid_shift (ν : Measure E) [IsProbabilityMeasure ν]
-    {A : Set (ℤ → E)} (hA : MeasurableSet A)
+theorem measure_eq_zero_or_one_of_iid_shift {A : Set (ℤ → E)} (hA : MeasurableSet A)
     (hinv : (fun (x : ℤ → E) k ↦ x (k + 1)) ⁻¹' A
       =ᵐ[Measure.infinitePi fun _ : ℤ ↦ ν] A) :
     (Measure.infinitePi fun _ : ℤ ↦ ν) A = 0 ∨ (Measure.infinitePi fun _ : ℤ ↦ ν) A = 1 := by
-  set μ := Measure.infinitePi fun _ : ℤ ↦ ν with hμ
+  have hsh := measurePreserving_seqShift ν
   have hm : ∀ i : ℤ, Measurable fun x : ℤ → E ↦ x i := fun i ↦ measurable_pi_apply i
-  have h0 : iIndepFun (fun (i : ℤ) (x : ℤ → E) ↦ x i) μ :=
-    iIndepFun_infinitePi (X := fun _ x ↦ x) fun _ ↦ measurable_id
-  have hsh := measurePreserving_shift ν
-  have hiter : ∀ (m : ℕ) (x : ℤ → E),
-      (fun (x : ℤ → E) k ↦ x (k + 1))^[m] x = fun k ↦ x (k + m) := fun m ↦ by
-    induction m with
-    | zero => intro x; simp
-    | succ m ih =>
-      intro x
-      rw [Function.iterate_succ_apply, ih]
-      ext k
-      push_cast
-      congr 1
-      ring
-  refine measure_eq_zero_or_one_of_indep_preimage (F := windowSpace E) ?_ ?_ hA fun k ↦
+  -- the coordinates in `[-k, k]` generate σ-algebras that increase to the product σ-algebra
+  have hle : ∀ {k : ℕ} {i : ℤ}, i ∈ Finset.Icc (-(k : ℤ)) k →
+      MeasurableSpace.comap (fun x : ℤ → E ↦ x i) inferInstance ≤
+        MeasurableSpace.comap (centralWindow (E := E) k) inferInstance := fun {k i} hi ↦ by
+    have h : (fun x : ℤ → E ↦ x i) = (fun y ↦ y ⟨i, hi⟩) ∘ centralWindow k := rfl
+    rw [h, ← MeasurableSpace.comap_comp]
+    exact MeasurableSpace.comap_mono (measurable_pi_apply _).comap_le
+  refine measure_eq_zero_or_one_of_indep_preimage
+    (F := fun k ↦ MeasurableSpace.comap (centralWindow (E := E) k) inferInstance) ?_ ?_ hA fun k ↦
     ⟨_, hsh.iterate (2 * k + 1), hsh.quasiMeasurePreserving.preimage_iterate_ae_eq _ hinv, ?_⟩
   · intro k l hkl
-    refine biSup_mono fun i hi ↦ ?_
-    rw [Finset.mem_Icc] at hi ⊢
-    omega
-  · refine le_antisymm (iSup_le fun i ↦ ?_) (iSup_le fun k ↦ iSup₂_le fun i _ ↦ (hm i).comap_le)
-    exact le_iSup_of_le i.natAbs (le_iSup₂_of_le i (by rw [Finset.mem_Icc]; omega) le_rfl)
-  · intro B hB
-    have hBm : MeasurableSet B := by
-      refine (?_ : windowSpace E k ≤ _) _ hB
-      exact iSup₂_le fun i _ ↦ (hm i).comap_le
-    rw [windowSpace_eq_comap] at hB
-    obtain ⟨D, hD, rfl⟩ := hB
-    set J : Finset ℤ := (Finset.Icc (-(k : ℤ)) k).map (addRightEmbedding (2 * k + 1 : ℤ)) with hJ
-    have hdisj : Disjoint (Finset.Icc (-(k : ℤ)) k) J := by
-      rw [Finset.disjoint_left]
-      intro i hi hi'
-      simp only [hJ, Finset.mem_map, addRightEmbedding_apply, Finset.mem_Icc] at hi hi'
-      obtain ⟨j, hj, rfl⟩ := hi'
-      omega
-    have hind := h0.indepFun_finset _ J hdisj hm
-    -- the shifted window as a function of the coordinates in `J`
-    set g : (J → E) → (Finset.Icc (-(k : ℤ)) k → E) := fun y i ↦
-      y ⟨i + (2 * k + 1), Finset.mem_map.2 ⟨i, i.2, rfl⟩⟩ with hg
-    have hgm : Measurable g := Measurable.of_eval fun i ↦ measurable_pi_apply _
-    have h1 := hind.measure_inter_preimage_eq_mul D (g ⁻¹' D) hD (hgm hD)
-    have h2 : (fun (x : ℤ → E) k ↦ x (k + 1))^[2 * k + 1] ⁻¹'
-        ((fun (x : ℤ → E) (i : Finset.Icc (-(k : ℤ)) k) ↦ x i) ⁻¹' D) =
-        (fun (x : ℤ → E) (i : J) ↦ x i) ⁻¹' (g ⁻¹' D) := by
-      ext x
-      simp only [Set.mem_preimage, hiter, hg]
-      push_cast
-      rfl
-    have h3 := (hsh.iterate (2 * k + 1)).measure_preimage hBm.nullMeasurableSet
-    rw [h2] at h3 ⊢
-    rw [h1, h3]
+    refine (measurable_iff_comap_le.1 (@Measurable.of_eval _ _ _
+      (MeasurableSpace.comap (centralWindow (E := E) l) inferInstance) _ _ fun i ↦ ?_))
+    have hi := Finset.mem_Icc.1 i.2
+    exact measurable_iff_comap_le.2 (hle (Finset.mem_Icc.2 (by omega)))
+  · refine le_antisymm (iSup_le fun i ↦ ?_)
+      (iSup_le fun k ↦ (measurable_centralWindow k).comap_le)
+    exact le_iSup_of_le i.natAbs (hle (by rw [Finset.mem_Icc]; omega))
+  · rintro _ ⟨D, hD, rfl⟩
+    exact measure_inter_preimage_seqShift ν k hD hD
 
 end Iid
 

@@ -28,85 +28,15 @@ namespace InformationTheory
 
 variable {X E : Type*} [MeasurableSpace X] [MeasurableSpace E]
 
-/-- The coordinates of indices in `[-k, k]`. -/
-private def centralWindow (k : ℕ) (y : ℤ → E) : Finset.Icc (-(k : ℤ)) k → E := fun i ↦ y i
-
-private theorem measurable_centralWindow (k : ℕ) : Measurable (centralWindow (E := E) k) :=
-  Measurable.of_eval fun _ ↦ measurable_pi_apply _
-
-/-- The shift of a sequence. -/
-private def seqShift (y : ℤ → E) : ℤ → E := fun k ↦ y (k + 1)
-
-private theorem measurable_seqShift : Measurable (seqShift (E := E)) :=
-  Measurable.of_eval fun _ ↦ measurable_pi_apply _
-
-omit [MeasurableSpace E] in
-private theorem iterate_seqShift (m : ℕ) (y : ℤ → E) (k : ℤ) :
-    seqShift^[m] y k = y (k + m) := by
-  induction m generalizing k with
-  | zero => simp
-  | succ m ih =>
-    rw [Function.iterate_succ_apply', seqShift, ih]
-    congr 1
-    push_cast
-    ring
-
 variable (ν : Measure E) [IsProbabilityMeasure ν]
 
-private theorem measurePreserving_seqShift :
-    MeasurePreserving (seqShift (E := E)) (Measure.infinitePi fun _ : ℤ ↦ ν)
-      (Measure.infinitePi fun _ : ℤ ↦ ν) := by
-  have hm : ∀ i : ℤ, Measurable fun x : ℤ → E ↦ x i := fun i ↦ measurable_pi_apply i
-  have h0 : iIndepFun (fun (i : ℤ) (x : ℤ → E) ↦ x i) (Measure.infinitePi fun _ : ℤ ↦ ν) :=
-    iIndepFun_infinitePi (X := fun _ x ↦ x) fun _ ↦ measurable_id
-  have h1 : iIndepFun (fun (i : ℤ) (x : ℤ → E) ↦ x (i + 1)) (Measure.infinitePi fun _ : ℤ ↦ ν) :=
-    h0.precomp (g := fun i : ℤ ↦ i + 1) (add_left_injective 1)
-  refine ⟨measurable_seqShift, ?_⟩
-  change Measure.map (fun (x : ℤ → E) k ↦ x (k + 1)) _ = _
-  rw [(iIndepFun_iff_map_fun_eq_infinitePi_map fun i ↦ hm (i + 1)).1 h1]
-  congr 1
-  ext1 i
-  exact Measure.infinitePi_map_eval _ _
-
-/-- Events on the coordinates in `[-k, k]` are independent of the same coordinates shifted by
-`2k + 1`. -/
 private theorem real_inter_preimage_seqShift (k : ℕ) {D D' : Set (Finset.Icc (-(k : ℤ)) k → E)}
     (hD : MeasurableSet D) (hD' : MeasurableSet D') :
     (Measure.infinitePi fun _ : ℤ ↦ ν).real (centralWindow k ⁻¹' D ∩
       seqShift^[2 * k + 1] ⁻¹' (centralWindow k ⁻¹' D')) =
       (Measure.infinitePi fun _ : ℤ ↦ ν).real (centralWindow k ⁻¹' D) *
         (Measure.infinitePi fun _ : ℤ ↦ ν).real (centralWindow k ⁻¹' D') := by
-  set π := Measure.infinitePi fun _ : ℤ ↦ ν
-  have hm : ∀ i : ℤ, Measurable fun x : ℤ → E ↦ x i := fun i ↦ measurable_pi_apply i
-  have h0 : iIndepFun (fun (i : ℤ) (x : ℤ → E) ↦ x i) π :=
-    iIndepFun_infinitePi (X := fun _ x ↦ x) fun _ ↦ measurable_id
-  set J : Finset ℤ := (Finset.Icc (-(k : ℤ)) k).map (addRightEmbedding (2 * k + 1 : ℤ)) with hJ
-  have hdisj : Disjoint (Finset.Icc (-(k : ℤ)) k) J := by
-    rw [Finset.disjoint_left]
-    intro i hi hi'
-    simp only [hJ, Finset.mem_map, addRightEmbedding_apply, Finset.mem_Icc] at hi hi'
-    obtain ⟨j, hj, rfl⟩ := hi'
-    omega
-  have hind := h0.indepFun_finset _ J hdisj hm
-  -- the shifted window as a function of the coordinates in `J`
-  set g : (J → E) → (Finset.Icc (-(k : ℤ)) k → E) := fun y i ↦
-    y ⟨i + (2 * k + 1), Finset.mem_map.2 ⟨i, i.2, rfl⟩⟩ with hg
-  have hgm : Measurable g := Measurable.of_eval fun i ↦ measurable_pi_apply _
-  have h1 := hind.measure_inter_preimage_eq_mul D (g ⁻¹' D') hD (hgm hD')
-  have h2 : seqShift^[2 * k + 1] ⁻¹' (centralWindow k ⁻¹' D') =
-      (fun (x : ℤ → E) (i : J) ↦ x i) ⁻¹' (g ⁻¹' D') := by
-    ext x
-    have : centralWindow k (seqShift^[2 * k + 1] x) = g fun i : J ↦ x i := by
-      funext i
-      simp only [centralWindow, iterate_seqShift, hg]
-      push_cast
-      rfl
-    simp only [Set.mem_preimage, this]
-  have h3 := ((measurePreserving_seqShift ν).iterate (2 * k + 1)).measureReal_preimage
-    (measurable_centralWindow k hD').nullMeasurableSet
-  rw [h2] at h3 ⊢
-  rw [← h3, measureReal_def, measureReal_def, measureReal_def, ← ENNReal.toReal_mul]
-  exact congrArg ENNReal.toReal h1
+  simp only [measureReal_def, measure_inter_preimage_seqShift ν k hD hD', ENNReal.toReal_mul]
 
 private theorem real_prod_eq_integral (μ : Measure X) [IsProbabilityMeasure μ] {Y : Type*}
     [MeasurableSpace Y] (π : Measure Y) [IsProbabilityMeasure π] {A : Set (X × Y)}
