@@ -14,6 +14,7 @@ import all InformationTheory.Channels.CodingRandomCodebook
 import all InformationTheory.Channels.CodingRandomSource
 import all InformationTheory.Channels.CodingTransducer
 import all InformationTheory.Channels.CodingZeroEntropy
+import all InformationTheory.Channels.EquivocationLine
 import all InformationTheory.Channels.Fano
 import all InformationTheory.Channels.HiddenMarkov
 import all InformationTheory.Channels.HiddenMarkovAEP
@@ -30,6 +31,7 @@ import all InformationTheory.Channels.MemoryCodeTheorem
 import all InformationTheory.Channels.Memoryless
 import all InformationTheory.Channels.MemorylessProduct
 import all InformationTheory.Channels.MemorylessRandomCode
+import all InformationTheory.Channels.ShortBlocks
 import all InformationTheory.Channels.SourceChannel
 import all InformationTheory.Channels.StrongConverse
 import all InformationTheory.Channels.Windows
@@ -37,6 +39,7 @@ import all InformationTheory.Coding.BlockCode
 import all InformationTheory.Coding.EntropyMap
 import all InformationTheory.Coding.ShannonBlockCode
 import all InformationTheory.Coding.ShannonCode
+import all InformationTheory.Coding.ShortBlocks
 import all InformationTheory.Coding.Transducer
 import all InformationTheory.Coding.Transmitter
 import all InformationTheory.Coding.WordSums
@@ -210,6 +213,7 @@ meta def mainResults : List Name :=
    ``InformationTheory.ConstrainedChannel.BlockCode.exists_rate_ge,
    ``InformationTheory.ConstrainedChannel.BlockCode.exists_rate_ge_of_shannonCode,
    ``InformationTheory.ConstrainedChannel.BlockCode.rate_le,
+   ``InformationTheory.ConstrainedChannel.BlockCode.exists_pos_rate_le,
    ``InformationTheory.ConstrainedChannel.eventually_div_meanOutputDuration_le,
    ``InformationTheory.Transducer.exists_tendsto_outputEntropy,
    ``InformationTheory.MemoryCode.eventually_exists_errorFreqFrom_lt,
@@ -229,10 +233,13 @@ meta def mainResults : List Name :=
    ``InformationTheory.FiniteStateChannel.exists_correctionErrorFreq_lt,
    ``InformationTheory.FiniteStateChannel.le_correctionErrorFreq,
    ``InformationTheory.condEntropy_le_fano,
+   ``InformationTheory.MemoryCode.exists_pos_le_errorFreq,
    ``InformationTheory.MemorylessChannel.isCapacityFromAll_iff_isGreatest,
    ``InformationTheory.MemorylessChannel.isGreatest_iff_kkt,
    ``InformationTheory.MemorylessChannel.isGreatest_of_symmetric,
    ``InformationTheory.MemorylessChannel.isGreatest_of_groups,
+   ``InformationTheory.MemorylessChannel.equivocationPoints_inter_line,
+   ``InformationTheory.MemorylessChannel.finite_equivocationPoints_inter_line_iff,
    ``InformationTheory.MemorylessChannel.tendsto_log_maxReliableSignals,
    ``InformationTheory.MemorylessChannel.tendsto_randomCodebook_errorProb,
    ``InformationTheory.exists_codewords_of_testSet,
