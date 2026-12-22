@@ -21,6 +21,8 @@ the window kernel, to which the law of large numbers applies.
 * `HMMKernel.window_emitTo`: the window kernel emits the windows of the letters of `K`.
 * `HMMKernel.window_stateMatrix_pow`: after `k` steps the window is the last `k` letters,
   whatever it was.
+* `HMMKernel.window_eq_of_isStationary`: the stationary law of the window kernel.
+* `HMMKernel.window_mean`: the stationary mean of a function of the windows.
 -/
 
 @[expose] public section
@@ -127,7 +129,8 @@ theorem window_emitTo (v : V) (u : List.Vector L k) (Ws : List (List.Vector L k 
   induction Ws generalizing v u with
   | nil =>
     simp only [emitTo, List.map_nil, windowsFrom, shiftAll, true_and, Prod.mk.injEq]
-    by_cases h1 : v = v' <;> by_cases h2 : u = u' <;> simp [h1, h2] <;> exact fun h ↦ h2 h.symm
+    by_cases h1 : v = v' <;> by_cases h2 : u = u' <;> simp [h1, h2]
+    exact fun h ↦ h2 h.symm
   | cons W Ws ih =>
     obtain ⟨u'', l⟩ := W
     rw [emitTo, Fintype.sum_prod_type]
@@ -172,6 +175,7 @@ window `u₀`. -/
 def windowInit (ν : V → ℝ) (u₀ : List.Vector L k) : V × List.Vector L k → ℝ :=
   fun z ↦ if z.2 = u₀ then ν z.1 else 0
 
+omit [DecidableEq V] in
 theorem windowInit_isProb {ν : V → ℝ} (hν : (∀ v, 0 ≤ ν v) ∧ ∑ v, ν v = 1)
     (u₀ : List.Vector L k) :
     (∀ z, 0 ≤ windowInit k ν u₀ z) ∧ ∑ z, windowInit k ν u₀ z = 1 := by
@@ -251,6 +255,7 @@ theorem window_stateMatrix_pow (v : V) (u : List.Vector L k) (v' : V) (u' : List
     funext i
     simp
 
+omit [DecidableEq V] in
 theorem window_stateMatrix_apply (v : V) (u : List.Vector L k) (v' : V) (u' : List.Vector L k) :
     (K.window k).stateMatrix (v, u) (v', u') =
       ∑ l, if u' = shiftIn u l then K.prob v l v' else 0 := by
@@ -258,6 +263,7 @@ theorem window_stateMatrix_apply (v : V) (u : List.Vector L k) (v' : V) (u' : Li
   rw [sum_eq_single u (fun u'' _ hu ↦ sum_eq_zero fun l _ ↦ by simp [window, hu]) (by simp)]
   refine sum_congr rfl fun l _ ↦ ?_
   simp [window]
+omit [DecidableEq V] in
 
 theorem sum_window_stateMatrix (v : V) (u : List.Vector L k) (v' : V) :
     ∑ u', (K.window k).stateMatrix (v, u) (v', u') = K.stateMatrix v v' := by
@@ -327,6 +333,7 @@ theorem window_eq_of_isStationary {ν₀ π : V → ℝ}
   simp only [Matrix.vecMul, dotProduct, Fintype.sum_prod_type, window_stateMatrix_pow, ← sum_mul]
   rw [← hπ]
 
+omit [DecidableEq V] in
 theorem window_nextMean (f : List.Vector L k × L → ℝ) (v : V) (u : List.Vector L k) :
     (K.window k).nextMean f (v, u) = ∑ l, (∑ v'', K.prob v l v'') * f (u, l) := by
   simp only [nextMean, Fintype.sum_prod_type]

@@ -1,6 +1,7 @@
 module
 
 public import InformationTheory.Channels.MemoryCode
+public import InformationTheory.Channels.Memoryless
 public import InformationTheory.Channels.SourceChannel
 
 /-! # The converse for codes with a finite memory
@@ -11,15 +12,20 @@ of inputs of the channel, as for every transducer (Shannon 1948, p. 400): its st
 block. The rate of transmission of this source is at most the capacity `C`. The equivocation of the
 message is its entropy less this rate, so that it is at least `r H - C` per unit of time, in the
 limit of long messages: "there is no method of encoding which gives an equivocation less than
-`H - C`" (Shannon 1948, p. 411).
+`H - C`" (Shannon 1948, p. 411). For the transducers that do not send blocks of a fixed length, see
+`Transducer.le_liminf_equivocation`.
 
 The source of the inputs is read off the joint kernel of the code, of the source and of a noiseless
 channel: the signal received through it is the signal sent.
 
+Over a memoryless channel the equivocation is at least `r H - C` per unit of time for every number
+of blocks, with no limit, since `N` uses of the channel carry at most `N C`.
+
 ## Main results
 
 * `MemoryCode.equivocationFrom_le_log_card`
-* `MemoryCode.le_liminf_equivocationFrom`
+* `MemoryCode.le_liminf_equivocationFrom`: the converse for every channel, for long messages.
+* `MemoryCode.le_equivocation_of_memoryless`: the converse for a memoryless channel.
 -/
 
 @[expose] public section
@@ -223,6 +229,87 @@ theorem le_liminf_equivocationFrom {ρ : Q → ℝ} (hρ : (∀ α, 0 ≤ ρ α)
           mul_le_mul_of_nonneg_right hrk (by linarith)
       _ = C + ε := one_mul _
   linarith
+
+/-- **The converse for a memoryless channel.** For a memoryless channel of capacity `C` and a source
+of entropy `H` per letter with stationary law `μ`, producing `r > 0` letters per symbol, every code
+with a memory from `k` letters to `n ≥ 1` symbols with `r n ≤ k` has an equivocation per unit of
+time at least `r H - C`, over any number `b ≥ 1` of blocks: `b n` uses of the channel carry at most
+`b n C`, whatever the law of the inputs. The states of the memory need not be finite in number. -/
+theorem le_equivocation_of_memoryless {M S E A X Y : Type*} [Fintype S] [Fintype E] [Fintype A]
+    [Fintype X] [Fintype Y] [DecidableEq S] [DecidableEq A] (F : FiniteStateSource S E A)
+    (ch : MemorylessChannel X Y) {C : ℝ}
+    (hC : ch.toFiniteStateChannel.IsCapacityFrom (fun _ ↦ 1) C) {μ : S → ℝ}
+    (hμ : MarkovChain.IsStationary F.stateMatrix μ) {H : ℝ}
+    (hH : Tendsto (F.blockEntropy μ) atTop (𝓝 H)) {r : ℝ} (hr : 0 < r) {k n : ℕ}
+    (c : MemoryCode M A X Y k n) (hkn : r * n ≤ k) (hn : 0 < n) {b : ℕ} (hb : 0 < b) :
+    r * H - C ≤ r * c.equivocation ch.toFiniteStateChannel F μ () b := by
+  classical
+  have hn' : (0 : ℝ) < n := by exact_mod_cast hn
+  have hk' : (0 : ℝ) < k := lt_of_lt_of_le (mul_pos hr hn') hkn
+  have hb' : (0 : ℝ) < b := by exact_mod_cast hb
+  have hlaw := fun N ↦ F.hmmKernel.law_isProb (μ := μ) ⟨hμ.1, hμ.2.1⟩ N
+  simp_rw [← F.letterLaw_eq_law] at hlaw
+  -- the inputs are not empty, so the channel has a capacity attained by a law of its input
+  have : Nonempty A := by
+    by_contra hA
+    rw [not_nonempty_iff] at hA
+    have := (hlaw 1).2
+    simp at this
+  have : Nonempty X := ⟨c.enc c.start (fun _ ↦ Classical.arbitrary A) ⟨0, hn⟩⟩
+  have hgr := (ch.isCapacityFrom_iff_isGreatest).1 hC
+  obtain ⟨P₀, hP₀, hP₁, hP₀C⟩ := hgr.1
+  have hC0 : 0 ≤ C := by
+    rw [hP₀C, MemorylessChannel.mutualInfoOf]
+    refine mutualInfo_nonneg ⟨fun ij ↦ mul_nonneg (hP₀ _) (ch.prob_nonneg _ _), ?_⟩
+    simp [MemorylessChannel.jointOf, Fintype.sum_prod_type, ← mul_sum, ch.sum_prob, hP₁]
+  -- the equivocation is the entropy of the message less the rate of transmission of the inputs
+  set P : (Fin b → Fin k → A) → ℝ := fun w ↦ F.letterLaw μ (flattenBlocks w) with hP
+  have hPp : (∀ w, 0 ≤ P w) ∧ ∑ w, P w = 1 :=
+    ⟨fun w ↦ (hlaw _).1 _, by
+      rw [hP, sum_comp_flattenBlocks (fun x ↦ F.letterLaw μ x)]; exact (hlaw _).2⟩
+  set K : (Fin (b * n) → X) → (Fin b → Fin n → Y) → ℝ := fun x y ↦ ch.blockProb x (flattenBlocks y)
+    with hK
+  have hK0 : ∀ x y, 0 ≤ K x y := fun x y ↦ (ch.blockChannel (b * n)).prob_nonneg x _
+  have hK1 : ∀ x, ∑ y, K x y = 1 := fun x ↦ by
+    rw [hK, sum_comp_flattenBlocks (fun y ↦ ch.blockProb x y)]
+    exact (ch.blockChannel (b * n)).sum_prob x
+  set φ : (Fin b → Fin k → A) → Fin (b * n) → X := fun w ↦ flattenBlocks (c.signals w)
+  have hmsg : c.messageLaw ch.toFiniteStateChannel F μ () b =
+      fun wy ↦ P wy.1 * K (φ wy.1) wy.2 := by
+    funext wy
+    simp only [messageLaw, MemorylessChannel.blockProb_toFiniteStateChannel, hP, hK, φ]
+  have hswap := condEntropy_swap_channel hPp φ hK0 hK1
+  set Px : (Fin (b * n) → X) → ℝ := fun x ↦ ∑ w with φ w = x, P w with hPx
+  have hPx0 : ∀ x, 0 ≤ Px x := fun x ↦ sum_nonneg fun w _ ↦ hPp.1 w
+  have hPx1 : ∑ x, Px x = 1 := by
+    rw [hPx, sum_fiberwise univ φ P]
+    exact hPp.2
+  have hI : mutualInfo (fun xy : (Fin (b * n) → X) × (Fin b → Fin n → Y) ↦ Px xy.1 * K xy.1 xy.2) ≤
+      (b * n : ℕ) * C := by
+    have h1 := mutualInfo_comp_equiv_snd (flattenEquiv Y b n)
+      (q := (ch.blockChannel (b * n)).jointOf Px)
+      fun xy ↦ mul_nonneg (hPx0 _) ((ch.blockChannel (b * n)).prob_nonneg _ _)
+    have h2 : (fun xy : (Fin (b * n) → X) × (Fin b → Fin n → Y) ↦ Px xy.1 * K xy.1 xy.2) =
+        fun xy ↦ (ch.blockChannel (b * n)).jointOf Px (xy.1, flattenEquiv Y b n xy.2) := by
+      funext xy
+      simp only [hK, MemorylessChannel.jointOf, flattenEquiv_apply]
+      rfl
+    rw [h2, h1]
+    obtain ⟨hgr', -⟩ := ch.isGreatest_blockChannel ⟨hP₀, hP₁⟩ hgr hP₀C.symm (b * n)
+    exact hgr'.2 ⟨Px, hPx0, hPx1, rfl⟩
+  have hH' : ((b * k : ℕ) : ℝ) * H ≤ entropy P := by
+    rw [hP, entropy_comp_flattenBlocks (fun x ↦ F.letterLaw μ x)]
+    exact F.mul_le_entropy_letterLaw hμ hH (b * k)
+  have hcond : (b * k : ℝ) * H - (b * n : ℝ) * C ≤
+      condEntropy (swapDist (c.messageLaw ch.toFiniteStateChannel F μ () b)) := by
+    rw [hmsg, hswap]
+    push_cast at hI hH'
+    linarith
+  rw [equivocation, mul_div_assoc', le_div_iff₀ (by positivity)]
+  have hrn : r * (b * n : ℝ) * C ≤ (b * k : ℝ) * C := by
+    have : r * (b * n : ℝ) ≤ b * k := by nlinarith
+    exact mul_le_mul_of_nonneg_right this hC0
+  nlinarith
 
 end MemoryCode
 

@@ -27,15 +27,28 @@ not among the reasonable causes of its output, plus `|A| β` (`sum_codebook_mul_
 some codebook is as good as the average, for finitely many channels and laws of the messages at
 once (`exists_codebook_fanError_le`).
 
+Shannon associates the messages with the inputs of a high probability group, all counted alike. The
+probability `ζ` that an input is not among the causes of its output is small on average over the
+inputs, and not for each of them. By Markov's inequality the inputs for which it exceeds `√ζ` have a
+total probability at most `√ζ` (`sub_sqrt_le_sum_group`). The group leaves them out, and keeps a
+probability of at least `1/2`. If its members have probabilities at most `a`, it has at least
+`1 / (2 a)` of them, so that a fan of `M` causes has a probability at most `2 a M` among its equally
+likely members (`exists_codebook_groupError_le`).
+
 ## Main definitions
 
 * `InformationTheory.fanDecoder F A τ w₀ c`
+* `InformationTheory.uniformLaw G`: the members of `G` are equally likely.
 
 ## Main results
 
-* `InformationTheory.sum_prod_law_mul_avoid`
+* `InformationTheory.sum_prod_law_mul_avoid`, `InformationTheory.one_sub_le_prod_one_sub`: Shannon's
+  product and its bound.
 * `InformationTheory.sum_codebook_mul_fanError_le`
 * `InformationTheory.exists_codebook_fanError_le`
+* `InformationTheory.sub_sqrt_le_sum_group`, `InformationTheory.exists_codebook_groupError_le`: the
+  codebooks with inputs in a group of high probability.
+* `InformationTheory.sum_prod_uniformLaw_mul`: the average over these codebooks.
 * `InformationTheory.codeError_le_of_decoder`
 -/
 
@@ -292,6 +305,157 @@ theorem exists_codebook_fanError_le {I Z : Type*} [Fintype I] [DecidableEq I] [F
     fun z ↦ (single_le_sum (f := fun z ↦ e z c) (fun z _ ↦ he₀ z c) (mem_univ z)).trans hcT⟩
 
 end Average
+
+section Group
+
+/-- The uniform law on a finite set. -/
+noncomputable def uniformLaw {Z : Type*} [DecidableEq Z] (𝓡 : Finset Z) (z : Z) : ℝ :=
+  if z ∈ 𝓡 then (#𝓡 : ℝ)⁻¹ else 0
+
+theorem uniformLaw_nonneg {Z : Type*} [DecidableEq Z] (𝓡 : Finset Z) (z : Z) :
+    0 ≤ uniformLaw 𝓡 z := by
+  rw [uniformLaw]
+  split_ifs <;> positivity
+
+theorem uniformLaw_isProb {Z : Type*} [Fintype Z] [DecidableEq Z] {𝓡 : Finset Z}
+    (h𝓡 : 𝓡.Nonempty) : (∀ z, 0 ≤ uniformLaw 𝓡 z) ∧ ∑ z, uniformLaw 𝓡 z = 1 := by
+  have h : (#𝓡 : ℝ) ≠ 0 := by exact_mod_cast h𝓡.card_pos.ne'
+  exact ⟨uniformLaw_nonneg 𝓡, by simp [uniformLaw, sum_ite_mem, h]⟩
+
+theorem uniformLaw_pos {Z : Type*} [DecidableEq Z] {𝓡 : Finset Z} {z : Z} :
+    0 < uniformLaw 𝓡 z ↔ z ∈ 𝓡 := by
+  rw [uniformLaw]
+  split_ifs with h
+  · have : 0 < #𝓡 := card_pos.2 ⟨z, h⟩
+    exact ⟨fun _ ↦ h, fun _ ↦ by positivity⟩
+  · exact ⟨fun h0 ↦ absurd h0 (lt_irrefl _), fun h0 ↦ absurd h0 h⟩
+
+/-- Among equally likely members of a set `G` of probability at least `1/2` for a law of values at
+most `a` on `G`, a set of at most `M` points has a probability at most `2 a M`. -/
+theorem sum_uniformLaw_le [DecidableEq U] {p : U → ℝ} {G F : Finset U} {a M : ℝ}
+    (hG : 1 / 2 ≤ ∑ u ∈ G, p u) (ha : ∀ u ∈ G, p u ≤ a) (hF : #F ≤ M) :
+    ∑ u ∈ F, uniformLaw G u ≤ 2 * a * M := by
+  have h1 : 1 / 2 ≤ #G * a := hG.trans ((sum_le_sum ha).trans_eq (by simp))
+  have hc : (0 : ℝ) < #G := by
+    rcases (Nat.cast_nonneg (α := ℝ) #G).eq_or_lt with h | h
+    · rw [← h] at h1; norm_num at h1
+    · exact h
+  have h2 : (#G : ℝ)⁻¹ ≤ 2 * a := by
+    rw [inv_le_iff_one_le_mul₀ hc]; linarith
+  have h2a : 0 ≤ 2 * a := (inv_nonneg.2 hc.le).trans h2
+  calc _ ≤ ∑ _u ∈ F, 2 * a := sum_le_sum fun u _ ↦ by
+        rw [uniformLaw]
+        split_ifs
+        exacts [h2, h2a]
+    _ = #F * (2 * a) := by rw [sum_const, nsmul_eq_mul]
+    _ ≤ M * (2 * a) := mul_le_mul_of_nonneg_right hF h2a
+    _ = _ := by ring
+
+open Classical in
+/-- **The inputs whose output is likely to be outside its fan are few.** The input `u` has the
+probability `p u`, and `bad u` is the probability of an unwanted event given `u`, whose total
+probability is at most `ζ`. A set `T` of inputs loses a probability of at most `√ζ` when the inputs
+with `bad u > √ζ`, and those of probability zero, are left out. -/
+theorem sub_sqrt_le_sum_group [Fintype U] {p bad : U → ℝ} (hp₀ : ∀ u, 0 ≤ p u)
+    (hb₀ : ∀ u, 0 ≤ bad u) {ζ : ℝ} (hζ : ∑ u, p u * bad u ≤ ζ) (T : Finset U) :
+    ∑ u ∈ T, p u - √ζ ≤ ∑ u ∈ T with 0 < p u ∧ bad u ≤ √ζ, p u := by
+  rw [← sum_filter_add_sum_filter_not T (fun u ↦ 0 < p u ∧ bad u ≤ √ζ) p]
+  suffices h : ∑ u ∈ T with ¬(0 < p u ∧ bad u ≤ √ζ), p u ≤ √ζ by linarith
+  have hpb : ∀ u, 0 ≤ p u * bad u := fun u ↦ mul_nonneg (hp₀ u) (hb₀ u)
+  have hζ0 : 0 ≤ ζ := (sum_nonneg fun u _ ↦ hpb u).trans hζ
+  have hlt : ∀ u, ¬(0 < p u ∧ bad u ≤ √ζ) → p u = 0 ∨ √ζ < bad u := fun u hu ↦ by
+    rcases (hp₀ u).eq_or_lt with h | h
+    · exact .inl h.symm
+    · exact .inr (not_le.1 fun h' ↦ hu ⟨h, h'⟩)
+  rcases (Real.sqrt_nonneg ζ).eq_or_lt with hs | hs
+  · -- no input of positive probability is left out
+    refine (sum_eq_zero fun u hu ↦ ?_).trans_le (Real.sqrt_nonneg ζ)
+    rcases hlt u (mem_filter.1 hu).2 with h | h
+    · exact h
+    · have h0 : ζ = 0 := (Real.sqrt_eq_zero hζ0).1 hs.symm
+      have h1 : p u * bad u = 0 := (sum_eq_zero_iff_of_nonneg fun u _ ↦ hpb u).1
+        (le_antisymm (hζ.trans h0.le) (sum_nonneg fun u _ ↦ hpb u)) u (mem_univ u)
+      exact (mul_eq_zero.1 h1).resolve_right (hs.trans_lt h).ne'
+  · refine le_of_mul_le_mul_left ?_ hs
+    rw [Real.mul_self_sqrt hζ0, mul_sum]
+    refine (sum_le_sum fun u hu ↦ ?_).trans ((sum_le_sum_of_subset_of_nonneg (subset_univ _)
+      fun u _ _ ↦ hpb u).trans hζ)
+    rcases hlt u (mem_filter.1 hu).2 with h | h
+    · simp [h]
+    · rw [mul_comm]
+      exact mul_le_mul_of_nonneg_left h.le (hp₀ u)
+
+/-- The average of `f` over the codebooks with inputs chosen independently, equally likely in `G`,
+is its average over the codebooks with inputs in `G`, all counted alike. -/
+theorem sum_prod_uniformLaw_mul [Fintype ι] [DecidableEq ι] [Fintype U] [DecidableEq U]
+    (G : Finset U) (f : (ι → U) → ℝ) :
+    ∑ c : ι → U, (∏ j, uniformLaw G (c j)) * f c =
+      (∑ c ∈ Fintype.piFinset fun _ : ι ↦ G, f c) / #(Fintype.piFinset fun _ : ι ↦ G) := by
+  have h : ∀ c : ι → U, (∏ j, uniformLaw G (c j)) * f c =
+      if c ∈ Fintype.piFinset fun _ : ι ↦ G then
+        f c / #(Fintype.piFinset fun _ : ι ↦ G) else 0 := fun c ↦ by
+    split_ifs with hc
+    · rw [prod_congr rfl fun j _ ↦ show uniformLaw G (c j) = (#G : ℝ)⁻¹ from
+        ite_eq_left (Fintype.mem_piFinset.1 hc j), Fintype.card_piFinset]
+      simp [div_eq_inv_mul]
+    · obtain ⟨j, hj⟩ : ∃ j, c j ∉ G := by
+        by_contra! h
+        exact hc (Fintype.mem_piFinset.2 h)
+      rw [prod_eq_zero (mem_univ j) (ite_eq_right hj), zero_mul]
+  simp only [h]
+  rw [sum_ite_mem, univ_inter, sum_div]
+
+variable [Fintype U] [Fintype V] [DecidableEq W]
+
+open Classical in
+/-- **A codebook with inputs in groups of high probability.** The situations `z` are those of
+`exists_codebook_fanError_le`, and `p i` is a law of the inputs. The set `T i` of high probability
+inputs has probability at least `1/2 + √ζ`, each of its members at most `a`; every fan has at most
+`M` causes; and `ζ` bounds the probability, under each `p i`, of the inputs outside the fan of their
+output, summed over the situations. The group of `i` is `T i` without the inputs for which this
+event has a probability above `√ζ` given the input. With inputs chosen equally likely in the groups,
+some codebook `c`, whose inputs all have a positive probability, and some receiver `g` have, in
+every situation at once, a probability of error at most the sum over the situations of: the
+probability of a message outside `B`, `√ζ`, and `|I| |B| 2 a M`. -/
+theorem exists_codebook_groupError_le {I Z : Type*} [Fintype I] [DecidableEq I] [Fintype Z]
+    [Fintype W] [Nonempty W] {p : I → U → ℝ} (hp₀ : ∀ i u, 0 ≤ p i u) (F : V → Finset U)
+    (B : Finset W) (σ : Z → I) {q : Z → W → ℝ} (hq₀ : ∀ z w, 0 ≤ q z w)
+    (hq : ∀ z, ∑ w, q z w = 1) {K : Z → U → V → ℝ} (hK₀ : ∀ z u y, 0 ≤ K z u y)
+    (hK : ∀ z u, ∑ y, K z u y = 1) (T : I → Finset U) {a M ζ : ℝ} (hTa : ∀ i, ∀ u ∈ T i, p i u ≤ a)
+    (hF : ∀ y, #(F y) ≤ M)
+    (hζ : ∀ i, ∑ u, p i u * ∑ z with σ z = i, ∑ y with u ∉ F y, K z u y ≤ ζ)
+    (hT : ∀ i, 1 / 2 + √ζ ≤ ∑ u ∈ T i, p i u) :
+    ∃ (c : I × W → U) (g : V → W), (∀ j, c j ∈ T j.1 ∧ 0 < p j.1 (c j)) ∧
+      ∀ z, ∑ w, q z w * ∑ y, K z (c (σ z, w)) y * (if g y = w then 0 else 1) ≤
+        ∑ z, (∑ w with w ∉ B, q z w + √ζ + Fintype.card I * #B * (2 * a * M)) := by
+  set bad : I → U → ℝ := fun i u ↦ ∑ z with σ z = i, ∑ y with u ∉ F y, K z u y with hbad
+  have hb₀ : ∀ i u, 0 ≤ bad i u := fun i u ↦
+    sum_nonneg fun z _ ↦ sum_nonneg fun y _ ↦ hK₀ _ _ _
+  set G : I → Finset U := fun i ↦ (T i).filter fun u ↦ 0 < p i u ∧ bad i u ≤ √ζ with hG
+  have hG1 : ∀ i, 1 / 2 ≤ ∑ u ∈ G i, p i u := fun i ↦ by
+    have := sub_sqrt_le_sum_group (hp₀ i) (hb₀ i) (hζ i) (T i)
+    linarith [hT i]
+  have hGne : ∀ i, (G i).Nonempty := fun i ↦ by
+    by_contra h
+    have := hG1 i
+    rw [not_nonempty_iff_eq_empty.1 h, sum_empty] at this
+    norm_num at this
+  have hp' := fun i ↦ uniformLaw_isProb (hGne i)
+  obtain ⟨c, g, hc, hcg⟩ := exists_codebook_fanError_le (fun i ↦ (hp' i).1) (fun i ↦ (hp' i).2) F
+    (fun i y ↦ sum_uniformLaw_le (hG1 i) (fun u hu ↦ hTa i u (mem_filter.1 hu).1) (hF y))
+    B σ hq₀ hq hK₀ hK
+  have hcG : ∀ j, c j ∈ G j.1 := fun j ↦ uniformLaw_pos.1 (hc j)
+  refine ⟨c, g, fun j ↦ ⟨(mem_filter.1 (hcG j)).1, (mem_filter.1 (hcG j)).2.1⟩, fun z ↦
+    (hcg z).trans (sum_le_sum fun z _ ↦ add_le_add (add_le_add le_rfl ?_) le_rfl)⟩
+  calc _ ≤ ∑ u, uniformLaw (G (σ z)) u * √ζ := sum_le_sum fun u _ ↦ by
+        by_cases hu : u ∈ G (σ z)
+        · refine mul_le_mul_of_nonneg_left (le_trans ?_ (mem_filter.1 hu).2.2) ((hp' _).1 u)
+          exact single_le_sum (f := fun z ↦ ∑ y with u ∉ F y, K z u y)
+            (fun z _ ↦ sum_nonneg fun y _ ↦ hK₀ _ _ _) (mem_filter.2 ⟨mem_univ z, rfl⟩)
+        · rw [uniformLaw, ite_eq_right hu, zero_mul, zero_mul]
+    _ = √ζ := by rw [← sum_mul, (hp' _).2, one_mul]
+
+end Group
 
 /-- The receiver that selects the most probable cause errs at most as often as any other receiver,
 the messages being equally probable. -/

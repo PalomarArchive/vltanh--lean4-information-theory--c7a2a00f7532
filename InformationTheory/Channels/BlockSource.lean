@@ -87,6 +87,7 @@ namespace HMMKernel
 
 variable {V L : Type*} [Fintype V] [Fintype L] [DecidableEq V] [DecidableEq L]
 
+omit [DecidableEq V] [DecidableEq L] in
 theorem ext_prob {K K' : HMMKernel V L} (h : K.prob = K'.prob) : K = K' := by
   cases K
   cases K'
@@ -161,6 +162,7 @@ from the law `μ` of the state of `M`, at the place `0`. -/
 noncomputable def unblockInit (μ : V → ℝ) : V × (Fin (n + 1) → L) × Fin (n + 1) → ℝ :=
   fun z ↦ if z.2.2 = 0 then ∑ s₀, μ s₀ * M.prob s₀ z.2.1 z.1 else 0
 
+omit [DecidableEq V] [DecidableEq L] in
 theorem unblockInit_isProb {μ : V → ℝ} (hμ : (∀ v, 0 ≤ μ v) ∧ ∑ v, μ v = 1) :
     (∀ z, 0 ≤ M.unblockInit μ z) ∧ ∑ z, M.unblockInit μ z = 1 := by
   refine ⟨fun z ↦ ?_, ?_⟩

@@ -6,17 +6,17 @@ public import InformationTheory.Sources.TypicalSet
 /-! # The asymptotic equipartition property for a hidden Markov kernel
 
 Let the chain of a hidden Markov kernel `K`, started with the law `ν₀`, have one reachable closed
-class, with stationary law `π`, and let `H` be the entropy per letter from `π`. Then the sequences of
-`N` letters are equipartitioned at `H` (Shannon 1948, Theorem 3; McMillan 1953): for every `δ > 0`,
-the probability of the sequences `w` with `|log (p w)⁻¹ / N - H| ≥ δ` tends to zero.
+class, with stationary law `π`, and let `H` be the entropy per letter from `π`. Then the sequences
+of `N` letters are equipartitioned at `H` (Shannon 1948, Theorem 3; McMillan 1953): for every
+`δ > 0`, the probability of the sequences `w` with `|log (p w)⁻¹ / N - H| ≥ δ` tends to zero.
 
 The probability of a long sequence is compared with the product, along the sequence, of the
 conditional laws of each letter given the `k` letters before it, from `π`, mixed with the uniform
 law: the product is a probability, so by Markov's inequality it is rarely much larger than the
-probability of the sequence; and its logarithm is a sum over the windows of `k + 1` letters, to which
-the law of large numbers applies, with the mean `F_{k+1} = H(k + 1 letters) - H(k letters)`, which
-tends to `H`. This bounds `log (p w)⁻¹ / N` from above. The bound from below follows, since the mean
-of `log (p w)⁻¹ / N` tends to `H` and its tail above any level has a small contribution.
+probability of the sequence; and its logarithm is a sum over the windows of `k + 1` letters, to
+which the law of large numbers applies, with the mean `F_{k+1} = H(k + 1 letters) - H(k letters)`,
+which tends to `H`. This bounds `log (p w)⁻¹ / N` from above. The bound from below follows, since
+the mean of `log (p w)⁻¹ / N` tends to `H` and its tail above any level has a small contribution.
 
 ## Main definitions
 
@@ -25,6 +25,7 @@ of `log (p w)⁻¹ / N` tends to `H` and its tail above any level has a small co
 ## Main results
 
 * `HMMKernel.sum_chainProb`: the product of the conditional laws is a probability.
+* `HMMKernel.mean_neg_log_smoothCond_le`: the mean of its logarithm.
 * `HMMKernel.tendsto_sum_law_upper`, `HMMKernel.tendsto_sum_law_lower`: the two tails.
 * `HMMKernel.isEquipartitioned_law`: the asymptotic equipartition property.
 * `HMMKernel.exists_isEquipartitioned_law`, `HMMKernel.exists_isEquipartitioned_law_map`: the
@@ -40,7 +41,7 @@ namespace InformationTheory
 
 namespace HMMKernel
 
-variable {V L : Type*} [Fintype V] [Fintype L] [DecidableEq V] [DecidableEq L] (K : HMMKernel V L)
+variable {V L : Type*} [Fintype V] [Fintype L] (K : HMMKernel V L)
 
 section Smoothing
 
@@ -90,7 +91,7 @@ theorem smoothCond_pos (hπ : ∀ v, 0 ≤ π v) (hη : 0 < η) (hη1 : η ≤ 1
   lt_of_lt_of_le (div_pos hη (by exact_mod_cast Fintype.card_pos))
     (K.smoothCond_ge hπ hη1 u l)
 
-theorem sum_smoothCond (hη1 : η ≤ 1) (u : List.Vector L k) : ∑ l, K.smoothCond π η u l = 1 := by
+theorem sum_smoothCond (u : List.Vector L k) : ∑ l, K.smoothCond π η u l = 1 := by
   have hL : (0 : ℝ) < Fintype.card L := by exact_mod_cast Fintype.card_pos
   simp only [smoothCond]
   split_ifs with h
@@ -103,7 +104,7 @@ theorem sum_smoothCond (hη1 : η ≤ 1) (u : List.Vector L k) : ∑ l, K.smooth
 
 theorem smoothCond_le_one (hπ : ∀ v, 0 ≤ π v) (hη : 0 ≤ η) (hη1 : η ≤ 1) (u : List.Vector L k)
     (l : L) : K.smoothCond π η u l ≤ 1 := by
-  rw [← K.sum_smoothCond hη1 u]
+  rw [← K.sum_smoothCond (η := η) u]
   exact single_le_sum (fun l _ ↦ le_trans (div_nonneg hη (Nat.cast_nonneg _))
     (K.smoothCond_ge hπ hη1 u l)) (mem_univ l)
 
@@ -133,7 +134,7 @@ theorem chainProb_ofFn {N : ℕ} (u : List.Vector L k) (w : Fin N → L) :
 variable [Nonempty L]
 
 /-- **The product of the conditional laws is a probability.** -/
-theorem sum_chainProb (hη1 : η ≤ 1) (u : List.Vector L k) (N : ℕ) :
+theorem sum_chainProb (u : List.Vector L k) (N : ℕ) :
     ∑ w : Fin N → L, K.chainProb π η u (List.ofFn w) = 1 := by
   induction N generalizing u with
   | zero => simp [chainProb, windowsFrom]
@@ -142,7 +143,7 @@ theorem sum_chainProb (hη1 : η ≤ 1) (u : List.Vector L k) (N : ℕ) :
     have h : ∀ (l : L) (w : Fin N → L), List.ofFn (Fin.cons l w : Fin (N + 1) → L) =
         l :: List.ofFn w := fun l w ↦ by simp [List.ofFn_succ]
     simp only [h, chainProb_cons, ← mul_sum, ih, mul_one]
-    exact K.sum_smoothCond hη1 u
+    exact K.sum_smoothCond u
 
 theorem chainProb_pos (hπ : ∀ v, 0 ≤ π v) (hη : 0 < η) (hη1 : η ≤ 1) (u : List.Vector L k)
     (w : List L) : 0 < K.chainProb π η u w := by
@@ -158,7 +159,7 @@ section Mean
 
 variable {π : V → ℝ} {η : ℝ} {k : ℕ}
 
-omit [Fintype V] [DecidableEq V] [DecidableEq L] in
+omit [Fintype V] in
 theorem sum_vector_toList {M : Type*} [AddCommMonoid M] (k : ℕ) (F : List L → M) :
     ∑ u : List.Vector L k, F u.toList = ∑ w : Fin k → L, F (List.ofFn w) := by
   rw [← (Equiv.vectorEquivFin L k).symm.sum_comp]
@@ -168,8 +169,6 @@ theorem sum_vector_toList {M : Type*} [AddCommMonoid M] (k : ℕ) (F : List L �
 
 theorem law_eq_wordProb (N : ℕ) (w : Fin N → L) : K.law π N w = K.wordProb π (List.ofFn w) :=
   rfl
-
-variable [Nonempty L]
 
 /-- **The mean of the logarithm of the smoothed conditional law.** From a stationary law `π`, the
 mean of `-log` of the smoothed conditional law of a letter given the `k` letters before it is at
@@ -195,7 +194,7 @@ theorem mean_neg_log_smoothCond_le (hπ : MarkovChain.IsStationary K.stateMatrix
     · have hb0 : 0 < b := lt_of_lt_of_le h0 (K.wordProb_append_le hπ0 _ _)
       have hL : (0 : ℝ) ≤ η / Fintype.card L := div_nonneg hη.le (Nat.cast_nonneg _)
       have hq : (1 - η) * (a / b) ≤ K.smoothCond π η u l := by
-        simp only [smoothCond, ← hb, if_pos hb0, ← ha]
+        simp only [smoothCond, ← hb, ite_eq_left hb0, ← ha]
         linarith
       have h1η : 0 < 1 - η := by linarith
       have hpos : 0 < (1 - η) * (a / b) := mul_pos h1η (div_pos h0 hb0)
@@ -234,7 +233,7 @@ end Mean
 
 section Tails
 
-variable {ν₀ π : V → ℝ} [Nonempty L]
+variable [DecidableEq V] [DecidableEq L] {ν₀ π : V → ℝ} [Nonempty L]
 
 /-- **The upper tail.** The probability of the sequences `w` of `N` letters with
 `log (p w)⁻¹ ≥ N (H + δ)` tends to zero. -/
@@ -299,7 +298,7 @@ theorem tendsto_sum_law_upper (hν₀ : (∀ v, 0 ≤ ν₀ v) ∧ ∑ v, ν₀ 
       _ ≤ ∑ w : Fin N → L, Real.exp (-(N * (δ / 4))) * K.chainProb π η u₀ (List.ofFn w) :=
           sum_le_sum_of_subset_of_nonneg (filter_subset _ _) fun w _ _ ↦
             mul_nonneg (Real.exp_pos _).le (K.chainProb_pos hπ.1 hη hη1.le _ _).le
-      _ = Real.exp (-(N * (δ / 4))) := by rw [← mul_sum, K.sum_chainProb hη1.le, mul_one]
+      _ = Real.exp (-(N * (δ / 4))) := by rw [← mul_sum, K.sum_chainProb, mul_one]
   have hexp : Tendsto (fun N : ℕ ↦ Real.exp (-(N * (δ / 4)))) atTop (𝓝 0) :=
     Real.tendsto_exp_neg_atTop_nhds_zero.comp
       (tendsto_natCast_atTop_atTop.atTop_mul_const (by linarith : (0 : ℝ) < δ / 4))
@@ -543,11 +542,11 @@ theorem isEquipartitioned_law (hν₀ : (∀ v, 0 ≤ ν₀ v) ∧ ∑ v, ν₀ 
       rwa [le_div_iff₀ hN', mul_comm] at this
   have h2 := sum_union_inter (s₁ := U) (s₂ := D) (f := fun w ↦ K.law ν₀ N w)
   have h3 : 0 ≤ ∑ w ∈ U ∩ D, K.law ν₀ N w := sum_nonneg fun w _ ↦ hlaw0 N w
-  beta_reduce
   refine le_trans (le_of_eq ?_) (h1.trans ?_)
   · exact sum_congr (by ext w; simp) fun _ _ ↦ rfl
   · linarith
 
+omit [DecidableEq L] [Nonempty L] in
 /-- **The asymptotic equipartition property from one reachable closed class.** When the chain of
 the states, started with `ν₀`, has one reachable closed class, the entropy per letter from `ν₀`
 converges, and the sequences of letters, relabelled by any `f`, are equipartitioned at its

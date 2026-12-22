@@ -64,7 +64,8 @@ theorem marginalSnd_pairPi (J : α × β → ℝ) (N : ℕ) :
 
 theorem entropy_pairPi {J : α × β → ℝ} (hJ : (∀ ab, 0 ≤ J ab) ∧ ∑ ab, J ab = 1) (N : ℕ) :
     entropy (pairPi J N) = N * entropy J := by
-  rw [← entropy_comp_equiv (Equiv.arrowProdEquivProdArrow (Fin N) (fun _ ↦ α) (fun _ ↦ β)), ← entropy_pi hJ N]
+  rw [← entropy_comp_equiv (Equiv.arrowProdEquivProdArrow (Fin N) (fun _ ↦ α) (fun _ ↦ β)),
+    ← entropy_pi hJ N]
   rfl
 
 omit [Fintype α] [Fintype β] in

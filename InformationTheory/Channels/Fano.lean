@@ -59,8 +59,8 @@ private theorem sum_fanoLetter {e : ℝ} (hm : 2 ≤ Fintype.card X ∨ e = 0) (
     ring
   · simp
 
-/-- **Fano's inequality, letter by letter.** For a joint law `p` of a chance variable `w` and a block
-`x` of `n` letters, and an estimate `g w` of `x` that has `n e` wrong letters on average, the
+/-- **Fano's inequality, letter by letter.** For a joint law `p` of a chance variable `w` and a
+block `x` of `n` letters, and an estimate `g w` of `x` that has `n e` wrong letters on average, the
 conditional entropy of `x` given `w` is at most `n (h(e) + e log (m - 1))`, `m` the number of
 letters. -/
 theorem condEntropy_le_fano {n : ℕ} {p : W × (Fin n → X) → ℝ}
@@ -124,7 +124,7 @@ theorem condEntropy_le_fano {n : ℕ} {p : W × (Fin n → X) → ℝ}
     · linarith
   have hm : 2 ≤ m ∨ e = 0 := by
     by_contra h
-    push_neg at h
+    push Not at h
     have hsub : Subsingleton X := Fintype.card_le_one_iff_subsingleton.mp (by omega)
     have : ∀ a, c a = 0 := fun a ↦ by
       simp only [hc_def, Nat.cast_eq_zero, card_eq_zero, filter_eq_empty_iff]
@@ -277,6 +277,6 @@ theorem condEntropy_le_fano {n : ℕ} {p : W × (Fin n → X) → ℝ}
             rw [Real.binEntropy_eq_negMulLog_add_negMulLog_one_sub, Real.negMulLog,
               Real.negMulLog]
             ring
-          · exact absurd h0 h.ne' 
+          · exact absurd h0 h.ne'
 
 end InformationTheory

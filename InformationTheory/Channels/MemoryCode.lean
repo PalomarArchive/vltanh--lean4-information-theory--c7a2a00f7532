@@ -16,16 +16,11 @@ state of the memory (`BlockCode.toMemoryCode`).
 The message source, the memory of the code and the channel form one hidden Markov kernel
 (`MemoryCode.kernel`): its states are the triples (state of the memory, state of the source, state
 of the channel) at the start of a block, and it emits the pairs (block of the message, block
-received).
-The message and the signal received over `b` blocks have the law of its first `b` letters
+received). The message and the signal received over `b` blocks have the law of its first `b` letters
 (`MemoryCode.sum_messageLaw_eq_pairLaw`).
-
-The probability that the channel, started in the state `α`, receives the inputs `x` as the outputs
-`y` and is left in the state `β` is `FiniteStateChannel.outputProbTo ch α x y β`.
 
 ## Main definitions
 
-* `FiniteStateChannel.outputProbTo`
 * `InformationTheory.MemoryCode M A X Y k n`, `MemoryCode.signals`
 * `MemoryCode.messageLaw`, `MemoryCode.errorFreq`, `MemoryCode.equivocation`,
   `MemoryCode.errorFreqFrom`, `MemoryCode.equivocationFrom`
@@ -46,55 +41,6 @@ The probability that the channel, started in the state `α`, receives the inputs
 open Finset
 
 namespace InformationTheory
-
-namespace FiniteStateChannel
-
-variable {Q X Y : Type*} [Fintype Q] [Fintype Y] [DecidableEq Q] (ch : FiniteStateChannel Q X Y)
-
-/-- The probability that the channel, started in the state `α`, receives the inputs `x` as the
-outputs `y` and is then in the state `β`; zero if the lengths differ. -/
-noncomputable def outputProbTo (ch : FiniteStateChannel Q X Y) : Q → List X → List Y → Q → ℝ
-  | α, [], [], β => if α = β then 1 else 0
-  | α, i :: x, j :: y, β => ∑ γ, ch.prob α i γ j * ch.outputProbTo γ x y β
-  | _, [], _ :: _, _ => 0
-  | _, _ :: _, [], _ => 0
-
-theorem outputProbTo_nonneg (α : Q) (x : List X) (y : List Y) (β : Q) :
-    0 ≤ ch.outputProbTo α x y β := by
-  induction x generalizing α y with
-  | nil =>
-    cases y with
-    | nil => simp only [outputProbTo]; split_ifs <;> norm_num
-    | cons j y => simp [outputProbTo]
-  | cons i x ih =>
-    cases y with
-    | nil => simp [outputProbTo]
-    | cons j y => exact sum_nonneg fun γ _ ↦ mul_nonneg (ch.prob_nonneg _ _ _ _) (ih _ _)
-
-/-- The channel on two successive blocks: the second starts in the state where the first ends. -/
-theorem outputProbFrom_append (α : Q) (x x' : List X) (y y' : List Y) (h : x.length = y.length) :
-    ch.outputProbFrom α (x ++ x') (y ++ y') =
-      ∑ β, ch.outputProbTo α x y β * ch.outputProbFrom β x' y' := by
-  induction x generalizing α y with
-  | nil =>
-    cases y with
-    | nil => simp [outputProbTo]
-    | cons j y => simp at h
-  | cons i x ih =>
-    cases y with
-    | nil => simp at h
-    | cons j y =>
-      simp only [List.length_cons, add_left_inj] at h
-      simp only [List.cons_append, outputProbFrom, outputProbTo, ih _ _ h, mul_sum, sum_mul]
-      rw [Finset.sum_comm]
-      exact sum_congr rfl fun _ _ ↦ sum_congr rfl fun _ _ ↦ by ring
-
-theorem outputProbFrom_eq_sum_outputProbTo (α : Q) (x : List X) (y : List Y)
-    (h : x.length = y.length) :
-    ch.outputProbFrom α x y = ∑ β, ch.outputProbTo α x y β := by
-  simpa [outputProbFrom] using ch.outputProbFrom_append α x [] y [] h
-
-end FiniteStateChannel
 
 /-- A code with the finite memory `M` from `k` letters to `n` symbols: in the state `m` of the
 memory a block of `k` letters of the source is sent as the block `enc m` of `n` inputs of the
