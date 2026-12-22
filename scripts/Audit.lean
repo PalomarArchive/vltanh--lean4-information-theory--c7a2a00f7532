@@ -222,7 +222,7 @@ meta def mainResults : List Name :=
    ``InformationTheory.tendsto_neg_log_blockDensity_div,
    ``InformationTheory.tendsto_measure_abs_neg_log_of_isErgodicEnsemble,
    ``InformationTheory.HasDiffEntropyRate.of_isFilterOutput,
-   ``InformationTheory.hasDiffEntropyRate_gaussianDensity_toeplitz,
+   ``InformationTheory.hasDiffEntropyRate_gaussianDensity_spectralToeplitz,
    ``InformationTheory.hasSum_sinc_of_isBandLimited,
    ``InformationTheory.isErgodicEnsemble_sincSeries_gaussian,
    ``InformationTheory.IsPoissonPointProcess.isErgodicEnsemble_shotNoise,

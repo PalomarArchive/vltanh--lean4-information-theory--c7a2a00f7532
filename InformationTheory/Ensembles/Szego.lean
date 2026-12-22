@@ -12,7 +12,7 @@ public import Mathlib.Probability.Distributions.Gaussian.HasGaussianLaw.Independ
 Let `S` be a spectral density on `(-1/2, 1/2]`: symmetric, nonnegative, integrable. The centred
 Gaussian densities whose covariance matrices are `(∫ S(ν) cos 2π(i-j)ν dν)`, `i, j < n`, have the
 entropy `(1/2) log 2πe + (1/2) ∫ log S` per sample when `S` is positive almost everywhere and
-`log S` is integrable (`hasDiffEntropyRate_gaussianDensity_toeplitz`). As the entropy of the
+`log S` is integrable (`hasDiffEntropyRate_gaussianDensity_spectralToeplitz`). As the entropy of the
 Gaussian density of covariance `A` is `(1/2) log ((2πe)ⁿ det A)`, this is Szegő's theorem on the
 determinants of Toeplitz matrices, `(1/n) log det A_n → ∫ log S`.
 
@@ -22,6 +22,8 @@ output of a filter is that of the input plus the mean of the logarithm of the ga
 (`HasDiffEntropyRate.of_isFilterOutput`).
 
 The symmetry of `S` cannot be left out: the covariances depend only on `(S(ν) + S(-ν)) / 2`.
+Positivity almost everywhere is part of the hypothesis: the logarithm of `0` is `0` in Mathlib, so
+the integrability of `log S` alone does not make `∫ log S` the finite integral of the theorem.
 
 ## Main statements
 
@@ -31,7 +33,7 @@ The symmetry of `S` cannot be left out: the covariances depend only on `(S(ν) +
   noise are Gaussian.
 * `InformationTheory.posDef_toeplitz_frequencyResponse`
 * `InformationTheory.hasBlockDensities_gaussianDensity_whiteNoise`
-* `InformationTheory.hasDiffEntropyRate_gaussianDensity_toeplitz`
+* `InformationTheory.hasDiffEntropyRate_gaussianDensity_spectralToeplitz`
 -/
 
 @[expose] public section
@@ -310,53 +312,19 @@ theorem integral_sq_sum_whiteNoise_output
 frequency response that is not zero almost everywhere are positive definite. -/
 theorem posDef_toeplitz_frequencyResponse
     (hR : MemLp R 2 (volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))))
-    (hRconj : ∀ ν, R (-ν) = (starRingEnd ℂ) (R ν))
     (hR₀ : ¬ ∀ᵐ ν ∂(volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))), R ν = 0) (n : ℕ) :
     (Matrix.of fun i j : Fin n ↦ ∫ ν in (-1 / 2 : ℝ)..(1 / 2),
-      ‖R ν‖ ^ 2 * cos (2 * π * ((i : ℤ) - j : ℤ) * ν)).PosDef := by
-  obtain ⟨y, -, hy, -⟩ := exists_hasSymbol_whiteNoise zero_le_one hR hRconj
-  set A : Matrix (Fin n) (Fin n) ℝ := Matrix.of fun i j : Fin n ↦ ∫ ν in (-1 / 2 : ℝ)..(1 / 2),
-    ‖R ν‖ ^ 2 * cos (2 * π * ((i : ℤ) - j : ℤ) * ν) with hA
-  have hi : Integrable (fun ν ↦ ‖R ν‖ ^ 2) (volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))) :=
-    hR.integrable_norm_pow two_ne_zero
-  have hpsd : A.PosSemidef := by
-    refine PosSemidef.of_dotProduct_mulVec_nonneg (IsHermitian.ext fun i j ↦ ?_) fun t ↦ ?_
-    · rw [star_trivial]
-      refine intervalIntegral.integral_congr fun ν _ ↦ ?_
-      rw [← cos_neg]
-      congr 2
-      push_cast
-      ring
-    · rw [star_trivial, ← integral_sq_sum_whiteNoise_output hR hy t]
-      exact integral_nonneg fun ω ↦ sq_nonneg _
-  refine hpsd.posDef_iff_det_ne_zero.2 ?_
-  have h := det_toeplitz_impulseResponse_ne_zero (fun ν ↦ sq_nonneg ‖R ν‖) hi
+      ‖R ν‖ ^ 2 * cos (2 * π * ((i : ℤ) - j : ℤ) * ν)).PosDef :=
+  posDef_spectralToeplitz_of_not_ae_eq_zero (fun ν ↦ sq_nonneg ‖R ν‖)
+    ((intervalIntegrable_iff_integrableOn_Ioc_of_le (by norm_num)).2
+      (hR.integrable_norm_pow two_ne_zero))
     (fun h ↦ hR₀ (h.mono fun ν h ↦ by simpa using h)) n
-  convert h using 2
-  ext i j
-  rw [of_apply, impulseResponse, hA]
-  have he : ∀ ν : ℝ, 2 * π * Complex.I * (((i : ℕ) : ℤ) - ((j : ℕ) : ℤ) : ℤ) * ν =
-      ((2 * π * (((i : ℕ) : ℤ) - ((j : ℕ) : ℤ) : ℤ) * ν : ℝ) : ℂ) * Complex.I := fun ν ↦ by
-    push_cast; ring
-  have hc : IntervalIntegrable (fun ν : ℝ ↦ ((‖R ν‖ ^ 2 : ℝ) : ℂ) *
-      Complex.exp (2 * π * Complex.I * (((i : ℕ) : ℤ) - ((j : ℕ) : ℤ) : ℤ) * ν)) volume
-      (-1 / 2) (1 / 2) := by
-    rw [intervalIntegrable_iff_integrableOn_Ioc_of_le (by norm_num)]
-    refine (Integrable.ofReal hi).mul_bdd (c := 1)
-      (by fun_prop : Continuous _).aestronglyMeasurable (ae_of_all _ fun ν ↦ ?_)
-    rw [he, Complex.norm_exp_ofReal_mul_I]
-  have h1 := Complex.reCLM.intervalIntegral_comp_comm hc
-  simp only [Complex.reCLM_apply, Complex.re_ofReal_mul] at h1
-  rw [← h1, of_apply]
-  refine intervalIntegral.integral_congr fun ν _ ↦ ?_
-  rw [he, Complex.exp_ofReal_mul_I_re]
 
 /-- **White noise through a filter.** The samples of the output, for white noise of power `1`, of
 the filter of frequency response `R` have the centred Gaussian densities with the covariance
 matrices `(∫ |R(ν)|² cos 2π(i-j)ν dν)`. -/
 theorem hasBlockDensities_gaussianDensity_whiteNoise
     (hR : MemLp R 2 (volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))))
-    (hRconj : ∀ ν, R (-ν) = (starRingEnd ℂ) (R ν))
     (hR₀ : ¬ ∀ᵐ ν ∂(volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))), R ν = 0)
     (hym : Measurable y)
     (hy : HasSymbol pathShift (fun ω : ℤ → ℝ ↦ ω 0) (gaussianSequence 1)
@@ -365,7 +333,7 @@ theorem hasBlockDensities_gaussianDensity_whiteNoise
       gaussianDensity (Matrix.of fun i j : Fin n ↦ ∫ ν in (-1 / 2 : ℝ)..(1 / 2),
         ‖R ν‖ ^ 2 * cos (2 * π * ((i : ℤ) - j : ℤ) * ν))⁻¹ := by
   intro n
-  have hA := posDef_toeplitz_frequencyResponse hR hRconj hR₀ n
+  have hA := posDef_toeplitz_frequencyResponse hR hR₀ n
   set A : Matrix (Fin n) (Fin n) ℝ := Matrix.of fun i j : Fin n ↦ ∫ ν in (-1 / 2 : ℝ)..(1 / 2),
     ‖R ν‖ ^ 2 * cos (2 * π * ((i : ℤ) - j : ℤ) * ν) with hAdef
   have hσ := isShiftAction_pathShift (isStationarySequence_coordSequence 1)
@@ -397,17 +365,20 @@ theorem hasBlockDensities_gaussianDensity_whiteNoise
 end WhiteNoise
 
 /-- **The entropy of a Gaussian sequence with a spectral density** (Szegő 1920).
-The centred Gaussian densities with the covariance matrices `(∫ S(ν) cos 2π(i-j)ν dν)` of a
-symmetric spectral density `S`, nonnegative, positive almost everywhere and integrable, with `log S`
-integrable, have the entropy `(1/2) log 2πe + (1/2) ∫_{-1/2}^{1/2} log S` per sample: they are the
-densities of white noise of power `1` through the filter of frequency response `√S`. -/
-theorem hasDiffEntropyRate_gaussianDensity_toeplitz {S : ℝ → ℝ} (hS₀ : ∀ ν, 0 ≤ S ν)
+The centred Gaussian densities with the covariance matrices of a spectral density `S`, even (the
+power spectrum of a real sequence), nonnegative, positive almost everywhere and integrable, with
+`log S` integrable, have the entropy `(1/2) log 2πe + (1/2) ∫_{-1/2}^{1/2} log S` per sample: they
+are the densities of white noise of power `1` through the filter of frequency response `√S`. The
+covariances `∫ S(ν) cos 2πkν dν` see only the even part of `S`, and `∫ log S` sees all of it, hence
+the evenness. -/
+theorem hasDiffEntropyRate_gaussianDensity_spectralToeplitz {S : ℝ → ℝ} (hS₀ : ∀ ν, 0 ≤ S ν)
     (hSpos : ∀ᵐ ν ∂(volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))), 0 < S ν)
     (hSeven : ∀ ν, S (-ν) = S ν) (hS : IntervalIntegrable S volume (-1 / 2) (1 / 2))
     (hlog : IntervalIntegrable (fun ν ↦ log (S ν)) volume (-1 / 2) (1 / 2)) :
-    HasDiffEntropyRate (fun n ↦ gaussianDensity (Matrix.of fun i j : Fin n ↦
-        ∫ ν in (-1 / 2 : ℝ)..(1 / 2), S ν * cos (2 * π * ((i : ℤ) - j : ℤ) * ν))⁻¹)
+    HasDiffEntropyRate (fun n ↦ gaussianDensity (spectralToeplitz S n)⁻¹)
       (1 / 2 * log (2 * π * exp 1) + 1 / 2 * ∫ ν in (-1 / 2 : ℝ)..(1 / 2), log (S ν)) := by
+  change HasDiffEntropyRate (fun n ↦ gaussianDensity (Matrix.of fun i j : Fin n ↦
+    ∫ ν in (-1 / 2 : ℝ)..(1 / 2), S ν * cos (2 * π * ((i : ℤ) - j : ℤ) * ν))⁻¹) _
   set R : ℝ → ℂ := fun ν ↦ ((√(S ν) : ℝ) : ℂ) with hRdef
   have hRn : ∀ ν, ‖R ν‖ = √(S ν) := fun ν ↦ by
     rw [hRdef, Complex.norm_real, Real.norm_of_nonneg (sqrt_nonneg _)]
@@ -434,8 +405,8 @@ theorem hasDiffEntropyRate_gaussianDensity_toeplitz {S : ℝ → ℝ} (hS₀ : �
   have hlogR : (fun ν ↦ log ‖R ν‖) = fun ν ↦ 1 / 2 * log (S ν) := funext fun ν ↦ by
     rw [hRn, log_sqrt (hS₀ ν)]; ring
   obtain ⟨y, hym, hy, hZ⟩ := exists_hasSymbol_whiteNoise zero_le_one hR hRconj
-  have hq := hasBlockDensities_gaussianDensity_whiteNoise hR hRconj hR₁ hym hy
-  have hA := posDef_toeplitz_frequencyResponse hR hRconj hR₁
+  have hq := hasBlockDensities_gaussianDensity_whiteNoise hR hR₁ hym hy
+  have hA := posDef_toeplitz_frequencyResponse hR hR₁
   have h := HasDiffEntropyRate.of_isFilterOutput
     (hasDiffEntropyRate_prod_gaussianPDFReal one_pos) measurable_coordSequence
     (isStationarySequence_coordSequence 1) (integrable_sq_coordSequence 1)
