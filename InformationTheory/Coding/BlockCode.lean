@@ -42,7 +42,8 @@ typical ones (Shannon 1948). The codewords of a uniquely decodable code also sat
 * `BlockCode.meanDuration c`, `BlockCode.rate c`
 * `BlockCode.ofPrefixFree`: the code of codewords none of which is a prefix of another.
 * `BlockCode.ofSupport`: the same code for a law whose blocks can all occur under the first.
-* `BlockCode.signalEntropy c src π k`: the entropy of the signal of `k` successive blocks.
+* `BlockCode.signalEntropy c src π k`, `BlockCode.signalDuration c src π k`: the entropy and the
+  mean duration of the signal of `k` successive blocks.
 
 ## Main results
 
@@ -50,8 +51,8 @@ typical ones (Shannon 1948). The codewords of a uniquely decodable code also sat
 * `BlockCode.sum_exp_neg_mul_duration_le_one`: the Kraft-McMillan inequality for the channel.
 * `BlockCode.entropy_le_mul_meanDuration`: the entropy of the blocks is at most `C` times the mean
   duration.
-* `BlockCode.sum_wordProb_mul_duration`, `BlockCode.signalEntropy_eq`: the mean duration and the
-  entropy of the signal of `k` successive blocks of a source.
+* `BlockCode.signalDuration_eq`, `BlockCode.signalEntropy_eq`: the mean duration and the entropy
+  of the signal of `k` successive blocks of a source.
 * `BlockCode.mul_le_mul_meanDuration`, `BlockCode.mul_entropy_le_mul_meanDuration`: `N H ≤ C d_N`,
   for a stationary family of laws of the blocks and for a unifilar source.
 * `BlockCode.rate_le_of_tendsto`, `BlockCode.rate_le`: no block code exceeds `C / H`, for the same

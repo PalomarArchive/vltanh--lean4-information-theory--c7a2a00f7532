@@ -35,8 +35,7 @@ by `r` and is a bijection of the signals sent and received.
 * `InformationTheory.peakConstraint_subset_powerConstraint`
 * `InformationTheory.diffEntropy_le_of_sq_le`, `InformationTheory.diffEntropy_uniform_cube`
 * `InformationTheory.bandLimitedOfSpectrum_const`,
-  `InformationTheory.bandLimitedOfSpectrum_triangle`:
-  the pulse and its response.
+  `InformationTheory.bandLimitedOfSpectrum_triangle`: the pulse and its response.
 * `InformationTheory.hasSum_half_sinc_sq`, `InformationTheory.abs_tsum_triangle_pulse_le`: the
   peak limitation of the output.
 * `InformationTheory.integral_log_triangleGain_sq`

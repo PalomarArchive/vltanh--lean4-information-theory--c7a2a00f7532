@@ -18,8 +18,8 @@ has the density `B(x) e^{-s ρ(x, y)}` with respect to `μ × q`, and the second
 `∫ B(x) e^{-s ρ(x, y)} μ(dx) = 1` for `q`-almost every `y`. Moving a little of the output law to a
 point `y` does not decrease the value `-∫ log Z dμ` of the minimizer, which gives
 `∫ B(x) e^{-s ρ(x, y)} μ(dx) ≤ 1` for every `y`, a lower Lebesgue integral: it converges at every
-`y`. For a source of density `p` on `ℝⁿ`, the
-conditional law of `x` given `y` has the density `p(x) B(x) e^{-s ρ(x, y)}`.
+`y`. For a source of density `p` on `ℝⁿ`, the conditional law of `x` given `y` has the density
+`p(x) B(x) e^{-s ρ(x, y)}`.
 
 **A distance depending on the difference.** If `ρ(x, y) = r(x - y)` on `ℝⁿ`, with `r` continuous and
 `k = e^{-s r}` bounded by `K (1 + ‖z‖)^{-(n+1)}` with a Fourier transform without zeros, and if the

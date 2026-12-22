@@ -33,7 +33,8 @@ of the preceding ones, and a word is charged with the probability that the predi
 ## Main statements
 
 * `InformationTheory.IsSingularSequence.exists_past`
-* `InformationTheory.IsSingularSequence.exists_wordEntropy_le`
+* `InformationTheory.exists_wordEntropy_le`,
+  `InformationTheory.IsSingularSequence.eventually_wordEntropy_le`
 -/
 
 @[expose] public section

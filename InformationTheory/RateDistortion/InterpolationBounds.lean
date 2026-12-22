@@ -9,7 +9,7 @@ Let `ψᵢ(t) = g(t - i/R) hᵢ(t)`, with `|g(u)| ≤ C (1 + u²)⁻²` and `|h�
 interpolation from the samples at the points `i / R`.
 
 * `∑ᵢ |ψᵢ(t)|` is bounded in `t`, and the points at a distance at least `r` from `t` contribute at
-most the part `1 / (1 + r²)` of the bound (`exists_sum_kernel_le`).
+  most the part `1 / (1 + r²)` of the bound (`exists_sum_kernel_le`).
 * The energy of `∑ᵢ uᵢ ψᵢ` is at most a multiple of `∑ᵢ uᵢ²` (`lintegral_sq_sum_kernel_le`), by
   Schur's test.
 * The number of integer vectors `z` of length `m` with `∑ᵢ zᵢ² ≤ m b²` is at most `(e² (1 + b))ᵐ`
