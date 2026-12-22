@@ -38,7 +38,8 @@ fails otherwise.
   and the upper limits.
 - Almost sure equipartition for ensembles that are ergodic only under the shifts by all real times:
   the convergence proved is in probability.
-- Error exponents, finite block lengths, universal codes, and networks with several users.
+- Error exponents, the expansion of the best rate at a finite block length, universal codes, and
+  networks with several users.
 
 **Possible extensions.** The existence of the Poisson process on the line, and the water-filling
 formula.
