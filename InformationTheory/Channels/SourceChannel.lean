@@ -673,11 +673,11 @@ private theorem IsIndecomposable.tendsto_congr (hch : ch.IsIndecomposable)
       mutualInfo (ch.jointLaw src (indepLaw π ρ) N) / N) atTop (𝓝 0) := by
     rw [Metric.tendsto_atTop]
     intro ε hε
-    obtain ⟨N₀, hN₀⟩ := hch.exists_abs_mutualInfo_sub_le src.toFiniteStateSource.hmmKernel
-      (half_pos hε)
+    obtain ⟨N₀, hN₀⟩ := hch.exists_abs_mutualInfo_sub_le (half_pos hε)
     refine ⟨max N₀ 1, fun N hN ↦ ?_⟩
     have hN1 : (0 : ℝ) < N := by exact_mod_cast lt_of_lt_of_le one_pos ((le_max_right _ _).trans hN)
-    have h := hN₀ N ((le_max_left _ _).trans hN) _ _ (hprob ρ' hρ') (hprob ρ hρ) fun s ↦ by
+    have h := hN₀ N ((le_max_left _ _).trans hN) src.toFiniteStateSource.hmmKernel _ _
+      (hprob ρ' hρ') (hprob ρ hρ) fun s ↦ by
       simp [indepLaw, ← mul_sum, hρ.2, hρ'.2]
     rw [← hpair, ← hpair] at h
     rw [Real.dist_eq, sub_zero, ← sub_div, abs_div, abs_of_pos hN1, div_lt_iff₀ hN1]

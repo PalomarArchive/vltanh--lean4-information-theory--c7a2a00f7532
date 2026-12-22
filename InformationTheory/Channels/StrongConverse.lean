@@ -645,72 +645,6 @@ private theorem indepLaw_isProb {S : Type*} [Fintype S] {μ : S → ℝ} {ρ : Q
   refine ⟨fun z ↦ mul_nonneg (hμ.1 _) (hρ.1 _), ?_⟩
   simp [indepLaw, Fintype.sum_prod_type, ← mul_sum, hρ.2, hμ.2]
 
-omit [DecidableEq X] in
-/-- If the laws of the state after `t` inputs, whatever these are, differ by at most `δ` from one
-initial state to another, the laws of the pair (state of the source, state of the channel) at time
-`t`, from two laws of the initial state of the channel, differ by at most `2 |Q| δ` in total. -/
-private theorem sum_abs_vecMul_feedKernel_sub_le {S : Type*} [Fintype S] [DecidableEq S]
-    (ch : FiniteStateChannel Q X Y) (K : HMMKernel S X) {μ : S → ℝ}
-    (hμ : (∀ s, 0 ≤ μ s) ∧ ∑ s, μ s = 1) {ρ ρ' : Q → ℝ} (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1)
-    (hρ' : (∀ α, 0 ≤ ρ' α) ∧ ∑ α, ρ' α = 1) {t : ℕ} {δ : ℝ}
-    (h : ∀ (w : Fin t → X) (α α' β : Q),
-      |ch.stateProbFrom α (List.ofFn w) β - ch.stateProbFrom α' (List.ofFn w) β| ≤ δ) :
-    ∑ z, |Matrix.vecMul (indepLaw μ ρ) ((ch.feedKernel K).stateMatrix ^ t) z -
-      Matrix.vecMul (indepLaw μ ρ') ((ch.feedKernel K).stateMatrix ^ t) z| ≤
-        Fintype.card Q * (2 * δ) := by
-  obtain ⟨α₀, -, -⟩ := exists_ne_zero_of_sum_ne_zero (hρ.2.trans_ne one_ne_zero)
-  have hone : ∀ η : Q → ℝ, (∀ α, 0 ≤ η α) ∧ ∑ α, η α = 1 → ∀ (w : Fin t → X) (β : Q),
-      |∑ α, η α * ch.stateProbFrom α (List.ofFn w) β - ch.stateProbFrom α₀ (List.ofFn w) β| ≤ δ :=
-    fun η hη w β ↦ by
-      have h1 : ∑ α, η α * ch.stateProbFrom α (List.ofFn w) β -
-          ch.stateProbFrom α₀ (List.ofFn w) β = ∑ α, η α *
-            (ch.stateProbFrom α (List.ofFn w) β - ch.stateProbFrom α₀ (List.ofFn w) β) := by
-        simp only [mul_sub, sum_sub_distrib, ← sum_mul, hη.2, one_mul]
-      rw [h1]
-      calc _ ≤ ∑ α, η α * δ := (abs_sum_le_sum_abs _ _).trans (sum_le_sum fun α _ ↦ by
-            rw [abs_mul, abs_of_nonneg (hη.1 α)]
-            exact mul_le_mul_of_nonneg_left (h w α α₀ β) (hη.1 α))
-        _ = δ := by rw [← sum_mul, hη.2, one_mul]
-  have hvec : ∀ (η : Q → ℝ) (z' : S × Q),
-      Matrix.vecMul (indepLaw μ η) ((ch.feedKernel K).stateMatrix ^ t) z' =
-        ∑ s, ∑ w : Fin t → X, μ s * K.emitTo s (List.ofFn w) z'.1 *
-          ∑ α, η α * ch.stateProbFrom α (List.ofFn w) z'.2 := by
-    intro η z'
-    simp only [Matrix.vecMul, dotProduct, indepLaw, feedKernel_stateMatrix_pow,
-      Fintype.sum_prod_type]
-    refine sum_congr rfl fun s _ ↦ ?_
-    simp only [mul_sum]
-    rw [Finset.sum_comm]
-    exact sum_congr rfl fun w _ ↦ sum_congr rfl fun α _ ↦ by ring
-  have hz : ∀ z' : S × Q,
-      |Matrix.vecMul (indepLaw μ ρ) ((ch.feedKernel K).stateMatrix ^ t) z' -
-        Matrix.vecMul (indepLaw μ ρ') ((ch.feedKernel K).stateMatrix ^ t) z'| ≤
-        ∑ s, ∑ w : Fin t → X, μ s * K.emitTo s (List.ofFn w) z'.1 * (2 * δ) := by
-    intro z'
-    rw [hvec, hvec, ← sum_sub_distrib]
-    refine (abs_sum_le_sum_abs _ _).trans (sum_le_sum fun s _ ↦ ?_)
-    rw [← sum_sub_distrib]
-    refine (abs_sum_le_sum_abs _ _).trans (sum_le_sum fun w _ ↦ ?_)
-    have h0 := mul_nonneg (hμ.1 s) (K.emitTo_nonneg s (List.ofFn w) z'.1)
-    rw [← mul_sub, abs_mul, abs_of_nonneg h0]
-    refine mul_le_mul_of_nonneg_left ?_ h0
-    have h1 := hone ρ hρ w z'.2
-    have h2 := hone ρ' hρ' w z'.2
-    rw [abs_le] at h1 h2 ⊢
-    constructor <;> linarith [h1.1, h1.2, h2.1, h2.2]
-  refine (sum_le_sum fun z' _ ↦ hz z').trans_eq ?_
-  rw [Fintype.sum_prod_type, Finset.sum_comm]
-  calc _ = ∑ _β : Q, 2 * δ := by
-        refine sum_congr rfl fun β _ ↦ ?_
-        rw [Finset.sum_comm]
-        calc _ = ∑ s, μ s * (2 * δ) := by
-              refine sum_congr rfl fun s _ ↦ ?_
-              rw [Finset.sum_comm]
-              simp_rw [← sum_mul, ← mul_sum]
-              simp_rw [← K.emitFrom_eq_sum_emitTo, K.sum_emitFrom, mul_one]
-          _ = 2 * δ := by rw [← sum_mul, hμ.2, one_mul]
-    _ = _ := by rw [sum_const, card_univ, nsmul_eq_mul]
-
 /-- **The initial state of an indecomposable channel has no effect on what a long block carries,
 uniformly in the law of the block.** For every `ε > 0` and large `N`, the mutual informations of
 `N` inputs and `N` outputs, from two laws of the initial state, differ by at most `ε N`, for every
@@ -723,16 +657,7 @@ private theorem IsIndecomposable.exists_forall_abs_mutualInfo_sub_le {ch : Finit
             P xy.1 * ∑ α, ρ α * ch.blockProb α xy.1 xy.2) -
           mutualInfo (fun xy : (Fin N → X) × (Fin N → Y) ↦
             P xy.1 * ∑ α, ρ' α * ch.blockProb α xy.1 xy.2)| ≤ ε * N := by
-  set A := Real.log (Fintype.card X) + Real.log (Fintype.card Y) +
-    Real.log (Fintype.card (X × Y)) with hA
-  have hA0 : 0 ≤ A := add_nonneg (add_nonneg (Real.log_natCast_nonneg _)
-    (Real.log_natCast_nonneg _)) (Real.log_natCast_nonneg _)
-  set c : ℝ := (Fintype.card Q : ℝ) with hc
-  have hc0 : 0 ≤ c := Nat.cast_nonneg _
-  set δ := ε / (4 * (c * A + 1)) with hδ
-  have hδ0 : 0 < δ := by positivity
-  obtain ⟨t, ht⟩ := hch δ hδ0
-  obtain ⟨N₀, hN₀⟩ := exists_nat_ge ((2 * t * A + 3 * Real.log 2) / (ε / 2))
+  obtain ⟨N₀, hN₀⟩ := hch.exists_abs_mutualInfo_sub_le hε
   refine ⟨max N₀ 1, fun N hN P hP ρ ρ' hρ hρ' ↦ ?_⟩
   obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero
     (Nat.one_le_iff_ne_zero.1 ((le_max_right _ _).trans hN))
@@ -748,29 +673,9 @@ private theorem IsIndecomposable.exists_forall_abs_mutualInfo_sub_le {ch : Finit
     have h1 := sum_blockInit_mul_emitFrom hP xy.1 []
     simp only [List.append_nil, HMMKernel.emitFrom, mul_one, hμ.2] at h1
     rw [jointLawFS, HMMKernel.letterLaw_toSource, HMMKernel.law, h1]
-  have h1 := (ch.feedKernel K).abs_mutualInfo_pairLaw_sub_le (indepLaw_isProb hμ hρ)
-    (indepLaw_isProb hμ hρ') t (n + 1)
-  rw [hpair, hpair, ← hA] at h1
-  have h2 := ch.sum_abs_vecMul_feedKernel_sub_le K hμ hρ hρ' fun w α α' β ↦ ht t le_rfl w α α' β
-  refine h1.trans ?_
-  set D := ∑ z, |Matrix.vecMul (indepLaw μ ρ) ((ch.feedKernel K).stateMatrix ^ t) z -
-    Matrix.vecMul (indepLaw μ ρ') ((ch.feedKernel K).stateMatrix ^ t) z|
-  have h3 : 2 * t * A + 3 * Real.log 2 ≤ ε / 2 * ((n + 1 : ℕ) : ℝ) := by
-    have h4 : (N₀ : ℝ) ≤ ((n + 1 : ℕ) : ℝ) := by exact_mod_cast (le_max_left _ _).trans hN
-    have := hN₀.trans h4
-    rw [div_le_iff₀ (by positivity)] at this
-    linarith
-  have h4 : D * A ≤ ε / 2 := by
-    calc D * A ≤ c * (2 * δ) * A := mul_le_mul_of_nonneg_right h2 hA0
-      _ = ε / 2 * (c * A / (c * A + 1)) := by rw [hδ]; field_simp; ring
-      _ ≤ ε / 2 * 1 := by
-        refine mul_le_mul_of_nonneg_left ?_ (by positivity)
-        rw [div_le_one (by positivity)]
-        linarith
-      _ = ε / 2 := mul_one _
-  have h5 : D * A * ((n + 1 : ℕ) : ℝ) ≤ ε / 2 * ((n + 1 : ℕ) : ℝ) :=
-    mul_le_mul_of_nonneg_right h4 (Nat.cast_nonneg _)
-  nlinarith
+  have h := hN₀ (n + 1) ((le_max_left _ _).trans hN) K _ _ (indepLaw_isProb hμ hρ)
+    (indepLaw_isProb hμ hρ') fun s ↦ by simp [indepLaw, ← mul_sum, hρ.2, hρ'.2]
+  rwa [hpair, hpair] at h
 
 /-- **What a long block carries from any state.** Let `C` be the capacity of an indecomposable
 channel. For every `ε > 0` and large `N`, the mutual information of `N` inputs and `N` outputs is at

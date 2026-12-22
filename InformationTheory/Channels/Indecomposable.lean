@@ -287,19 +287,20 @@ theorem feedKernel_stateMatrix_pow (ch : FiniteStateChannel Q X Y) (K : HMMKerne
     exact sum_congr rfl fun u _ ↦ sum_congr rfl fun β _ ↦ by ring
 
 /-- **The initial state of an indecomposable channel is forgotten, uniformly.** For every `ε > 0`
-there is `t₀` such that, for `t ≥ t₀` and any two initial laws of the pair (state of the source,
-state of the channel) with the same law of the state of the source, the laws of the pair at time
-`t` differ by at most `ε` in total. -/
+there is `t₀`, the same for all sources, such that, for `t ≥ t₀` and any two initial laws of the
+pair (state of the source, state of the channel) with the same law of the state of the source, the
+laws of the pair at time `t` differ by at most `ε` in total. -/
 theorem IsIndecomposable.exists_sum_abs_vecMul_sub_le {ch : FiniteStateChannel Q X Y}
-    (hch : ch.IsIndecomposable) (K : HMMKernel S X) {ε : ℝ} (hε : 0 < ε) :
-    ∃ t₀ : ℕ, ∀ t ≥ t₀, ∀ ν ν' : S × Q → ℝ, ((∀ z, 0 ≤ ν z) ∧ ∑ z, ν z = 1) →
+    (hch : ch.IsIndecomposable) {ε : ℝ} (hε : 0 < ε) :
+    ∃ t₀ : ℕ, ∀ t ≥ t₀, ∀ {S : Type*} [Fintype S] [DecidableEq S] (K : HMMKernel S X)
+      (ν ν' : S × Q → ℝ), ((∀ z, 0 ≤ ν z) ∧ ∑ z, ν z = 1) →
       ((∀ z, 0 ≤ ν' z) ∧ ∑ z, ν' z = 1) → (∀ s, ∑ α, ν (s, α) = ∑ α, ν' (s, α)) →
         ∑ z, |Matrix.vecMul ν ((ch.feedKernel K).stateMatrix ^ t) z -
           Matrix.vecMul ν' ((ch.feedKernel K).stateMatrix ^ t) z| ≤ ε := by
   set δ : ℝ := ε / (2 * (Fintype.card Q + 1)) with hδdef
   have hδ : 0 < δ := by positivity
   obtain ⟨t₀, ht₀⟩ := hch δ hδ
-  refine ⟨t₀, fun t ht ν ν' hν hν' hm ↦ ?_⟩
+  refine ⟨t₀, fun t ht S _ _ K ν ν' hν hν' hm ↦ ?_⟩
   obtain ⟨α₀⟩ : Nonempty Q := by
     by_contra h
     rw [not_nonempty_iff] at h
@@ -371,20 +372,21 @@ theorem IsIndecomposable.eq_of_isStationary_feedKernel {ch : FiniteStateChannel 
   have hm := huniq _ _ (ch.isStationary_sum_of_feedKernel K hν)
     (ch.isStationary_sum_of_feedKernel K hν')
   have hle : ∑ z, |ν z - ν' z| ≤ 0 := le_of_forall_pos_le_add fun ε hε ↦ by
-    obtain ⟨t₀, ht₀⟩ := hch.exists_sum_abs_vecMul_sub_le K hε
-    have h := ht₀ t₀ le_rfl ν ν' ⟨hν.1, hν.2.1⟩ ⟨hν'.1, hν'.2.1⟩ (congrFun hm)
+    obtain ⟨t₀, ht₀⟩ := hch.exists_sum_abs_vecMul_sub_le hε
+    have h := ht₀ t₀ le_rfl K ν ν' ⟨hν.1, hν.2.1⟩ ⟨hν'.1, hν'.2.1⟩ (congrFun hm)
     rwa [hν.vecMul_pow, hν'.vecMul_pow, ← zero_add ε] at h
   have h0 := (sum_eq_zero_iff_of_nonneg fun z _ ↦ abs_nonneg (ν z - ν' z)).1
     (le_antisymm hle (sum_nonneg fun z _ ↦ abs_nonneg _))
   exact funext fun z ↦ sub_eq_zero.1 (abs_eq_zero.1 (h0 z (mem_univ z)))
 
 /-- **The initial state of an indecomposable channel has no effect on the rate, uniformly.** For
-every `ε > 0` there is `N₀` such that, for `N ≥ N₀` and any two initial laws of the pair (state of
-the source, state of the channel) with the same law of the state of the source, the mutual
-informations of the first `N` inputs and outputs differ by at most `ε N`. -/
+every `ε > 0` there is `N₀`, the same for all sources, such that, for `N ≥ N₀` and any two initial
+laws of the pair (state of the source, state of the channel) with the same law of the state of the
+source, the mutual informations of the first `N` inputs and outputs differ by at most `ε N`. -/
 theorem IsIndecomposable.exists_abs_mutualInfo_sub_le {ch : FiniteStateChannel Q X Y}
-    (hch : ch.IsIndecomposable) (K : HMMKernel S X) {ε : ℝ} (hε : 0 < ε) :
-    ∃ N₀ : ℕ, ∀ N ≥ N₀, ∀ ν ν' : S × Q → ℝ, ((∀ z, 0 ≤ ν z) ∧ ∑ z, ν z = 1) →
+    (hch : ch.IsIndecomposable) {ε : ℝ} (hε : 0 < ε) :
+    ∃ N₀ : ℕ, ∀ N ≥ N₀, ∀ {S : Type*} [Fintype S] [DecidableEq S] (K : HMMKernel S X)
+      (ν ν' : S × Q → ℝ), ((∀ z, 0 ≤ ν z) ∧ ∑ z, ν z = 1) →
       ((∀ z, 0 ≤ ν' z) ∧ ∑ z, ν' z = 1) → (∀ s, ∑ α, ν (s, α) = ∑ α, ν' (s, α)) →
         |mutualInfo ((ch.feedKernel K).pairLaw ν N) - mutualInfo ((ch.feedKernel K).pairLaw ν' N)| ≤
           ε * N := by
@@ -392,11 +394,11 @@ theorem IsIndecomposable.exists_abs_mutualInfo_sub_le {ch : FiniteStateChannel Q
     Real.log (Fintype.card (X × Y)) with hA
   have hA0 : 0 ≤ A := add_nonneg (add_nonneg (Real.log_natCast_nonneg _)
     (Real.log_natCast_nonneg _)) (Real.log_natCast_nonneg _)
-  obtain ⟨t, ht⟩ := hch.exists_sum_abs_vecMul_sub_le K (ε := ε / (2 * (A + 1))) (by positivity)
+  obtain ⟨t, ht⟩ := hch.exists_sum_abs_vecMul_sub_le (ε := ε / (2 * (A + 1))) (by positivity)
   obtain ⟨N₀, hN₀⟩ := exists_nat_ge ((2 * t * A + 3 * Real.log 2) / (ε / 2))
-  refine ⟨N₀, fun N hN ν ν' hν hν' hm ↦ ?_⟩
+  refine ⟨N₀, fun N hN S _ _ K ν ν' hν hν' hm ↦ ?_⟩
   have h1 := (ch.feedKernel K).abs_mutualInfo_pairLaw_sub_le hν hν' t N
-  have h2 := ht t le_rfl ν ν' hν hν' hm
+  have h2 := ht t le_rfl K ν ν' hν hν' hm
   refine h1.trans ?_
   rw [← hA]
   set D := ∑ z, |Matrix.vecMul ν ((ch.feedKernel K).stateMatrix ^ t) z -
