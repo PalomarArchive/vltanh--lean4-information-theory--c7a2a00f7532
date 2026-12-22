@@ -30,35 +30,16 @@ section Map
 variable {E F : Type*} [MeasureSpace E] [MeasureSpace F] [SigmaFinite (volume : Measure E)]
   {μ : Measure E} [IsFiniteMeasure μ]
 
-theorem llr_map (e : E ≃ᵐ F) (he : MeasurePreserving e) (h : μ ≪ volume) :
-    (fun x ↦ llr (μ.map e) volume (e x)) =ᵐ[μ] llr μ volume := by
-  have := e.measurableEmbedding.rnDeriv_map μ volume
-  rw [he.map_eq] at this
-  filter_upwards [h.ae_le this] with x hx
-  rw [llr, hx, llr]
-
-omit [SigmaFinite (volume : Measure E)] [IsFiniteMeasure μ] in
-theorem absolutelyContinuous_map_iff (e : E ≃ᵐ F) (he : MeasurePreserving e) :
-    μ.map e ≪ volume ↔ μ ≪ volume := by
-  rw [← he.map_eq]
-  refine ⟨fun h ↦ ?_, fun h ↦ h.map e.measurable⟩
-  have := h.map e.symm.measurable
-  rwa [Measure.map_map e.symm.measurable e.measurable,
-    Measure.map_map e.symm.measurable e.measurable, e.symm_comp_self, Measure.map_id,
-    Measure.map_id] at this
-
 theorem hasFiniteEntropy_map_iff (e : E ≃ᵐ F) (he : MeasurePreserving e) :
-    HasFiniteEntropy (μ.map e) ↔ HasFiniteEntropy μ := by
-  have key : ∀ h : μ ≪ volume, Integrable (llr (μ.map e) volume) (μ.map e) ↔
-      Integrable (llr μ volume) μ := fun h ↦ by
-    rw [e.measurableEmbedding.integrable_map_iff]
-    exact integrable_congr (llr_map e he h)
-  exact ⟨fun h ↦ have h' := (absolutelyContinuous_map_iff e he).1 h.1; ⟨h', (key h').1 h.2⟩,
-    fun h ↦ ⟨(absolutelyContinuous_map_iff e he).2 h.1, (key h.1).2 h.2⟩⟩
+    HasFiniteEntropy (μ.map e) ↔ HasFiniteEntropy μ :=
+  ⟨fun h ↦ have h' := (InformationTheory.absolutelyContinuous_map_iff e he).1 h.1
+    ⟨h', (InformationTheory.integrable_llr_map_iff e he h').1 h.2⟩,
+    fun h ↦ ⟨(InformationTheory.absolutelyContinuous_map_iff e he).2 h.1,
+      (InformationTheory.integrable_llr_map_iff e he h.1).2 h.2⟩⟩
 
 theorem entropy_map (e : E ≃ᵐ F) (he : MeasurePreserving e) (h : μ ≪ volume) :
     entropy (μ.map e) = entropy μ := by
-  rw [entropy, e.measurableEmbedding.integral_map, integral_congr_ae (llr_map e he h), entropy]
+  rw [entropy, InformationTheory.integral_llr_map e he h, entropy]
 
 end Map
 
@@ -87,7 +68,7 @@ def HasDensity (μ : Measure (EuclideanSpace ℝ (Fin n))) (p : (Fin n → ℝ) 
 theorem exists_hasDensity (h : μ ≪ volume) : ∃ p, HasDensity μ p := by
   have : IsProbabilityMeasure (μ.map (coords n)) :=
     (Measure.isProbabilityMeasure_map_iff (coords n).measurable.aemeasurable).2 inferInstance
-  have h' := (absolutelyContinuous_map_iff _ measurePreserving_coords).2 h
+  have h' := (InformationTheory.absolutelyContinuous_map_iff _ measurePreserving_coords).2 h
   exact ⟨_, InformationTheory.isProbDensity_toReal_rnDeriv h',
     (InformationTheory.withDensity_ofReal_toReal_rnDeriv h').symm⟩
 
@@ -101,7 +82,7 @@ theorem HasDensity.isProbabilityMeasure (h : HasDensity μ p) : IsProbabilityMea
 
 omit [IsProbabilityMeasure μ] in
 theorem HasDensity.absolutelyContinuous (h : HasDensity μ p) : μ ≪ volume :=
-  (absolutelyContinuous_map_iff _ measurePreserving_coords).1
+  (InformationTheory.absolutelyContinuous_map_iff _ measurePreserving_coords).1
     (h.2 ▸ withDensity_absolutelyContinuous _ _)
 
 theorem HasDensity.entropy_eq (h : HasDensity μ p) :

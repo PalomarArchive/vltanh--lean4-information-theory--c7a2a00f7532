@@ -9,7 +9,8 @@ A probability measure `μ`, absolutely continuous with respect to a σ-finite me
 density `p = dμ/dν`, its Radon–Nikodym derivative. The entropy `-∫ p log p dν` of the density is
 `-∫ log (dμ/dν) dμ`, minus the mean of the logarithm of the likelihood ratio (`MeasureTheory.llr`),
 which depends on the law alone. This file has the two directions: from a law to its density, and
-from a density to the law that it defines.
+from a density to the law that it defines. An isomorphism that preserves the reference measures, a
+translation of `ℝⁿ` for example, preserves the entropies of the laws.
 
 ## Main statements
 
@@ -20,6 +21,8 @@ from a density to the law that it defines.
 * `InformationTheory.IsProbDensity.integral_llr_withDensity`,
   `InformationTheory.IsProbDensity.integrable_llr_withDensity_iff`: the entropy of the law of a
   density.
+* `InformationTheory.integral_llr_map`, `InformationTheory.integrable_llr_map_iff`: the entropy of
+  the image of a law by an isomorphism that preserves the reference measures.
 -/
 
 @[expose] public section
@@ -100,5 +103,43 @@ theorem IsProbDensity.integrable_llr_withDensity_iff (hp : IsProbDensity p ν) :
     simp only at hx ⊢; rw [hx])
 
 end Density
+
+section Map
+
+variable {β : Type*} [MeasurableSpace β] {ν' : Measure β} {μ : Measure α}
+
+theorem absolutelyContinuous_map_iff (e : α ≃ᵐ β) (he : MeasurePreserving e ν ν') :
+    μ.map e ≪ ν' ↔ μ ≪ ν := by
+  rw [← he.map_eq]
+  refine ⟨fun h ↦ ?_, fun h ↦ h.map e.measurable⟩
+  have := h.map e.symm.measurable
+  rwa [Measure.map_map e.symm.measurable e.measurable,
+    Measure.map_map e.symm.measurable e.measurable, e.symm_comp_self, Measure.map_id,
+    Measure.map_id] at this
+
+variable [SigmaFinite ν] [IsFiniteMeasure μ]
+
+/-- The logarithm of the density of the image of a law by an isomorphism that preserves the
+reference measures. -/
+theorem llr_map_ae_eq (e : α ≃ᵐ β) (he : MeasurePreserving e ν ν') (h : μ ≪ ν) :
+    (fun x ↦ llr (μ.map e) ν' (e x)) =ᵐ[μ] llr μ ν := by
+  have := e.measurableEmbedding.rnDeriv_map μ ν
+  rw [he.map_eq] at this
+  filter_upwards [h.ae_le this] with x hx
+  rw [llr, hx, llr]
+
+/-- The image of a law by an isomorphism that preserves the reference measures has a finite entropy
+exactly when the law has one. -/
+theorem integrable_llr_map_iff (e : α ≃ᵐ β) (he : MeasurePreserving e ν ν') (h : μ ≪ ν) :
+    Integrable (llr (μ.map e) ν') (μ.map e) ↔ Integrable (llr μ ν) μ := by
+  rw [e.measurableEmbedding.integrable_map_iff]
+  exact integrable_congr (llr_map_ae_eq e he h)
+
+/-- An isomorphism that preserves the reference measures preserves the entropy of a law. -/
+theorem integral_llr_map (e : α ≃ᵐ β) (he : MeasurePreserving e ν ν') (h : μ ≪ ν) :
+    ∫ y, llr (μ.map e) ν' y ∂(μ.map e) = ∫ x, llr μ ν x ∂μ := by
+  rw [e.measurableEmbedding.integral_map, integral_congr_ae (llr_map_ae_eq e he h)]
+
+end Map
 
 end InformationTheory
