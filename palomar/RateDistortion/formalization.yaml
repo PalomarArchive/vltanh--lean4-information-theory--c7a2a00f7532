@@ -5,16 +5,19 @@ project:
   name: "Rate distortion theory for stationary ergodic sources, in Lean"
   description: >-
     Lean 4 proofs of the source coding theorem with a fidelity criterion, for stationary ergodic
-    sources of real samples and a continuous distance. The rate for a mean distance D is the least
-    mutual information of the message and the recovered message over the systems of mean distance at
-    most D, in the limit for each sample. Every greater rate suffices for codes of long blocks with
-    a mean distance at most D + epsilon, and no code of mean distance at most D has a smaller rate.
+    sources of real samples and a continuous distance. The rate for a mean distance (distortion) D
+    is the least mutual information of the message and the recovered message over the systems of
+    mean distance at most D, in the limit for each sample. Every greater rate suffices for codes of
+    long blocks with a mean distance at most D + epsilon, and no code of mean distance at most D has
+    a smaller rate.
 
 
-    Also: the rate is convex and is the limit of the rates of blocks; a system attains it if and
-    only if its joint law has a density B(x) exp(-s d(x, y)), for general spaces; the rate of white
-    normal noise is (1/2) log(Q/N) for each sample, no source of the same power has a greater one,
-    and Shannon's lower bound holds.
+    Also: the rate is convex and is the limit of the rates of blocks; for general spaces, the
+    systems that minimize the information plus s times the mean distance are characterized by the
+    form B(x) exp(-s d(x, y)) of the density of their joint law, and these are the systems that
+    attain the rate, apart from the ends of the curve; the rate of white normal noise of variance Q
+    for the mean square error N <= Q is (1/2) log(Q/N) for each sample, no source of the same power
+    has a greater one, and Shannon's lower bound holds.
   authors:
     - "The-Anh Vu-Le"
   license: "Apache-2.0"
@@ -34,10 +37,10 @@ sources:
     location: "https://doi.org/10.1002/j.1538-7305.1948.tb00917.x"
     relationship: "formalizes"
     note: >-
-      Part V: the rate of a source for a fidelity criterion, the coding theorem (Theorem 21) by
-      random codes, the rate of white noise (Theorem 22), the bounds by the power and by the entropy
-      power (Theorem 23), and the form B(x) exp(-s d(x, y)) of the conditional probabilities of the
-      best system, which he derives as a necessary condition.
+      Part V: the rate of a source for a fidelity criterion, the coding of the source (a part of
+      Theorem 21) by random codes, the rate of white noise (Theorem 22), the bounds by the power and
+      by the entropy power (Theorem 23), and the form B(x) exp(-s d(x, y)) of the conditional
+      probabilities of the best system, which he derives as a necessary condition.
     author_endorsement: "not-contacted"
   - title: "Coding theorems for a discrete source with a fidelity criterion"
     authors:
@@ -87,7 +90,7 @@ sources:
       - "Imre Csiszár"
     id: "Studia Sci. Math. Hungar. 9 (1974), 57-71"
     type: "paper"
-    relationship: "formalizes"
+    relationship: "independently-proves"
     note: >-
       The form of the best systems for general spaces, necessary and sufficient. The statement was
       read as a later paper quotes it. The proofs here are by the variation of the law of the
@@ -168,7 +171,9 @@ fidelity:
     distances of their samples. The rate for each sample is defined as a greatest lower bound; that
     it is a limit, for stationary sources, is a theorem. The best systems are described as the
     minimizers of the information plus s times the mean distance, and by this as the systems that
-    attain the rate at the distances where the rate is strictly decreasing.
+    attain the rate at the distances where the rate is strictly decreasing and is finite for some
+    smaller distance. At the ends of the curve a system that attains the rate need not have the
+    form.
 
 
     Proofs. For an ergodic source the blocks of a given length need not be an ergodic sequence of
@@ -184,9 +189,9 @@ review:
   notes: >-
     No human review. An AI agent that took no part in writing the entry read its statements and
     definitions and this file for wrong or vacuous statements, misleading descriptions and wrong
-    citations. Its valid remarks were followed. It did not check the proofs, which Lean has checked,
-    and could not read all the cited sources: some citations rest on reviews, abstracts and later
-    papers.
+    citations. Its valid remarks were followed. It did not check the proofs, which Lean has checked.
+    Of the cited sources it read only Shannon's paper of 1948. Some other citations rest on reviews,
+    abstracts and later papers.
 
 alignment:
   namespace: "RateDistortionChallenge"
@@ -203,7 +208,7 @@ alignment:
       status: "proved"
       note: >-
         In any measurable spaces.
-    - source: "Shannon 1948, Section 28; Csiszár 1974"
+    - source: "Shannon 1948, Section 28 (The calculation of rates); Csiszár 1974"
       lean: "RateDistortionChallenge.isMin_iff_exp_form"
       module: "RateDistortion.Challenge"
       status: "proved"
@@ -234,18 +239,20 @@ alignment:
       status: "proved"
       note: >-
         By subadditivity.
-    - source: "Shannon 1948, Theorem 21; Shannon 1959; Berger 1971"
+    - source: "Shannon 1948, Theorem 21, the part on the encoding of the source; Shannon 1959; Berger 1971"
       lean: "RateDistortionChallenge.exists_code"
       module: "RateDistortion.Challenge"
       status: "proved"
       note: >-
-        For stationary ergodic sources of real samples and a continuous distance.
-    - source: "Shannon 1948, Theorem 21; Shannon 1959 (the converse)"
+        The channel of Theorem 21 is not in the entry. For stationary ergodic sources of real
+        samples and a continuous distance.
+    - source: "Shannon 1948, Theorem 21, the part on the encoding of the source; Shannon 1959 (the converse)"
       lean: "RateDistortionChallenge.sourceRate_le_of_code"
       module: "RateDistortion.Challenge"
       status: "proved"
       note: >-
-        For every source of sequences and every length of the blocks.
+        The channel of Theorem 21 is not in the entry. For every source of sequences and every
+        length of the blocks.
     - source: "a known value"
       lean: "RateDistortionChallenge.rate_fairDigits_zero"
       module: "RateDistortion.Challenge"

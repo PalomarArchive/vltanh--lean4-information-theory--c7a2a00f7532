@@ -47,9 +47,9 @@ sources:
     relationship: "formalizes"
     note: >-
       The conditions of optimality of Theorem 4.5.1, which allow inputs of probability zero, and the
-      strong converse in the form of Theorem 5.8.5, the lower bound 1 - K / (n (R - C)^2) - exp(-n
-      (R - C) / 2) of the probability of error at a rate R above the capacity C. Both theorems were
-      read as later papers quote them, not in the book.
+      strong converse, of which the entry states the limit. The proof goes by a bound of the form of
+      Theorem 5.8.5, which is not in the statement. Both theorems were read as later papers quote
+      them, not in the book.
     author_endorsement: "not-contacted"
   - title: "The coding of messages subject to chance errors"
     authors:
@@ -57,11 +57,11 @@ sources:
     id: "Illinois J. Math. 1 (1957), 591-606"
     type: "paper"
     location: "https://doi.org/10.1215/ijm/1255380682"
-    relationship: "formalizes"
+    relationship: "independently-proves"
     note: >-
-      The strong converse for memoryless channels. The proof is the one behind Gallager's bound: the
-      channel is compared with the law of the output that attains the capacity, and the variance of
-      the logarithm of the likelihood ratio is bounded.
+      The strong converse for memoryless channels. The proof is the later one behind Gallager's
+      bound: the channel is compared with the law of the output that attains the capacity, and the
+      variance of the logarithm of the likelihood ratio is bounded.
     author_endorsement: "not-contacted"
   - title: "Elements of Information Theory (2nd ed.)"
     authors:
@@ -124,10 +124,11 @@ status:
     the convergence to zero of the probability that a random code is bad.
 
 
-    Not formalized in this entry: channels with memory; the rate at which the probabilities of error
-    converge, and the error exponents; codes with feedback; the capacity for a given cost of the
-    inputs; the uniqueness of the law of the output that attains the capacity; the algorithm that
-    computes the capacity.
+    Not formalized in this entry: a source of messages that is sent over the channel, and the least
+    equivocation at a rate above the capacity (the other parts of Shannon's Theorem 11); channels
+    with memory; the rate at which the probabilities of error converge, and the error exponents;
+    codes with feedback; the capacity for a given cost of the inputs; the uniqueness of the law of
+    the output that attains the capacity; the algorithm that computes the capacity.
   sorry_count: 0
   sorry_in_definitions: 0
   axioms: []
@@ -185,9 +186,9 @@ review:
   notes: >-
     No human review. An AI agent that took no part in writing the entry read its statements and
     definitions and this file for wrong or vacuous statements, misleading descriptions and wrong
-    citations. Its valid remarks were followed. It did not check the proofs, which Lean has checked,
-    and could not read all the cited sources: some citations rest on reviews, abstracts and later
-    papers.
+    citations. Its valid remarks were followed. It did not check the proofs, which Lean has checked.
+    Of the cited sources it read only Shannon's paper of 1948. Some other citations rest on reviews,
+    abstracts and later papers.
 
 alignment:
   namespace: "MemorylessCapacityChallenge"
@@ -234,13 +235,14 @@ alignment:
       status: "proved"
       note: >-
         With equality.
-    - source: "Shannon 1948, Theorem 11, for memoryless channels"
+    - source: "Shannon 1948, Theorem 11, the transmission below the capacity, for memoryless channels"
       lean: "MemorylessCapacityChallenge.exists_code"
       module: "MemorylessCapacity.Challenge"
       status: "proved"
       note: >-
-        With a small probability of error for each message.
-    - source: "Wolfowitz 1957; Gallager 1968, Theorem 5.8.5"
+        For codes of equally long blocks, without a source of messages. With a small probability of
+        error for each message.
+    - source: "Wolfowitz 1957; Shannon 1948, Theorem 12 (the upper bound of the number of signals)"
       lean: "MemorylessCapacityChallenge.strong_converse"
       module: "MemorylessCapacity.Challenge"
       status: "proved"

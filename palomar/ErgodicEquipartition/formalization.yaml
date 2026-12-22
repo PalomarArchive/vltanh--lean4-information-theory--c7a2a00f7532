@@ -7,15 +7,15 @@ project:
     Lean 4 proofs of the equipartition theorem of Shannon, McMillan and Breiman for densities. For a
     stationary ergodic sequence of real samples whose blocks have densities with an entropy h for
     each sample, minus the logarithm of the density of the first n samples, divided by n, tends to h
-    almost surely; without ergodicity it converges in the mean to an invariant function. The same
-    holds in the mean for letters of a finite alphabet. The pointwise ergodic theorem, for maps and
-    for flows, is proved with it.
+    almost surely; without ergodicity it converges in the mean to an invariant function. For letters
+    of a finite alphabet the convergence in the mean is proved. The pointwise theorem for ergodic
+    maps and flows is proved too.
 
 
-    Also: a linear filter of frequency response R adds the integral of log |R| to the entropy for
-    each sample of any stationary sequence of finite variance, normal or not; Szegő's theorem on the
-    determinants of Toeplitz matrices; and the entropy for each sample of a normal sequence with a
-    spectral density.
+    Also: a linear filter of frequency response R, with log |R| integrable, adds the integral of log
+    |R| to the entropy for each sample (the entropy rate) of any stationary sequence of finite
+    variance, normal or not; Szegő's theorem on the determinants of Toeplitz matrices; and the
+    entropy for each sample of a normal sequence with a spectral density.
   authors:
     - "The-Anh Vu-Le"
   license: "Apache-2.0"
@@ -103,11 +103,11 @@ sources:
     id: "Ann. Inst. H. Poincaré Probab. Statist. 25 (1989), 93-98"
     type: "paper"
     location: "http://www.numdam.org/item/AIHPB_1989__25_1_93_0"
-    relationship: "formalizes"
+    relationship: "background"
     note: >-
-      The covering argument only: an orbit is cut into intervals of small cost, chosen one after the
-      other, and single points. It gives here the lower bound of minus the logarithm of the density
-      of a long block. Kingman's theorem is not part of the entry.
+      The covering argument of its proof is followed: an orbit is cut into intervals of small cost,
+      chosen one after the other, and single points. It gives here the lower bound of minus the
+      logarithm of the density of a long block. Kingman's theorem is not part of the entry.
     author_endorsement: "not-contacted"
   - title: "Proof of the ergodic theorem"
     authors:
@@ -115,18 +115,18 @@ sources:
     id: "Proc. Nat. Acad. Sci. USA 17 (1931), 656-660"
     type: "paper"
     location: "https://doi.org/10.1073/pnas.17.12.656"
-    relationship: "formalizes"
+    relationship: "independently-proves"
     note: >-
       The pointwise ergodic theorem, for ergodic maps. The proof is the later one by the maximal
       inequality.
     author_endorsement: "not-contacted"
   - title: "Zu Birkhoffs Lösung des Ergodenproblems"
     authors:
-      - "Aleksandr Khintchine"
+      - "Aleksandr Khinchin"
     id: "Math. Ann. 107 (1932), 485-488"
     type: "paper"
     location: "https://doi.org/10.1007/BF01448905"
-    relationship: "formalizes"
+    relationship: "independently-proves"
     note: >-
       The theorem for measurable flows and integrable functions; here reduced to the theorem for
       maps by the integrals over unit intervals of time.
@@ -137,7 +137,7 @@ sources:
     id: "Math. Z. 6 (1920), 167-202"
     type: "paper"
     location: "https://doi.org/10.1007/BF01199955"
-    relationship: "formalizes"
+    relationship: "independently-proves"
     note: >-
       The limit of the determinants of the Toeplitz matrices of a density. The proof is not Szegő's:
       the normal sequence is white noise behind a filter, and the theorem on filters gives the
@@ -249,9 +249,13 @@ fidelity:
     each degree of freedom; the entry has their samples, and the logarithm of the gain is averaged
     over the band of width one. He does not state conditions on the filter; here the frequency
     response is square integrable, nonzero almost everywhere, with an integrable logarithm, and the
-    output is the limit in the mean of the convolutions. In a search of the literature no proof of
-    the theorem on filters in this generality was found: the proofs found have a normal input, or
-    conditions on the filter.
+    output is the limit in the mean of the convolutions. Theorem 14 as printed has the factor 1/W
+    before the integral of log |Y(f)|^2 over the band. For the entropy for each degree of freedom
+    the factor is 1/(2W), which agrees with Shannon's form of the theorem for the entropy power, and
+    the entry has this one. Shannon's ensembles are ergodic for all shifts of time; the entry
+    assumes, for the almost sure convergence, that the sequence of samples is ergodic for the shift
+    by one sample. In a search of the literature no proof of the theorem on filters in this
+    generality was found: the proofs found have a normal input, or conditions on the filter.
 
 
     Proofs. The convergence in the mean for densities is not proved as by Moy, but by a division of
@@ -270,9 +274,9 @@ review:
   notes: >-
     No human review. An AI agent that took no part in writing the entry read its statements and
     definitions and this file for wrong or vacuous statements, misleading descriptions and wrong
-    citations. Its valid remarks were followed. It did not check the proofs, which Lean has checked,
-    and could not read all the cited sources: some citations rest on reviews, abstracts and later
-    papers.
+    citations. Its valid remarks were followed. It did not check the proofs, which Lean has checked.
+    Of the cited sources it read only Shannon's paper of 1948. Some other citations rest on reviews,
+    abstracts and later papers.
 
 alignment:
   namespace: "ErgodicEquipartitionChallenge"
@@ -283,7 +287,7 @@ alignment:
       status: "proved"
       note: >-
         For ergodic maps, where the limit is the mean.
-    - source: "Khintchine 1932"
+    - source: "Khinchin 1932"
       lean: "ErgodicEquipartitionChallenge.tendsto_flowAverage"
       module: "ErgodicEquipartition.Challenge"
       status: "proved"
@@ -331,7 +335,7 @@ alignment:
       status: "proved"
       note: >-
         For even densities, for which the matrices are real.
-    - source: "Szegő 1920, for normal sequences"
+    - source: "Szegő 1920 for the determinants; Shannon 1948, Section 20, for the entropy of normal laws"
       lean: "ErgodicEquipartitionChallenge.hasEntropyRate_of_isGaussianProcess"
       module: "ErgodicEquipartition.Challenge"
       status: "proved"
@@ -348,7 +352,8 @@ alignment:
       module: "ErgodicEquipartition.Challenge"
       status: "proved"
       note: >-
-        For every stationary input of finite variance, normal or not.
+        For every stationary input of finite variance, normal or not, with the factor explained
+        under divergences.
     - source: "Shannon 1948, Theorem 14, when the mean of the logarithm of the gain is minus infinity"
       lean: "ErgodicEquipartitionChallenge.tendsto_entropy_atBot_of_isFilterOutput"
       module: "ErgodicEquipartition.Challenge"

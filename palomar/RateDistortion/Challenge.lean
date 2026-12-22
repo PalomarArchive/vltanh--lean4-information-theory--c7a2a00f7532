@@ -47,13 +47,16 @@ attain the rate. The sources of the results are
 * `rate_convex`: the rate is a convex function of `D`.
 * `rate_le_log_of_code`, `sourceRate_le_of_code`: the converse of the coding theorem, for one
   message in any space and for sequences.
-* `isMin_iff_exp_form`, `rate_eq_of_exp_form`, `exp_form_of_rate_eq`, `exists_isMin`: the systems
-  that attain the rate are those whose joint law has a density `B x * exp (-s * d x y)` with respect
-  to the product of its marginals.
+* `isMin_iff_exp_form`, `exists_isMin`: the systems that minimize the information plus `s > 0` times
+  the mean distance are those whose joint law has a density `B x * exp (-s * d x y)` with respect to
+  the product of its marginals, `∫ B x * exp (-s * d x y) dμ x ≤ 1` for every `y`.
+* `rate_eq_of_exp_form`, `exp_form_of_rate_eq`: a system of this form attains the rate for its mean
+  distance; a system that attains the rate for `D` has this form if the rate is finite for some
+  smaller mean distance and strictly smaller for some greater one.
 * `tendsto_rate_div`: the rate for each sample of a stationary source is a limit.
 * `exists_code`: the coding theorem for a stationary ergodic source.
-* `rate_fairDigits_zero`, `rate_whiteNoise`: two known values, which test the definitions: `n` fair
-  digits without error need `n * log 2`, and white Gaussian noise `n / 2 * log (Q / N)`.
+* `rate_fairDigits_zero`, `rate_whiteNoise`: known values, which test the definitions: `n` fair
+  digits without error need `n * log 2`, and white Gaussian noise `n / 2 * log (Q / N)` for `N ≤ Q`.
 * `rate_le_of_power`, `le_rate_of_density`: for the mean square error, the bounds of the rate of any
   source by its power and by its entropy.
 
@@ -172,7 +175,8 @@ theorem exp_form_of_rate_eq (hd : Measurable (Function.uncurry d)) {κ : Kernel 
       ∀ y, ∫⁻ x, ENNReal.ofReal (B x * Real.exp (-s * d x y)) ∂μ ≤ 1 := by
   sorry
 
-/-- **A best system exists** when the recovered messages form a compact space and the distance is
+/-- **A best system exists**: for every `s > 0` some system minimizes the information plus `s` times
+the mean distance, when the recovered messages form a compact metrizable space and the distance is
 continuous in the recovered message. -/
 theorem exists_isMin [TopologicalSpace β] [TopologicalSpace.MetrizableSpace β] [BorelSpace β]
     [CompactSpace β] [Nonempty β] (hd : Measurable (Function.uncurry d))
@@ -199,10 +203,10 @@ theorem tendsto_rate_div (hμ : MeasurePreserving shift μ μ) (hd : Measurable 
   sorry
 
 /-- **The source coding theorem with a fidelity criterion.** Let the source be stationary and
-ergodic, and the distance continuous, with a letter `y₀` at a finite mean distance from a sample.
+ergodic, and the distance continuous, with a number `y₀` at a finite mean distance from a sample.
 For `R` above the rate for `D` and `ε > 0`, for all large `N` the blocks of `N` samples can be
-encoded as at most `exp (N * R)` numbers and recovered with a mean distance at most `D + ε`. The
-samples need not be independent, nor their values finite in number or bounded. -/
+encoded as one of at most `exp (N * R)` numbers and recovered with a mean distance at most `D + ε`.
+The samples need not be independent, nor their values finite in number or bounded. -/
 theorem exists_code (hμ : Ergodic shift μ) (hd : Continuous (Function.uncurry d)) {y₀ : ℝ}
     (hy₀ : ∫⁻ x, d (x 0) y₀ ∂μ ≠ ⊤) {D : ℝ≥0∞} (hD : D ≠ ⊤) {R : ℝ}
     (hR : sourceRate μ d D < ENNReal.ofReal R) {ε : ℝ≥0∞} (hε : 0 < ε) :
@@ -240,7 +244,7 @@ theorem rate_whiteNoise {n : ℕ} (hn : 0 < n) {Q N : ℝ≥0} (hQ : 0 < Q) (hN 
 
 /-- **White Gaussian noise is the worst source of its power.** For every source of blocks of `n`
 samples of mean square at most `Q`, the rate for the mean square error `N` is at most
-`n / 2 * log (Q / N)`. -/
+`n / 2 * log (Q / N)`, and zero if `N ≥ Q`. -/
 theorem rate_le_of_power {n : ℕ} (hn : 0 < n) (μ : Measure (Fin n → ℝ)) [IsProbabilityMeasure μ]
     {Q N : ℝ≥0} (hQ : ∫⁻ x, ∑ i, ‖x i‖ₑ ^ 2 ∂μ ≤ n * Q) (hN : 0 < N) :
     rate μ (blockDist sqDist n) N ≤ ENNReal.ofReal (n / 2 * Real.log (Q / N)) := by

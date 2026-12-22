@@ -8,7 +8,7 @@ project:
     R^n with finite entropies and finite mean squares, N(X + Y) >= N(X) + N(Y), where N(X) is exp(2
     h(X) / n) / (2 pi e) and h the differential entropy. The laws need no smoothness. For two normal
     laws equality holds exactly when the covariance matrices are proportional. The inequality passes
-    to independent stationary sequences, whose sum has an entropy for each sample.
+    to independent stationary sequences, whose sum has an entropy per sample (an entropy rate).
 
 
     Also: the normal law is the only law of greatest entropy for given covariances, and Cramér's
@@ -170,9 +170,9 @@ review:
   notes: >-
     No human review. An AI agent that took no part in writing the entry read its statements and
     definitions and this file for wrong or vacuous statements, misleading descriptions and wrong
-    citations. Its valid remarks were followed. It did not check the proofs, which Lean has checked,
-    and could not read all the cited sources: some citations rest on reviews, abstracts and later
-    papers.
+    citations. Its valid remarks were followed. It did not check the proofs, which Lean has checked.
+    Of the cited sources it read only Shannon's paper of 1948. Some other citations rest on reviews,
+    abstracts and later papers.
 
 alignment:
   namespace: "EntropyPowerInequalityChallenge"
@@ -220,12 +220,12 @@ alignment:
       status: "proved"
       note: >-
         For vectors, with the finite entropy of the sum.
-    - source: "Stam 1959 (the case of equality, for normal laws)"
+    - source: "Shannon 1948, Appendix 6; Stam 1959 (the case of equality, for normal laws)"
       lean: "EntropyPowerInequalityChallenge.entropyPower_add_eq_iff"
       module: "EntropyPowerInequality.Challenge"
       status: "proved"
       note: >-
-        One direction for all laws, that equality forces normal laws, is not part of the statement.
+        That equality forces both laws to be normal is not stated.
     - source: "Shannon 1948, Theorem 15, for ensembles"
       lean: "EntropyPowerInequalityChallenge.exists_hasEntropyRate_add"
       module: "EntropyPowerInequality.Challenge"

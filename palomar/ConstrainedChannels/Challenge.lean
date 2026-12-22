@@ -16,7 +16,7 @@ carry per unit of time, and which source uses it best? The sources of the result
 * C. E. Shannon, *A mathematical theory of communication*, Bell System Tech. J. 27 (1948), 379–423:
   the capacity by the determinant equation, and the source of greatest entropy;
 * W. Parry, *Intrinsic Markov chains*, Trans. Amer. Math. Soc. 112 (1964), 55–66: the uniqueness of
-  that source, for symbols of equal duration.
+  that source, for symbols of equal duration and among all stationary processes.
 
 ## Conventions
 
@@ -30,9 +30,10 @@ carry per unit of time, and which source uses it best? The sources of the result
   at most `T`. Logarithms are natural: the capacity is in nats per unit of time.
 * `ch.durationMatrix x` is the matrix `D(x)` with the entries `∑ x ^ (-dur a)`, the sum over the
   symbols `a` that lead from `i` to `j`; a symbol leads from a state to one state only.
-* A stationary source on the channel (`ch.IsSource p P`) chooses the symbol `a` in the state `i`
-  with probability `p i a`; `P` is a stationary law of the states. `ch.entropyPerTime p P` is its
-  entropy per symbol divided by the mean duration of a symbol.
+* A stationary source on the channel (`ch.IsSource p P`) is a Markov source on its states: in the
+  state `i` it chooses the symbol `a` with probability `p i a`, whatever happened before, and `P` is
+  a stationary law of the states. `ch.entropyPerTime p P` is its entropy per symbol divided by the
+  mean duration of a symbol.
 
 ## Statements
 
@@ -42,7 +43,7 @@ carry per unit of time, and which source uses it best? The sources of the result
   `det (D(x) - 1) = 0`, and otherwise it is zero.
 * `tendsto_log_ncard_signalsFrom`: the signals sent from a fixed state that leads to all the others
   grow at the same rate.
-* `hasCapacity_unconstrained`, `hasCapacity_goldenRatio`: two known cases, which test the
+* `hasCapacity_unconstrained`, `hasCapacity_goldenRatio`: known cases, which test the
   definitions. Without constraints the capacity is `log X`, `∑ a, X ^ (-dur a) = 1`; for the binary
   sequences without two successive ones it is the logarithm of the golden ratio.
 * `isGreatest_entropyPerTime`: the capacity is the greatest entropy per unit of time of a stationary

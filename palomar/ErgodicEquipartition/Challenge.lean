@@ -1,5 +1,6 @@
 module
 
+public import Mathlib.Analysis.CStarAlgebra.Classes
 public import Mathlib.Analysis.SpecialFunctions.Log.NegMulLog
 public import Mathlib.Dynamics.BirkhoffSum.Average
 public import Mathlib.Dynamics.Ergodic.Ergodic
@@ -16,10 +17,9 @@ Let `T` be a map that preserves a probability measure `μ`, and `x` a random var
 `x ω, x (T ω), x (T² ω), …` form a stationary sequence, and every stationary sequence is of this
 form. For a long block of an ergodic sequence, the logarithm of the probability of the block, or of
 its density, divided by the length, is near to a constant: minus the entropy for each sample. The
-entry proves this equipartition for letters of a finite alphabet and for real samples, with the
-pointwise ergodic theorem on which it rests. It also gives the entropy for each sample of a normal
-sequence with a spectral density, and the change of this entropy by a filter. The sources of the
-results are
+entry proves this equipartition for letters of a finite alphabet and for real samples, and the
+pointwise ergodic theorem on which it rests. It also gives the entropy of a normal sequence with a
+spectral density, and the change of the entropy by a filter. The sources of the results are
 
 * G. D. Birkhoff, *Proof of the ergodic theorem*, Proc. Nat. Acad. Sci. USA 17 (1931), 656–660, and
   A. Khinchin, *Zu Birkhoffs Lösung des Ergodenproblems*, Math. Ann. 107 (1932), 485–488: the
@@ -41,10 +41,10 @@ results are
 * `entropy` is the differential entropy in nats, minus the mean of the logarithm `llr μ volume` of
   the density. `HasFiniteEntropy` says that the density exists and that the mean is finite.
   `HasEntropyRate T x μ h` says that this holds for the blocks and that their entropy divided by the
-  length tends to `h`, which may be negative.
+  length tends to `h`, the entropy rate, which may be negative.
 * Frequencies are in cycles for each unit of time, in `(-1/2, 1/2]`. In Lean `log 0 = 0`; so a
-  theorem on the integral of `log (S ν)` or of `log ‖R ν‖` assumes that the function has almost no
-  zero.
+  theorem on the integral of `log (S ν)` or of `log ‖R ν‖` assumes `S` or `R` nonzero almost
+  everywhere.
 * A filter is given by its frequency response `R`, square integrable, with `R (-ν)` the conjugate of
   `R ν`, so that it takes real sequences to real sequences. Its output depends on the input at all
   times, so `T` is then invertible.
@@ -54,7 +54,7 @@ results are
 * `tendsto_birkhoffAverage`, `tendsto_flowAverage`: the pointwise ergodic theorem.
 * `integral_neg_log_blockLaw`, `tendsto_neg_log_blockLaw`: equipartition for letters, in the mean.
 * `entropy_withDensity`, `hasEntropyRate_of_iIndepFun`: the entropy of a law given by a density, and
-  the entropy for each sample of independent samples, which test the definitions.
+  that of independent samples, which test the definitions.
 * `tendsto_neg_llr_blockLaw`, `ae_tendsto_neg_llr_blockLaw`: equipartition for densities, in the
   mean for any stationary sequence, and almost surely for an ergodic one.
 * `tendsto_log_det_toeplitz`, `hasEntropyRate_of_isGaussianProcess`: Szegő's theorem, and the
@@ -206,9 +206,9 @@ theorem tendsto_neg_llr_blockLaw (hT : MeasurePreserving T μ μ) (hx : Measurab
         atTop (𝓝 0) := by
   sorry
 
-/-- **Equipartition for densities, almost surely** (Shannon, McMillan, Breiman). For an ergodic
-sequence of real samples with the entropy `h` for each sample, minus the logarithm of the density of
-the block that occurs, divided by its length, tends to `h` almost surely. -/
+/-- **Equipartition for densities, almost surely** (Barron). For an ergodic sequence of real samples
+with the entropy `h` for each sample, minus the logarithm of the density of the block that occurs,
+divided by its length, tends to `h` almost surely. -/
 theorem ae_tendsto_neg_llr_blockLaw (hT : Ergodic T μ) (hx : Measurable x)
     (hh : HasEntropyRate T x μ h) :
     ∀ᵐ ω ∂μ, Tendsto (fun n : ℕ ↦ -llr (blockLaw T x μ n) volume (block T x n ω) / n) atTop
@@ -237,9 +237,9 @@ variable {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} [IsProbabilityMeasu
   {x : Ω → ℝ}
 
 /-- **The entropy of a normal sequence with a spectral density.** Let the samples `x (T^k ω)` be
-jointly normal, with the covariances `∫ S(ν) cos (2πkν) dν`. Their entropy for each sample is
-`(1/2) log (2πe) + (1/2) ∫ log S`. For white noise of variance `N`, `S` is the constant `N` and the
-entropy is `(1/2) log (2πeN)`. -/
+jointly normal, with the covariances `∫ S(ν) cos (2πkν) dν`, `S` as in Szegő's theorem. Their
+entropy for each sample is `(1/2) log (2πe) + (1/2) ∫ log S`. For white noise of variance `N`, `S`
+is the constant `N` and the entropy is `(1/2) log (2πeN)`. -/
 theorem hasEntropyRate_of_isGaussianProcess (hS0 : ∀ ν, 0 ≤ S ν)
     (hSpos : ∀ᵐ ν ∂(volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))), 0 < S ν)
     (hSeven : ∀ ν, S (-ν) = S ν) (hS : IntervalIntegrable S volume (-1 / 2) (1 / 2))
@@ -259,8 +259,8 @@ section Filter
 variable {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} [IsProbabilityMeasure μ]
   {T : Equiv.Perm Ω} {x z : Ω → ℝ} {R : ℝ → ℂ} {h : ℝ}
 
-/-- When the impulse response `r` is summable, the frequency response is the sum of the series
-`∑ r j e^{-2πijν}`, and the output of the filter is the convolution `∑ r j x (T^(-j) ω)`. -/
+/-- Let `r` be summable and `R ν = ∑ r j e^{-2πijν}`. Then `r` is the impulse response of `R`, and
+the output of the filter is the convolution `∑ r j x (T^(-j) ω)`. -/
 theorem isFilterOutput_tsum (hT : MeasurePreserving T μ μ) (hT' : Measurable T.symm)
     (hx : Measurable x) (hx2 : MemLp x 2 μ) {r : ℤ → ℝ} (hr : Summable r)
     (hR : ∀ ν, R ν = ∑' j : ℤ, (r j : ℂ) * Complex.exp (-(2 * π * Complex.I * j * ν))) :
@@ -270,7 +270,7 @@ theorem isFilterOutput_tsum (hT : MeasurePreserving T μ μ) (hT' : Measurable T
 
 /-- **The entropy of the output of a filter.** Let `x (T^k ω)` be a stationary sequence of finite
 variance with the entropy `h` for each sample, and `R` the frequency response of a filter, square
-integrable, with almost no zero and with `log ‖R‖` integrable. The blocks of the output have a
+integrable, nonzero almost everywhere, with `log ‖R‖` integrable. The blocks of the output have a
 finite entropy, and the output has the entropy `h + ∫ log ‖R ν‖ dν` for each sample. -/
 theorem hasEntropyRate_of_isFilterOutput (hT : MeasurePreserving T μ μ) (hT' : Measurable T.symm)
     (hx : Measurable x) (hx2 : MemLp x 2 μ) (hz : Measurable z)

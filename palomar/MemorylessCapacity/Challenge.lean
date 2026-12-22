@@ -15,8 +15,8 @@ rate at which messages can be sent, with a sharp threshold: below the capacity t
 error can be made as small as one likes, and above it the probability tends to one for every code.
 The sources of the results are
 
-* C. E. Shannon, *A mathematical theory of communication*, Bell System Tech. J. 27 (1948), 379–423
-  and 623–656: the capacity, the sum of channels, symmetric channels, coding by random codes;
+* C. E. Shannon, *A mathematical theory of communication*, Bell System Tech. J. 27 (1948), 379–423:
+  the capacity, the sum of channels, symmetric channels, coding by random codes;
 * R. G. Gallager, *Information Theory and Reliable Communication*, Wiley, 1968: the conditions of
   optimality (Theorem 4.5.1) and the bound behind the strong converse (Theorem 5.8.5);
 * J. Wolfowitz, *The coding of messages subject to chance errors*, Illinois J. Math. 1 (1957),
@@ -165,11 +165,11 @@ theorem exists_code [Nonempty X] {W : Matrix X Y ℝ} (hW : IsChannel W) {R : �
       Real.exp (n * R) ≤ M ∧ ∀ m, errorProb (block W n) c g m ≤ δ := by
   sorry
 
-/-- **The strong converse.** Above the capacity almost nothing arrives: for `R > C` and `δ > 0`,
-for all large `n`, in every code of at least `exp (n * R)` messages, sent as blocks of `n` letters,
-the average probability of a wrong decoding is at least `1 - δ`. With `exists_code`, the greatest
-number of messages of an average probability of error at most `ε` is `exp (n * (C + o(1)))`, for
-every `0 < ε < 1`. -/
+/-- **The strong converse.** Above the capacity the probability of error tends to one: for `R > C`
+and `δ > 0`, for all large `n`, in every code of at least `exp (n * R)` messages, sent as blocks of
+`n` letters, the average probability of a wrong decoding is at least `1 - δ`. With `exists_code`,
+for every `0 < ε < 1` the greatest number of messages of an average probability of error at most `ε`
+is `exp (n * (C + o(1)))`. -/
 theorem strong_converse [Nonempty X] {W : Matrix X Y ℝ} (hW : IsChannel W) {R : ℝ}
     (hR : capacity W < R) {δ : ℝ} (hδ : 0 < δ) :
     ∀ᶠ n : ℕ in atTop, ∀ (M : ℕ) (c : Fin M → Fin n → X) (g : (Fin n → Y) → Fin M),

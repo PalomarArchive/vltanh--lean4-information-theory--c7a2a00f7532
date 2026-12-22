@@ -12,8 +12,8 @@ The entropy power of a random vector of `ℝⁿ` is the variance of the white Ga
 the same entropy. The entropy power inequality says that the entropy power of a sum of two
 independent vectors is at least the sum of their entropy powers. The entry proves it for vectors
 and, for each sample, for stationary sequences, with the case of equality for normal laws. It also
-proves the two facts on normal laws that go with it: they have the largest entropy for given
-covariances, and a normal law is the convolution of normal laws only. The sources of the results are
+proves that the normal laws have the largest entropy for given covariances, and that a normal law is
+the convolution of normal laws only. The sources of the results are
 
 * C. E. Shannon, *A mathematical theory of communication*, Bell System Tech. J. 27 (1948), 623–656:
   the statement of the inequality, the maximum entropy of normal laws;
@@ -21,7 +21,7 @@ covariances, and a normal law is the convolution of normal laws only. The source
   Inform. and Control 2 (1959), 101–112, and N. M. Blachman, *The convolution inequality for entropy
   powers*, IEEE Trans. Inform. Theory 11 (1965), 267–271: the first proofs of the inequality;
 * O. Rioul, *Yet another proof of the entropy power inequality*, IEEE Trans. Inform. Theory 63
-  (2017), 3595–3599: the proof that is formalized;
+  (2017), 3595–3599: the argument that the proof follows;
 * H. Cramér, *Über eine Eigenschaft der normalen Verteilungsfunktion*, Math. Z. 41 (1936), 405–414:
   the decomposition of normal laws.
 
