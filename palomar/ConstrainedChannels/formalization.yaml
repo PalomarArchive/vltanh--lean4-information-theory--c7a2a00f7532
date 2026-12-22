@@ -14,8 +14,8 @@ project:
 
     The capacity is the greatest entropy per unit of time of a stationary Markov source on the
     states of the channel. For a strongly connected graph only one such source attains it, and it is
-    given by the positive eigenvectors of D(e^C). The graph need not be connected for the other
-    results.
+    given by the positive eigenvectors of D(e^C). For the capacity and the greatest entropy the
+    graph need not be connected.
   authors:
     - "The-Anh Vu-Le"
   license: "Apache-2.0"
