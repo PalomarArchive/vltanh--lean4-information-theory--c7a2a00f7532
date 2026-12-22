@@ -1,0 +1,26 @@
+{
+  "challenge_module": "ErgodicEquipartition.Challenge",
+  "solution_module": "ErgodicEquipartition.Solution",
+  "theorem_names": [
+    "ErgodicEquipartitionChallenge.tendsto_birkhoffAverage",
+    "ErgodicEquipartitionChallenge.tendsto_flowAverage",
+    "ErgodicEquipartitionChallenge.integral_neg_log_blockLaw",
+    "ErgodicEquipartitionChallenge.tendsto_neg_log_blockLaw",
+    "ErgodicEquipartitionChallenge.entropy_withDensity",
+    "ErgodicEquipartitionChallenge.hasEntropyRate_of_iIndepFun",
+    "ErgodicEquipartitionChallenge.tendsto_neg_llr_blockLaw",
+    "ErgodicEquipartitionChallenge.ae_tendsto_neg_llr_blockLaw",
+    "ErgodicEquipartitionChallenge.tendsto_log_det_toeplitz",
+    "ErgodicEquipartitionChallenge.hasEntropyRate_of_isGaussianProcess",
+    "ErgodicEquipartitionChallenge.isFilterOutput_tsum",
+    "ErgodicEquipartitionChallenge.hasEntropyRate_of_isFilterOutput",
+    "ErgodicEquipartitionChallenge.tendsto_entropy_atBot_of_isFilterOutput"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

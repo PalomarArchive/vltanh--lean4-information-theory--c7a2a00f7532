@@ -1,0 +1,26 @@
+{
+  "challenge_module": "RateDistortion.Challenge",
+  "solution_module": "RateDistortion.Solution",
+  "theorem_names": [
+    "RateDistortionChallenge.rate_convex",
+    "RateDistortionChallenge.rate_le_log_of_code",
+    "RateDistortionChallenge.isMin_iff_exp_form",
+    "RateDistortionChallenge.rate_eq_of_exp_form",
+    "RateDistortionChallenge.exp_form_of_rate_eq",
+    "RateDistortionChallenge.exists_isMin",
+    "RateDistortionChallenge.tendsto_rate_div",
+    "RateDistortionChallenge.exists_code",
+    "RateDistortionChallenge.sourceRate_le_of_code",
+    "RateDistortionChallenge.rate_fairDigits_zero",
+    "RateDistortionChallenge.rate_whiteNoise",
+    "RateDistortionChallenge.rate_le_of_power",
+    "RateDistortionChallenge.le_rate_of_density"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

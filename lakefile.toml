@@ -2,7 +2,7 @@ name = "InformationTheory"
 version = "0.1.0"
 keywords = ["math", "probability", "information-theory"]
 description = "Information theory in Lean 4: entropy, sources and channels, typical sequences, differential entropy, the entropy power inequality and the sampling theorem"
-defaultTargets = ["InformationTheory"]
+defaultTargets = ["InformationTheory", "Palomar"]
 
 [leanOptions]
 pp.unicode.fun = true
@@ -20,3 +20,17 @@ rev = "v4.37.0-rc1"
 [[lean_lib]]
 name = "InformationTheory"
 globs = ["InformationTheory.*"]
+
+# The definitions, the Challenge and the Solution of each Palomar entry, as the modules
+# `ConstrainedChannels.Defs`, `ConstrainedChannels.Challenge`, `ConstrainedChannels.Solution`, ...
+# of the source directory `palomar/`.
+[[lean_lib]]
+name = "Palomar"
+srcDir = "palomar"
+globs = [
+  "ConstrainedChannels.+",
+  "EntropyPowerInequality.+",
+  "ErgodicEquipartition.+",
+  "MemorylessCapacity.+",
+  "RateDistortion.+",
+]

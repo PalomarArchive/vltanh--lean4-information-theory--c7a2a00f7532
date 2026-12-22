@@ -1,0 +1,23 @@
+{
+  "challenge_module": "EntropyPowerInequality.Challenge",
+  "solution_module": "EntropyPowerInequality.Solution",
+  "theorem_names": [
+    "EntropyPowerInequalityChallenge.entropy_withDensity",
+    "EntropyPowerInequalityChallenge.entropy_uniform",
+    "EntropyPowerInequalityChallenge.entropy_multivariateGaussian",
+    "EntropyPowerInequalityChallenge.entropyPower_multivariateGaussian",
+    "EntropyPowerInequalityChallenge.entropy_le_of_covMatrix",
+    "EntropyPowerInequalityChallenge.entropyPower_le",
+    "EntropyPowerInequalityChallenge.entropyPower_add_le",
+    "EntropyPowerInequalityChallenge.entropyPower_add_eq_iff",
+    "EntropyPowerInequalityChallenge.exists_hasEntropyRate_add",
+    "EntropyPowerInequalityChallenge.isGaussian_conv_iff"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}
