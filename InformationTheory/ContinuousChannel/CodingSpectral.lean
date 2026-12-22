@@ -2,6 +2,7 @@ module
 
 public import InformationTheory.ContinuousChannel.CodingGaussian
 public import InformationTheory.Differential.Gaussian
+public import InformationTheory.Ensembles.Samples
 public import InformationTheory.RateDistortion.Divergence
 public import Mathlib.Analysis.Matrix.PosDef
 public import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
@@ -42,35 +43,10 @@ theorem pi_gaussianReal_eq_withDensity {a : Fin n → ℝ} (ha : ∀ i, 0 < a i)
     Measure.pi (fun i ↦ gaussianReal 0 (a i).toNNReal) =
       volume.withDensity fun z : Fin n → ℝ ↦
         ENNReal.ofReal (∏ i, gaussianPDFReal 0 (a i).toNNReal (z i)) := by
-  have hv : ∀ i, (a i).toNNReal ≠ 0 := fun i ↦ (Real.toNNReal_pos.2 (ha i)).ne'
-  refine Measure.pi_eq fun s hs ↦ ?_
-  have hint : Integrable fun x : Fin n → ℝ ↦
-      ∏ i, (s i).indicator (gaussianPDFReal 0 (a i).toNNReal) (x i) :=
-    Integrable.fintype_prod fun i ↦ (integrable_gaussianPDFReal 0 _).indicator (hs i)
-  have hind : ∀ x : Fin n → ℝ, (Set.univ.pi s).indicator
-      (fun x ↦ ENNReal.ofReal (∏ i, gaussianPDFReal 0 (a i).toNNReal (x i))) x =
-      ENNReal.ofReal (∏ i, (s i).indicator (gaussianPDFReal 0 (a i).toNNReal) (x i)) := by
-    intro x
-    by_cases hx : x ∈ Set.univ.pi s
-    · rw [Set.indicator_of_mem hx]
-      congr 1
-      exact Finset.prod_congr rfl fun i _ ↦ (Set.indicator_of_mem (hx i trivial) _).symm
-    · rw [Set.indicator_of_notMem hx]
-      simp only [Set.mem_univ_pi, not_forall] at hx
-      obtain ⟨i, hi⟩ := hx
-      rw [Finset.prod_eq_zero (Finset.mem_univ i) (Set.indicator_of_notMem hi _),
-        ENNReal.ofReal_zero]
-  have hnn : ∀ i x, 0 ≤ (s i).indicator (gaussianPDFReal 0 (a i).toNNReal) x := fun i x ↦
-    Set.indicator_nonneg (fun y _ ↦ gaussianPDFReal_nonneg _ _ y) _
-  rw [withDensity_apply _ (MeasurableSet.univ_pi hs),
-    ← lintegral_indicator (MeasurableSet.univ_pi hs)]
-  simp_rw [hind]
-  rw [← ofReal_integral_eq_lintegral_ofReal hint (ae_of_all _ fun x ↦
-      Finset.prod_nonneg fun i _ ↦ hnn i _),
-    integral_fintype_prod_volume_eq_prod, ENNReal.ofReal_prod_of_nonneg fun i _ ↦
-      integral_nonneg fun y ↦ hnn i y]
-  refine Finset.prod_congr rfl fun i _ ↦ ?_
-  rw [integral_indicator (hs i), gaussianReal_apply_eq_integral _ (hv i)]
+  rw [← pi_withDensity_ofReal_family (fun _ ↦ gaussianPDFReal_nonneg _ _)
+    fun _ ↦ integrable_gaussianPDFReal _ _]
+  exact congrArg Measure.pi (funext fun i ↦
+    gaussianReal_of_var_ne_zero 0 (Real.toNNReal_pos.2 (ha i)).ne')
 
 private theorem measurePreserving_mulVec {U : Matrix (Fin n) (Fin n) ℝ} (hU : Uᵀ * U = 1) :
     MeasurePreserving U.mulVec (volume : Measure (Fin n → ℝ)) volume := by

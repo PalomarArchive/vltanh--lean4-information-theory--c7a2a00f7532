@@ -14,10 +14,11 @@ sequence is stationary if the shift by one sample preserves its law, and ergodic
 ergodic for its law. `p n` is the joint density of the `n` successive samples
 `X 0, …, X (n - 1)`; the entropy per sample (per degree of freedom) is `H = lim H(p n) / n`.
 
-A sequence of independent centred Gaussian samples of variance `N` has entropy `log √(2πeN)` per
-sample, the largest entropy per sample of any stationary sequence of power `E X₀² = N`; so the
-entropy power `exp (2H) / (2πe)` of a stationary sequence is at most its power. With `2W`
-samples per unit of time, the entropy per unit of time is `2W H`.
+Independent samples with a common density `f` have the product densities and the entropy `H(f)` per
+sample. For centred Gaussian samples of variance `N` it is `log √(2πeN)`, the largest entropy per
+sample of any stationary sequence of power `E X₀² = N`; so the entropy power `exp (2H) / (2πe)` of a
+stationary sequence is at most its power. With `2W` samples per unit of time, the entropy per unit
+of time is `2W H`.
 
 ## Main definitions
 
@@ -27,6 +28,8 @@ samples per unit of time, the entropy per unit of time is `2W H`.
 
 ## Main statements
 
+* `InformationTheory.hasBlockDensities_of_iIndepFun`, `InformationTheory.hasDiffEntropyRate_prod`:
+  independent samples with a common density.
 * `InformationTheory.hasBlockDensities_of_iIndepFun_gaussian`,
   `InformationTheory.diffEntropy_prod_gaussianPDFReal`,
   `InformationTheory.hasDiffEntropyRate_prod_gaussianPDFReal`: independent Gaussian samples.
@@ -117,17 +120,19 @@ theorem IsStationarySequence.identDistrib {X : ℤ → Ω → ℝ} {P : Measure 
 
 section Product
 
-/-- The product of `n` copies of the law of density `f` has the density `x ↦ ∏ᵢ f (xᵢ)`. -/
-theorem pi_withDensity_ofReal (n : ℕ) {f : ℝ → ℝ} (hf : ∀ x, 0 ≤ f x) (hfi : Integrable f) :
-    Measure.pi (fun _ : Fin n ↦ volume.withDensity fun x ↦ ENNReal.ofReal (f x)) =
-      volume.withDensity fun x : Fin n → ℝ ↦ ENNReal.ofReal (∏ i, f (x i)) := by
-  have : IsFiniteMeasure (volume.withDensity fun x ↦ ENNReal.ofReal (f x)) :=
-    isFiniteMeasure_withDensity_ofReal hfi.2
+/-- The product of laws of densities `fᵢ` has the density `x ↦ ∏ᵢ fᵢ(xᵢ)`. -/
+theorem pi_withDensity_ofReal_family {n : ℕ} {f : Fin n → ℝ → ℝ} (hf : ∀ i x, 0 ≤ f i x)
+    (hfi : ∀ i, Integrable (f i)) :
+    Measure.pi (fun i ↦ volume.withDensity fun x ↦ ENNReal.ofReal (f i x)) =
+      volume.withDensity fun x : Fin n → ℝ ↦ ENNReal.ofReal (∏ i, f i (x i)) := by
+  have : ∀ i, IsFiniteMeasure (volume.withDensity fun x ↦ ENNReal.ofReal (f i x)) := fun i ↦
+    isFiniteMeasure_withDensity_ofReal (hfi i).2
   refine Measure.pi_eq fun s hs ↦ ?_
-  have hint : Integrable fun x : Fin n → ℝ ↦ ∏ i, (s i).indicator f (x i) :=
-    Integrable.fintype_prod fun i ↦ hfi.indicator (hs i)
-  have hind : ∀ x : Fin n → ℝ, (Set.univ.pi s).indicator
-      (fun x ↦ ENNReal.ofReal (∏ i, f (x i))) x = ENNReal.ofReal (∏ i, (s i).indicator f (x i)) := by
+  have hint : Integrable fun x : Fin n → ℝ ↦ ∏ i, (s i).indicator (f i) (x i) :=
+    Integrable.fintype_prod fun i ↦ (hfi i).indicator (hs i)
+  have hind : ∀ x : Fin n → ℝ,
+      (Set.univ.pi s).indicator (fun x ↦ ENNReal.ofReal (∏ i, f i (x i))) x =
+        ENNReal.ofReal (∏ i, (s i).indicator (f i) (x i)) := by
     intro x
     by_cases hx : x ∈ Set.univ.pi s
     · rw [Set.indicator_of_mem hx]
@@ -142,23 +147,29 @@ theorem pi_withDensity_ofReal (n : ℕ) {f : ℝ → ℝ} (hf : ∀ x, 0 ≤ f x
     ← lintegral_indicator (MeasurableSet.univ_pi hs)]
   simp_rw [hind]
   rw [← ofReal_integral_eq_lintegral_ofReal hint (ae_of_all _ fun x ↦
-      Finset.prod_nonneg fun i _ ↦ Set.indicator_nonneg (fun y _ ↦ hf y) _),
+      Finset.prod_nonneg fun i _ ↦ Set.indicator_nonneg (fun y _ ↦ hf i y) _),
     integral_fintype_prod_volume_eq_prod, ENNReal.ofReal_prod_of_nonneg fun i _ ↦
-      integral_nonneg fun y ↦ Set.indicator_nonneg (fun y _ ↦ hf y) _]
+      integral_nonneg fun y ↦ Set.indicator_nonneg (fun y _ ↦ hf i y) _]
   refine Finset.prod_congr rfl fun i _ ↦ ?_
   rw [withDensity_apply _ (hs i), integral_indicator (hs i),
-    ofReal_integral_eq_lintegral_ofReal hfi.integrableOn (ae_of_all _ hf)]
+    ofReal_integral_eq_lintegral_ofReal (hfi i).integrableOn (ae_of_all _ (hf i))]
 
-/-- Independent samples whose common law has the density `f` have the product densities. -/
-theorem hasBlockDensities_of_iIndepFun_withDensity {P : Measure Ω} [IsProbabilityMeasure P]
+/-- The product of `n` copies of the law of density `f` has the density `x ↦ ∏ᵢ f (xᵢ)`. -/
+theorem pi_withDensity_ofReal (n : ℕ) {f : ℝ → ℝ} (hf : ∀ x, 0 ≤ f x) (hfi : Integrable f) :
+    Measure.pi (fun _ : Fin n ↦ volume.withDensity fun x ↦ ENNReal.ofReal (f x)) =
+      volume.withDensity fun x : Fin n → ℝ ↦ ENNReal.ofReal (∏ i, f (x i)) :=
+  pi_withDensity_ofReal_family (fun _ ↦ hf) fun _ ↦ hfi
+
+/-- Independent samples with the common density `f` have the product densities. -/
+theorem hasBlockDensities_of_iIndepFun {P : Measure Ω} [IsProbabilityMeasure P]
     {X : ℤ → Ω → ℝ} {f : ℝ → ℝ} (hf : ∀ x, 0 ≤ f x) (hfm : AEMeasurable f)
     (hX : ∀ k, Measurable (X k)) (hind : iIndepFun X P)
-    (hlaw : ∀ k, P.map (X k) = volume.withDensity fun x ↦ ENNReal.ofReal (f x)) :
+    (hlaw : ∀ k, HasLaw (X k) (volume.withDensity fun x ↦ ENNReal.ofReal (f x)) P) :
     HasBlockDensities X P fun _ x ↦ ∏ i, f (x i) := by
   have hfi : Integrable f := by
     refine ⟨hfm.aestronglyMeasurable, (hasFiniteIntegral_iff_ofReal (ae_of_all _ hf)).2 ?_⟩
     have h : (volume.withDensity fun x ↦ ENNReal.ofReal (f x)) Set.univ = 1 := by
-      rw [← hlaw 0, Measure.map_apply (hX 0) MeasurableSet.univ, Set.preimage_univ, measure_univ]
+      rw [← (hlaw 0).map_eq, Measure.map_apply (hX 0) MeasurableSet.univ, Set.preimage_univ, measure_univ]
     rw [withDensity_apply _ MeasurableSet.univ, setLIntegral_univ] at h
     rw [h]
     exact ENNReal.one_lt_top
@@ -168,7 +179,7 @@ theorem hasBlockDensities_of_iIndepFun_withDensity {P : Measure Ω} [IsProbabili
     simpa [Fin.ext_iff] using h
   have h := (iIndepFun_iff_map_fun_eq_pi_map fun i : Fin n ↦
     (hX ((i : ℕ) : ℤ)).aemeasurable).1 (hind.precomp hinj)
-  simp_rw [hlaw] at h
+  simp_rw [fun k ↦ (hlaw k).map_eq] at h
   rw [← pi_withDensity_ofReal n hf hfi]
   exact h
 
@@ -206,19 +217,29 @@ theorem integrable_negMulLog_fintype_prod (n : ℕ) {f : ℝ → ℝ} (hfi : Int
   exact integrable_finsetSum _ fun i _ ↦ integrable_prod_ite hfi hint i
 
 /-- The product of `n` copies of a density `f` of finite entropy has the entropy `n H(f)`. -/
-theorem diffEntropy_fintype_prod (n : ℕ) {f : ℝ → ℝ} (hfi : Integrable f) (h1 : ∫ x, f x = 1)
+theorem diffEntropy_prod (n : ℕ) {f : ℝ → ℝ} (hf : IsProbDensity f)
     (hint : Integrable fun x ↦ negMulLog (f x)) :
     diffEntropy (fun x : Fin n → ℝ ↦ ∏ i, f (x i)) = n * diffEntropy f := by
   rw [diffEntropy]
   simp_rw [negMulLog_fintype_prod]
-  rw [integral_finsetSum _ fun i _ ↦ integrable_prod_ite hfi hint i]
+  rw [integral_finsetSum _ fun i _ ↦ integrable_prod_ite hf.2.1 hint i]
   have hv : ∀ i : Fin n, ∫ x : Fin n → ℝ,
       ∏ j, (if j = i then fun y ↦ negMulLog (f y) else f) (x j) = diffEntropy f := by
     intro i
     rw [integral_fintype_prod_volume_eq_prod, ← Finset.mul_prod_erase _ _ (Finset.mem_univ i),
-      Finset.prod_eq_one fun j hj ↦ by simp [Finset.ne_of_mem_erase hj, h1]]
+      Finset.prod_eq_one fun j hj ↦ by simp [Finset.ne_of_mem_erase hj, hf.2.2]]
     simp [diffEntropy]
   simp [hv]
+
+/-- Independent samples with a common density `f` of finite entropy have the entropy `H(f)` per
+sample. -/
+theorem hasDiffEntropyRate_prod {f : ℝ → ℝ} (hf : IsProbDensity f)
+    (hint : Integrable fun x ↦ negMulLog (f x)) :
+    HasDiffEntropyRate (fun _ x ↦ ∏ i, f (x i)) (diffEntropy f) := by
+  refine tendsto_const_nhds.congr' ?_
+  filter_upwards [eventually_gt_atTop 0] with n hn
+  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
+  rw [diffEntropy_prod n hf hint, mul_div_cancel_left₀ _ hn']
 
 end Product
 
@@ -231,10 +252,9 @@ theorem hasBlockDensities_of_iIndepFun_gaussian {X : ℤ → Ω → ℝ} {N : �
     (hX : ∀ k, Measurable (X k)) (hind : iIndepFun X P)
     (hlaw : ∀ k, HasLaw (X k) (gaussianReal 0 N.toNNReal) P) :
     HasBlockDensities X P fun _ x ↦ ∏ i, gaussianPDFReal 0 N.toNNReal (x i) := by
-  refine hasBlockDensities_of_iIndepFun_withDensity (gaussianPDFReal_nonneg _ _)
-    (measurable_gaussianPDFReal _ _).aemeasurable hX hind fun k ↦ ?_
-  rw [(hlaw k).map_eq, gaussianReal_of_var_ne_zero _ (Real.toNNReal_pos.2 hN).ne']
-  rfl
+  have h := gaussianReal_of_var_ne_zero 0 (Real.toNNReal_pos.2 hN).ne'
+  exact hasBlockDensities_of_iIndepFun (gaussianPDFReal_nonneg _ _)
+    (measurable_gaussianPDFReal _ _).aemeasurable hX hind fun k ↦ h ▸ hlaw k
 
 /-- `log φ(x) = -(1/2) log (2πN) - x² / 2N` for the centred Gaussian density of variance `N`. -/
 theorem log_gaussianPDFReal_zero {N : ℝ} (hN : 0 < N) (x : ℝ) :
@@ -270,8 +290,8 @@ theorem integrable_negMulLog_gaussianPDFReal {N : ℝ} (hN : 0 < N) :
 theorem diffEntropy_prod_gaussianPDFReal (n : ℕ) {N : ℝ} (hN : 0 < N) :
     diffEntropy (fun x : Fin n → ℝ ↦ ∏ i, gaussianPDFReal 0 N.toNNReal (x i)) =
       n * log √(2 * π * exp 1 * N) := by
-  rw [diffEntropy_fintype_prod n (integrable_gaussianPDFReal _ _)
-    (integral_gaussianPDFReal_eq_one 0 (Real.toNNReal_pos.2 hN).ne')
+  rw [diffEntropy_prod n ⟨gaussianPDFReal_nonneg _ _, integrable_gaussianPDFReal _ _,
+      integral_gaussianPDFReal_eq_one 0 (Real.toNNReal_pos.2 hN).ne'⟩
     (integrable_negMulLog_gaussianPDFReal hN)]
   have h := diffEntropy_gaussianPDFReal 0 (sqrt_pos.2 hN)
   rw [sq_sqrt hN.le] at h

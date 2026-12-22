@@ -34,21 +34,11 @@ variable {E : Type*} [PseudoMetricSpace E] [MeasurableSpace E] [BorelSpace E]
   {μ₁ μ₂ : Measure E} [IsProbabilityMeasure μ₁] [IsProbabilityMeasure μ₂]
 
 private theorem abs_exp_sub_exp_le {a b C : ℝ} (ha : a ≤ C) (hb : b ≤ C) :
-    |exp a - exp b| ≤ exp C * |a - b| := by
-  have key : ∀ {a b : ℝ}, a ≤ C → b ≤ a → exp a - exp b ≤ exp C * (a - b) := by
-    intro a b ha hab
-    have h1 := add_one_le_exp (b - a)
-    have h2 : exp b = exp a * exp (b - a) := by rw [← exp_add]; congr 1; ring
-    rw [h2]
-    have h3 : exp a ≤ exp C := exp_le_exp.2 ha
-    have h4 := exp_pos a
-    nlinarith [mul_le_mul_of_nonneg_right h3 (sub_nonneg.2 hab)]
-  rcases le_total b a with h | h
-  · rw [abs_of_nonneg (sub_nonneg.2 (exp_le_exp.2 h)), abs_of_nonneg (sub_nonneg.2 h)]
-    exact key ha h
-  · rw [abs_sub_comm, abs_sub_comm a, abs_of_nonneg (sub_nonneg.2 (exp_le_exp.2 h)),
-      abs_of_nonneg (sub_nonneg.2 h)]
-    exact key hb h
+    |exp a - exp b| ≤ exp C * |a - b| :=
+  (convex_Iic C).norm_image_sub_le_of_norm_deriv_le (fun _ _ ↦ differentiableAt_exp)
+    (fun x hx ↦ by
+      rw [Real.deriv_exp, norm_of_nonneg (exp_pos x).le]
+      exact exp_le_exp.2 hx) hb ha
 
 /-- If `∫ f dμ₁ ≤ c` for all bounded continuous `f` with `∫ e^f dμ₂ ≤ 1`, then
 `∫ f dμ₁ ≤ c + log ∫ e^f dμ₂` for all bounded measurable `f`. -/

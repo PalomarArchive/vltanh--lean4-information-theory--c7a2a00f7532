@@ -71,7 +71,7 @@ theorem ae_forall_tendsto_sinc_gaussian (hW : 0 < W) (hQ : 0 ≤ Q) (ha : ∀ n,
     ∀ᵐ ω ∂P, ∀ t, Tendsto (fun M : ℕ ↦ ∑ n ∈ Finset.Icc (-(M : ℤ)) M,
       a n ω * sinc (π * (2 * W * t - n))) atTop (𝓝 (sincSeries W (fun n ↦ a n ω) t)) := by
   have hw := summable_inv_one_add_int_sq
-  have hL := memLp_of_hasLaw_gaussian ha hlaw
+  have hL := memLp_of_hasLaw_gaussian hlaw
   have hsq := fun n ↦ (integral_sum_mul_sq_gaussian hQ ha hind hlaw {n} fun _ ↦ 1).2
   have habs : ∀ n, ∫⁻ ω, ENNReal.ofReal |a n ω| ∂P ≤ ENNReal.ofReal (1 + Q) := fun n ↦ by
     calc ∫⁻ ω, ENNReal.ofReal |a n ω| ∂P ≤ ∫⁻ ω, ENNReal.ofReal (1 + a n ω ^ 2) ∂P := by

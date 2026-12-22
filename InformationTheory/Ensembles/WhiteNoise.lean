@@ -138,7 +138,7 @@ variable (ha : ∀ n, Measurable (a n)) (hind : iIndepFun a P)
 
 omit [IsProbabilityMeasure P] in
 include hlaw in
-private theorem memLp_coeff (n : ℤ) : MemLp (a n) 2 P := by
+theorem memLp_of_hasLaw_gaussian (n : ℤ) : MemLp (a n) 2 P := by
   have h := memLp_id_gaussianReal (μ := 0) (v := v) 2
   rw [← (hlaw n).map_eq] at h
   exact h.comp_of_map (hlaw n).aemeasurable
@@ -147,7 +147,7 @@ include ha hind hlaw in
 private theorem ae_exists_tendsto_half {b : ℤ → ℝ} (hb : Summable fun n ↦ b n ^ 2) {e : ℕ → ℤ}
     (he : Function.Injective e) :
     ∀ᵐ ω ∂P, ∃ L, Tendsto (fun M ↦ ∑ n ∈ Finset.range M, a (e n) ω * b (e n)) atTop (𝓝 L) := by
-  have hL := memLp_coeff hlaw
+  have hL := memLp_of_hasLaw_gaussian hlaw
   have h0 : ∀ n, ∫ ω, a n ω ∂P = 0 := fun n ↦ by
     rw [(hlaw n).integral_eq, integral_id_gaussianReal]
   have hv : ∀ n, variance (a n) P = v := fun n ↦ by
@@ -404,10 +404,13 @@ theorem integral_sincSeries_mul_sincSeries_gaussian (t s : ℝ) :
     sinc_zero, one_mul, h4] at h2
   linarith
 
-omit [IsProbabilityMeasure P] in
-private theorem measurable_sincSeries_family (ha : ∀ n, Measurable (a n)) :
+theorem measurable_sincSeries_apply (ha : ∀ n, Measurable (a n)) (t : ℝ) :
+    Measurable fun ω ↦ sincSeries W (fun n ↦ a n ω) t :=
+  measurable_series ha (sincCoeff W t)
+
+theorem measurable_sincSeries_coeff (ha : ∀ n, Measurable (a n)) :
     Measurable fun ω ↦ sincSeries W fun n ↦ a n ω :=
-  Measurable.of_eval fun t ↦ measurable_series ha (sincCoeff W t)
+  Measurable.of_eval fun t ↦ measurable_sincSeries_apply ha t
 
 include hW ha hind hlaw in
 /-- Band-limited white noise is stationary: its finite-dimensional laws are Gaussian, and determined
@@ -415,7 +418,7 @@ by the covariance, which depends on the difference of the times. -/
 theorem isStationaryEnsemble_sincSeries_gaussian :
     IsStationaryEnsemble (P.map fun ω ↦ sincSeries W fun n ↦ a n ω) := by
   intro s
-  have hF := measurable_sincSeries_family (W := W) ha
+  have hF := measurable_sincSeries_coeff (W := W) ha
   rw [Measure.map_map (measurable_timeShift s) hF]
   refine measure_pi_ext fun I ↦ ?_
   have hR : Measurable fun (x : ℝ → ℝ) (i : I) ↦ x i :=
@@ -478,7 +481,7 @@ theorem isErgodicEnsemble_sincSeries_gaussian :
   set ν : Measure (ℤ → ℝ) := Measure.infinitePi fun _ : ℤ ↦ gaussianReal 0 v with hν
   have hc : ∀ n : ℤ, Measurable fun x : ℤ → ℝ ↦ x n := fun n ↦ measurable_pi_apply n
   have hΦ : Measurable fun x : ℤ → ℝ ↦ sincSeries W x :=
-    measurable_sincSeries_family (a := fun n (x : ℤ → ℝ) ↦ x n) hc
+    measurable_sincSeries_coeff (a := fun n (x : ℤ → ℝ) ↦ x n) hc
   have hmap : (P.map fun ω ↦ sincSeries W fun n ↦ a n ω) = ν.map fun x ↦ sincSeries W x := by
     have h1 := (iIndepFun_iff_map_fun_eq_infinitePi_map ha).1 hind
     simp_rw [fun n ↦ (hlaw n).map_eq] at h1
