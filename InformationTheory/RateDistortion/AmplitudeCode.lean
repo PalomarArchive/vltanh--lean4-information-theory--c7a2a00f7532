@@ -8,9 +8,10 @@ public import Mathlib.MeasureTheory.Function.UniformIntegrable
 
 Let `x` be a block of `m` samples of a source of mean power at most `Q`, whose block power
 `S(x) = (1/m) ∑ᵢ xᵢ²` is random: it need not settle at a value, as for a stationary source that is a
-mixture of noises of different powers. Points on one sphere do not represent such a source with a
-mean square error `N < Q` at the cost `½ log (Q / N)` per sample. One set of points in a sphere and
-finitely many amplitudes do (`eventually_exists_amplitudeCode`):
+mixture of noises of different powers. The points in one sphere of `eventually_exists_sphereCode`
+are for block powers that tend to `Q` in the mean. When the block powers are uniformly integrable,
+one set of points in a sphere and finitely many amplitudes represent the source with a mean square
+error `N ≤ Q` at the cost `½ log (Q / N)` per sample (`eventually_exists_amplitudeCode`):
 
 * The block is brought to the power `Q`: `x = b x'` with `b = √(S(x) / Q)` and `∑ᵢ x'ᵢ² = m Q`. The
   covering `eventually_exists_covering_of_power` applies to `x'`: of about `(Q / D)^{m/2}` points
