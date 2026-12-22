@@ -189,41 +189,21 @@ namespace FiniteStateChannel
 
 variable {Q X Y : Type*} [Fintype Q] [Fintype Y] [DecidableEq Q] (ch : FiniteStateChannel Q X Y)
 
-/-- The probability that the channel, started in the state `α`, receives the inputs `x` as the
-outputs `y` and is then in the state `β`; zero if the lengths differ. -/
-private noncomputable def blockStateProb (ch : FiniteStateChannel Q X Y) :
-    Q → List X → List Y → Q → ℝ
-  | α, [], [], β => if α = β then 1 else 0
-  | α, i :: x, j :: y, β => ∑ γ, ch.prob α i γ j * ch.blockStateProb γ x y β
-  | _, [], _ :: _, _ => 0
-  | _, _ :: _, [], _ => 0
-
-private theorem outputProbFrom_ofFn_append {N : ℕ} (α : Q) (x : Fin N → X) (y : Fin N → Y)
-    (x' : List X)
-    (y' : List Y) : ch.outputProbFrom α (List.ofFn x ++ x') (List.ofFn y ++ y') =
-      ∑ β, ch.blockStateProb α (List.ofFn x) (List.ofFn y) β * ch.outputProbFrom β x' y' := by
-  induction N generalizing α with
-  | zero => simp [blockStateProb]
-  | succ N ih =>
-    simp only [List.ofFn_succ, List.cons_append, outputProbFrom, blockStateProb, ih, sum_mul,
-      mul_sum]
-    rw [Finset.sum_comm]
-    exact sum_congr rfl fun _ _ ↦ sum_congr rfl fun _ _ ↦ by ring
-
-private theorem sum_blockStateProb {N : ℕ} (α : Q) (x : Fin N → X) (β : Q) :
-    ∑ y : Fin N → Y, ch.blockStateProb α (List.ofFn x) (List.ofFn y) β =
+/-- Summed over the outputs, the probability that the channel is left in the state `β`. -/
+private theorem sum_outputProbTo {N : ℕ} (α : Q) (x : Fin N → X) (β : Q) :
+    ∑ y : Fin N → Y, ch.outputProbTo α (List.ofFn x) (List.ofFn y) β =
       ch.stateProbFrom α (List.ofFn x) β := by
   induction N generalizing α with
-  | zero => simp [blockStateProb, stateProbFrom]
+  | zero => simp [outputProbTo, stateProbFrom]
   | succ N ih =>
     rw [sum_block_cons]
     simp only [UnifilarSource.ofFn_block_cons]
     rw [List.ofFn_succ]
-    simp only [blockStateProb, stateProbFrom]
+    simp only [outputProbTo, stateProbFrom]
     calc ∑ j : Y, ∑ y : Fin N → Y, ∑ γ, ch.prob α (x 0) γ j *
-          ch.blockStateProb γ (List.ofFn fun i ↦ x i.succ) (List.ofFn y) β
+          ch.outputProbTo γ (List.ofFn fun i ↦ x i.succ) (List.ofFn y) β
         = ∑ j : Y, ∑ γ, ch.prob α (x 0) γ j * ∑ y : Fin N → Y,
-          ch.blockStateProb γ (List.ofFn fun i ↦ x i.succ) (List.ofFn y) β := by
+          ch.outputProbTo γ (List.ofFn fun i ↦ x i.succ) (List.ofFn y) β := by
           refine sum_congr rfl fun j _ ↦ ?_
           rw [Finset.sum_comm]
           simp_rw [mul_sum]
@@ -274,9 +254,10 @@ theorem mutualInfo_append_ge [Fintype X] {N n : ℕ} {P₁ : (Fin N → X) → �
     mul_nonneg (hP0 _) (sum_nonneg fun α _ ↦ mul_nonneg (hρ.1 α) (ch.blockProb_nonneg _ _ _))
   have hblock : ∀ (α : Q) (x₁ : Fin N → X) (x₂ : Fin n → X) (y₁ : Fin N → Y) (y₂ : Fin n → Y),
       ch.blockProb α (Fin.append x₁ x₂) (Fin.append y₁ y₂) =
-        ∑ β, ch.blockStateProb α (List.ofFn x₁) (List.ofFn y₁) β * ch.blockProb β x₂ y₂ :=
+        ∑ β, ch.outputProbTo α (List.ofFn x₁) (List.ofFn y₁) β * ch.blockProb β x₂ y₂ :=
     fun α x₁ x₂ y₁ y₂ ↦ by
-      rw [blockProb, List.ofFn_fin_append, List.ofFn_fin_append, outputProbFrom_ofFn_append]
+      rw [blockProb, List.ofFn_fin_append, List.ofFn_fin_append,
+        outputProbFrom_append _ _ _ _ _ _ (by simp)]
       rfl
   have hsumy : ∀ (α : Q) (x₁ : Fin N → X) (x₂ : Fin n → X) (y₁ : Fin N → Y),
       ∑ y₂ : Fin n → Y, ch.blockProb α (Fin.append x₁ x₂) (Fin.append y₁ y₂) =
@@ -284,9 +265,8 @@ theorem mutualInfo_append_ge [Fintype X] {N n : ℕ} {P₁ : (Fin N → X) → �
     simp_rw [hblock]
     rw [Finset.sum_comm]
     simp_rw [← mul_sum, ch.sum_blockProb]
-    have := ch.outputProbFrom_ofFn_append α x₁ y₁ [] []
-    simp only [List.append_nil, outputProbFrom] at this
-    exact this.symm
+    simp only [mul_one]
+    exact (ch.outputProbFrom_eq_sum_outputProbTo α _ _ (by simp)).symm
   -- the law of the state of the channel after the first block
   set σ : (Fin N → X) → Q → ℝ := fun x₁ β ↦ ∑ α, ρ α * ch.stateProbFrom α (List.ofFn x₁) β with hσ
   have hσp : ∀ x₁, (∀ β, 0 ≤ σ x₁ β) ∧ ∑ β, σ x₁ β = 1 := fun x₁ ↦ by
@@ -300,7 +280,7 @@ theorem mutualInfo_append_ge [Fintype X] {N n : ℕ} {P₁ : (Fin N → X) → �
     have h : ∑ y₁ : Fin N → Y, ∑ α, ρ α * ch.blockProb α (Fin.append x₁ x₂) (Fin.append y₁ y₂) =
         ∑ β, σ x₁ β * ch.blockProb β x₂ y₂ := by
       calc ∑ y₁ : Fin N → Y, ∑ α, ρ α * ch.blockProb α (Fin.append x₁ x₂) (Fin.append y₁ y₂)
-          = ∑ α, ρ α * ∑ β, (∑ y₁ : Fin N → Y, ch.blockStateProb α (List.ofFn x₁)
+          = ∑ α, ρ α * ∑ β, (∑ y₁ : Fin N → Y, ch.outputProbTo α (List.ofFn x₁)
               (List.ofFn y₁) β) * ch.blockProb β x₂ y₂ := by
             rw [Finset.sum_comm]
             refine sum_congr rfl fun α _ ↦ ?_
@@ -308,7 +288,7 @@ theorem mutualInfo_append_ge [Fintype X] {N n : ℕ} {P₁ : (Fin N → X) → �
             simp_rw [hblock, sum_mul]
             rw [Finset.sum_comm]
         _ = ∑ β, σ x₁ β * ch.blockProb β x₂ y₂ := by
-            simp only [sum_blockStateProb, hσ, sum_mul, mul_sum]
+            simp only [sum_outputProbTo, hσ, sum_mul, mul_sum]
             rw [Finset.sum_comm]
             exact sum_congr rfl fun β _ ↦ sum_congr rfl fun α _ ↦ by ring
     rw [← mul_sum, h, hP, sentLaw, mul_assoc]

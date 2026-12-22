@@ -16,7 +16,9 @@ memoryless, and it is described by the probabilities `p_i(j)` that the symbol `i
 
 Blocks of `N` symbols are maps `Fin N → X`. The probability that the channel, started in the
 state `α`, receives the block `x` as the block `y` is the sum over the sequences of states
-`α = α₀, α₁, …, α_N` of `∏ₖ p_{αₖ, xₖ}(αₖ₊₁, yₖ)`.
+`α = α₀, α₁, …, α_N` of `∏ₖ p_{αₖ, xₖ}(αₖ₊₁, yₖ)`. The part of the sequences with `α_N = β` is the
+probability that the channel receives `x` as `y` and is left in the state `β`, in which it receives
+the next block.
 
 A finite-state channel is indecomposable when the influence of its initial state on its present
 state dies out, uniformly in the inputs: for every `ε > 0` there is `N₀` such that for every block
@@ -29,6 +31,7 @@ Reliable Communication*, 1968, Section 4.6).
 * `InformationTheory.FiniteStateChannel Q X Y`
 * `FiniteStateChannel.outputProbFrom`, `FiniteStateChannel.blockProb`: the probability of a
   received block given a sent block and the initial state.
+* `FiniteStateChannel.outputProbTo`: the probability of a received block and of the state after it.
 * `FiniteStateChannel.stateProbFrom`: the law of the state reached after a block of inputs.
 * `FiniteStateChannel.IsIndecomposable`
 * `FiniteStateChannel.IsNoiseless`: the received symbol is the sent symbol.
@@ -37,6 +40,8 @@ Reliable Communication*, 1968, Section 4.6).
 
 ## Main results
 
+* `FiniteStateChannel.sum_blockProb`: the probabilities of the received blocks sum to one.
+* `FiniteStateChannel.outputProbFrom_append`: the channel on two successive blocks.
 * `MemorylessChannel.blockProb_toFiniteStateChannel`: a memoryless channel acts on blocks by the
   product of the probabilities of its symbols.
 -/
@@ -120,6 +125,52 @@ theorem sum_blockProb (ch : FiniteStateChannel Q X Y) (α : Q) {N : ℕ} (x : Fi
     exact ch.sum_prob α (x 0)
 
 variable [DecidableEq Q]
+
+/-- The probability that the channel, started in the state `α`, receives the inputs `x` as the
+outputs `y` and is then in the state `β`; zero if the lengths differ. -/
+noncomputable def outputProbTo (ch : FiniteStateChannel Q X Y) : Q → List X → List Y → Q → ℝ
+  | α, [], [], β => if α = β then 1 else 0
+  | α, i :: x, j :: y, β => ∑ γ, ch.prob α i γ j * ch.outputProbTo γ x y β
+  | _, [], _ :: _, _ => 0
+  | _, _ :: _, [], _ => 0
+
+theorem outputProbTo_nonneg (ch : FiniteStateChannel Q X Y) (α : Q) (x : List X) (y : List Y)
+    (β : Q) : 0 ≤ ch.outputProbTo α x y β := by
+  induction x generalizing α y with
+  | nil =>
+    cases y with
+    | nil => simp only [outputProbTo]; split_ifs <;> norm_num
+    | cons j y => simp [outputProbTo]
+  | cons i x ih =>
+    cases y with
+    | nil => simp [outputProbTo]
+    | cons j y => exact sum_nonneg fun γ _ ↦ mul_nonneg (ch.prob_nonneg _ _ _ _) (ih _ _)
+
+/-- The channel on two successive blocks: the second starts in the state where the first ends. -/
+theorem outputProbFrom_append (ch : FiniteStateChannel Q X Y) (α : Q) (x x' : List X)
+    (y y' : List Y) (h : x.length = y.length) :
+    ch.outputProbFrom α (x ++ x') (y ++ y') =
+      ∑ β, ch.outputProbTo α x y β * ch.outputProbFrom β x' y' := by
+  induction x generalizing α y with
+  | nil =>
+    cases y with
+    | nil => simp [outputProbTo]
+    | cons j y => simp at h
+  | cons i x ih =>
+    cases y with
+    | nil => simp at h
+    | cons j y =>
+      simp only [List.length_cons, add_left_inj] at h
+      simp only [List.cons_append, outputProbFrom, outputProbTo, ih _ _ h, mul_sum, sum_mul]
+      rw [Finset.sum_comm]
+      exact sum_congr rfl fun _ _ ↦ sum_congr rfl fun _ _ ↦ by ring
+
+/-- The probability of the outputs `y` is the sum over the states in which they can leave the
+channel. -/
+theorem outputProbFrom_eq_sum_outputProbTo (ch : FiniteStateChannel Q X Y) (α : Q) (x : List X)
+    (y : List Y) (h : x.length = y.length) :
+    ch.outputProbFrom α x y = ∑ β, ch.outputProbTo α x y β := by
+  simpa [outputProbFrom] using ch.outputProbFrom_append α x [] y [] h
 
 /-- The probability that the channel, started in the state `α`, is in the state `β` after the
 inputs `x`, whatever the outputs. -/

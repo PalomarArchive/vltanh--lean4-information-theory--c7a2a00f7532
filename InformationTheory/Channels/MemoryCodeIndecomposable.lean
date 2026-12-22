@@ -5,17 +5,18 @@ public import InformationTheory.Channels.MemoryCodeTheorem
 /-! # Codes without memory for an indecomposable channel
 
 An indecomposable channel forgets its initial state, so that one codebook is good from every state
-in which a block may find it. The codebook is drawn from a source that approaches the capacity,
-started in one state `v₀`; the starting pairs are `(v₀, α)` for all the states `α` of the channel. A
-pair that a stationary law charges and that is reached from one of them is reached from all of them:
-the laws of the pair of states from two of them merge, and a state charged by a stationary law is
-reached from every state that it leads to. So the stationary law of the joint process is the same
-from all of them, and the codebook of `FiniteStateChannel.eventually_exists_codebooks` is good from
-every state of the channel.
+in which a block may find it. The codebook is made of inputs of high probability of a source that
+approaches the capacity, started in one state `v₀`; the starting pairs are `(v₀, α)` for all the
+states `α` of the channel. A pair that a stationary law charges and that is reached from one of them
+is reached from all of them: the laws of the pair of states from two of them merge, and a state
+charged by a stationary law is reached from every state that it leads to. So the stationary law of
+the joint process is the same from all of them, and the codebook of
+`FiniteStateChannel.eventually_exists_codebooks` is good from every state of the channel.
 
-The block codes obtained have the same frequency of errors and equivocation from every initial state
-of the channel and for every number of blocks (Blackwell, Breiman and Thomasian 1958; Gallager,
-*Information Theory and Reliable Communication*, 1968, Section 5.9).
+The block codes obtained have the same bounds of the frequency of errors and of the equivocation
+from every initial state of the channel (Blackwell, Breiman and Thomasian 1958; Gallager,
+*Information Theory and Reliable Communication*, 1968, Section 5.9), and so for every number of
+blocks.
 
 ## Main results
 

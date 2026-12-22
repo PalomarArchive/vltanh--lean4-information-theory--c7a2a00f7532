@@ -14,22 +14,21 @@ a finite set of pairs such that every stationary law carried by the states reach
 `π`, and let the rate of transmission from `π` tend to `I`.
 
 Messages of `κ n` letters of a finite-state source of entropy `H` per letter are to be sent over `n`
-symbols of the channel, with `κ n (H + δ) ≤ n (I - 4δ)`. For every state `v` of `K` and every
-message `w` an input of `n` symbols is chosen at random with the law of the first `n` letters of `K`
-started in `v`, together with the state `v'` in which the path ends. The receiver does not know the
-pair in which the block starts: its fans are the reasonable causes for the law of the inputs and
-the outputs from the uniform law on `𝓡`, which bounds the laws from each pair of `𝓡` up to the
-factor `#𝓡`. So the error, averaged over the codebooks, is small from every pair of `𝓡` and every
-state of the source of messages, and one choice of the codebooks is good for all of them
-(`FiniteStateChannel.eventually_exists_codebooks`).
+symbols of the channel, with `κ n (H + δ) ≤ n (I - 4δ)`. The receiver does not know the pair in
+which the block starts: its fans are the reasonable causes for the law of the inputs and the outputs
+from the uniform law on `𝓡`, which bounds the laws from each pair of `𝓡` up to the factor `#𝓡`. For
+every state `v` of `K` the messages are associated at random with inputs that `K` can emit from `v`,
+each input with the state `v'` in which its path ends. They are equally likely members of a group of
+high probability, as in Shannon (1948, p. 412); the group leaves out the inputs whose output is
+outside its fan with a probability that is not small, since the total probability of such cases is
+small, and not their probability for each input. So the error, averaged over the codebooks, is small
+from every pair of `𝓡` and every state of the source of messages, and one choice of the codebooks is
+good for all of them (`FiniteStateChannel.eventually_exists_codebooks`).
 
-Shannon (1948, pp. 411-413) has one codebook, for a source and a channel in their
-stationary regime. The codebooks depend on a state so that they can be used block after block: the
-next block is sent with the codebook of the state in which the path of the block ends.
-
-## Main definitions
-
-* `InformationTheory.uniformLaw 𝓡`
+Shannon (1948, pp. 411-413) considers the sequences of one long duration `T`, and does not say in
+which state the channel starts, nor what happens in the next period. The codebooks depend on a state
+so that they can be used block after block: the next block is sent with the codebook of the state in
+which the path of the block ends.
 
 ## Main results
 
@@ -42,24 +41,6 @@ next block is sent with the codebook of the state in which the path of the block
 open Filter Topology Finset
 
 namespace InformationTheory
-
-/-- The uniform law on a finite set. -/
-noncomputable def uniformLaw {Z : Type*} [DecidableEq Z] (𝓡 : Finset Z) (z : Z) : ℝ :=
-  if z ∈ 𝓡 then (#𝓡 : ℝ)⁻¹ else 0
-
-theorem uniformLaw_isProb {Z : Type*} [Fintype Z] [DecidableEq Z] {𝓡 : Finset Z}
-    (h𝓡 : 𝓡.Nonempty) : (∀ z, 0 ≤ uniformLaw 𝓡 z) ∧ ∑ z, uniformLaw 𝓡 z = 1 := by
-  have h : (#𝓡 : ℝ) ≠ 0 := by exact_mod_cast h𝓡.card_pos.ne'
-  refine ⟨fun z ↦ by rw [uniformLaw]; split_ifs <;> positivity, ?_⟩
-  simp [uniformLaw, sum_ite_mem, h]
-
-theorem uniformLaw_pos {Z : Type*} [DecidableEq Z] {𝓡 : Finset Z} {z : Z} :
-    0 < uniformLaw 𝓡 z ↔ z ∈ 𝓡 := by
-  rw [uniformLaw]
-  split_ifs with h
-  · have : 0 < #𝓡 := card_pos.2 ⟨z, h⟩
-    exact ⟨fun _ ↦ h, fun _ ↦ by positivity⟩
-  · exact ⟨fun h0 ↦ absurd h0 (lt_irrefl _), fun h0 ↦ absurd h0 h⟩
 
 namespace HMMKernel
 
@@ -197,85 +178,117 @@ private theorem sum_notMem_fan_le [DecidableEq X] (ch : FiniteStateChannel Q X Y
           · exact ch.emitFrom_feedKernel_le K hz x y
     _ = _ := by rw [mul_sum, sum_filter, Fintype.sum_prod_type]
 
-/-- **Codebooks for a set of starting pairs.** Let `F y` be a set of inputs, the reasonable causes
-of the output `y`, of probability at most `β` among the inputs when the pair of states starts with
-the uniform law on `𝓡`, and let `ζ` be the probability that the input is not among the causes of its
+/-- **Codebooks for a set of starting pairs.** Let the pair of states start with the uniform law on
+`𝓡`. Let `T` be a set of inputs of probability at least `1 - θ`, each of its members of probability
+at most `a`; let `F y`, the reasonable causes of the output `y`, have at most `M` members; and let
+`ζ` be at least `#𝓡² |S|` times the probability that the input is not among the causes of its
 output. Then there are, for each state `v` of `K` and each message `w`, an input `enc v w` with the
 end of a path of `K` that emits it from `v`, and a receiver `dec`, whose probability of error is
-bounded from every pair of `𝓡` and for every law `q t` of the messages in a finite family, by
-`#𝓡 ∑ₜ (q t (messages outside B) + #𝓡 ζ + #𝓡² #B β)`. -/
+bounded from every pair of `𝓡` and for every law `q t` of the messages in a finite family. For each
+`v` the inputs are chosen equally likely in a group: the paths of positive probability from `v` that
+emit a member of `T`, without those whose output is outside its fan with a probability above
+`√ζ`. -/
 theorem exists_codebooks_error_le [DecidableEq X] (ch : FiniteStateChannel Q X Y)
-    (K : HMMKernel V X)
-    {𝓡 : Finset (V × Q)} (h𝓡 : 𝓡.Nonempty) {n : ℕ} (F : (Fin n → Y) → Finset (Fin n → X)) {β : ℝ}
-    (hβ : ∀ y, ∑ x ∈ F y, marginalFst ((ch.feedKernel K).pairLaw (uniformLaw 𝓡) n) x ≤ β)
-    {W T : Type*} [Fintype W] [DecidableEq W] [Nonempty W] [Fintype T] (B : Finset W)
-    {q : T → W → ℝ}
-    (hq₀ : ∀ t w, 0 ≤ q t w) (hq : ∀ t, ∑ w, q t w = 1) :
+    (K : HMMKernel V X) {𝓡 : Finset (V × Q)} (h𝓡 : 𝓡.Nonempty) {n : ℕ}
+    (F : (Fin n → Y) → Finset (Fin n → X)) (T : Finset (Fin n → X)) {a M θ ζ : ℝ}
+    (hTa : ∀ x ∈ T, marginalFst ((ch.feedKernel K).pairLaw (uniformLaw 𝓡) n) x ≤ a)
+    (hF : ∀ y, #(F y) ≤ M)
+    (hθ : ∑ x with x ∉ T, marginalFst ((ch.feedKernel K).pairLaw (uniformLaw 𝓡) n) x ≤ θ)
+    {W S : Type*} [Fintype W] [DecidableEq W] [Nonempty W] [Fintype S] (B : Finset W)
+    {q : S → W → ℝ} (hq₀ : ∀ t w, 0 ≤ q t w) (hq : ∀ t, ∑ w, q t w = 1)
+    (hζ : #𝓡 * Fintype.card S * (#𝓡 * ∑ xy with xy.1 ∉ F xy.2,
+      (ch.feedKernel K).pairLaw (uniformLaw 𝓡) n xy) ≤ ζ)
+    (hθζ : #𝓡 * θ + √ζ ≤ 1 / 2) :
     ∃ (enc : V → W → (Fin n → X) × V) (dec : (Fin n → Y) → W),
       (∀ z ∈ 𝓡, ∀ w, 0 < K.emitTo z.1 (List.ofFn (enc z.1 w).1) (enc z.1 w).2) ∧
       ∀ z ∈ 𝓡, ∀ t, ∑ w, q t w * ∑ y, ch.blockProb z.2 (enc z.1 w).1 y *
           (if dec y = w then 0 else 1) ≤
-        #𝓡 * ∑ t, (∑ w with w ∉ B, q t w + #𝓡 * ∑ xy with xy.1 ∉ F xy.2,
-          (ch.feedKernel K).pairLaw (uniformLaw 𝓡) n xy + #𝓡 * #B * (#𝓡 * β)) := by
+        #𝓡 * ∑ t, (∑ w with w ∉ B, q t w + √ζ +
+          Fintype.card V * #B * (2 * (#𝓡 * a) * (M * Fintype.card V))) := by
+  classical
   set J := (ch.feedKernel K).pairLaw (uniformLaw 𝓡) n with hJ
   have hJ₀ : ∀ xy, 0 ≤ J xy := ((ch.feedKernel K).pairLaw_isProb (uniformLaw_isProb h𝓡) n).1
   have hR0 : (0 : ℝ) ≤ #𝓡 := Nat.cast_nonneg _
   -- the inputs with the ends of their paths, from the first components of the pairs of `𝓡`
-  set I := {v : V // ∃ α, (v, α) ∈ 𝓡} with hI
-  set p : I → (Fin n → X) × V → ℝ := fun i u ↦ K.emitTo i.1 (List.ofFn u.1) u.2 with hp
+  let p : {v : V // ∃ α, (v, α) ∈ 𝓡} → (Fin n → X) × V → ℝ :=
+    fun i u ↦ K.emitTo i.1 (List.ofFn u.1) u.2
   have hp₀ : ∀ i u, 0 ≤ p i u := fun i u ↦ K.emitTo_nonneg _ _ _
   have hpx : ∀ i x, ∑ v', p i (x, v') = K.emitFrom i.1 (List.ofFn x) := fun i x ↦ by
+    change ∑ v', K.emitTo i.1 (List.ofFn x) v' = _
     rw [K.emitFrom_eq_sum_emitTo]
-  have hp₁ : ∀ i, ∑ u, p i u = 1 := fun i ↦ by
-    rw [Fintype.sum_prod_type]
-    simp only [hpx, K.sum_emitFrom]
-  have hβ' : ∀ i y, ∑ u ∈ F y ×ˢ univ, p i u ≤ #𝓡 * β := fun i y ↦ by
+  have hTa' : ∀ i, ∀ u ∈ T ×ˢ (univ : Finset V), p i u ≤ #𝓡 * a := fun i u hu ↦ by
+    obtain ⟨α, hα⟩ := i.2
+    have h1 : p i u ≤ K.emitFrom i.1 (List.ofFn u.1) := by
+      rw [← hpx i u.1]
+      exact single_le_sum (f := fun v' ↦ p i (u.1, v')) (fun _ _ ↦ hp₀ _ _) (mem_univ u.2)
+    exact h1.trans ((ch.emitFrom_le_marginalFst K hα u.1).trans
+      (mul_le_mul_of_nonneg_left (hTa _ (mem_product.1 hu).1) hR0))
+  have hTp : ∀ i, 1 / 2 + √ζ ≤ ∑ u ∈ T ×ˢ (univ : Finset V), p i u := fun i ↦ by
     obtain ⟨α, hα⟩ := i.2
     rw [sum_product]
     simp only [hpx]
-    calc _ ≤ ∑ x ∈ F y, #𝓡 * marginalFst J x :=
-          sum_le_sum fun x _ ↦ ch.emitFrom_le_marginalFst K hα x
-      _ ≤ #𝓡 * β := by rw [← mul_sum]; exact mul_le_mul_of_nonneg_left (hβ y) hR0
+    have h1 : ∑ x with x ∉ T, K.emitFrom i.1 (List.ofFn x) ≤ #𝓡 * θ := by
+      refine le_trans ?_ (mul_le_mul_of_nonneg_left hθ hR0)
+      rw [mul_sum]
+      exact sum_le_sum fun x _ ↦ ch.emitFrom_le_marginalFst K hα x
+    have h2 := sum_filter_add_sum_filter_not univ (fun x ↦ x ∈ T)
+      fun x : Fin n → X ↦ K.emitFrom i.1 (List.ofFn x)
+    rw [K.sum_emitFrom, filter_mem_eq_inter, univ_inter] at h2
+    linarith
+  have hFc : ∀ y, (#(F y ×ˢ (univ : Finset V)) : ℝ) ≤ M * Fintype.card V := fun y ↦ by
+    rw [card_product, Nat.cast_mul, card_univ]
+    exact mul_le_mul_of_nonneg_right (hF y) (Nat.cast_nonneg _)
   -- the situations: a pair of `𝓡` and a law of the messages
-  set σ : 𝓡 × T → I := fun z ↦ ⟨z.1.1.1, z.1.1.2, z.1.2⟩ with hσ
-  obtain ⟨c, g, hc, hcg⟩ := exists_codebook_fanError_le hp₀ hp₁ (fun y ↦ F y ×ˢ univ) hβ' B σ
-    (q := fun z ↦ q z.2) (fun z ↦ hq₀ z.2) (fun z ↦ hq z.2)
+  let σ : 𝓡 × S → {v : V // ∃ α, (v, α) ∈ 𝓡} := fun z ↦ ⟨z.1.1.1, z.1.1.2, z.1.2⟩
+  have hζi : ∀ i, ∑ u, p i u * ∑ z with σ z = i, ∑ y with u ∉ F y ×ˢ (univ : Finset V),
+      ch.blockProb z.1.1.2 u.1 y ≤ ζ := fun i ↦ by
+    refine le_trans ?_ hζ
+    simp only [mul_sum (s := univ.filter fun z ↦ σ z = i)]
+    rw [sum_comm]
+    have hb : 0 ≤ #𝓡 * ∑ xy with xy.1 ∉ F xy.2, J xy :=
+      mul_nonneg hR0 (sum_nonneg fun _ _ ↦ hJ₀ _)
+    calc _ ≤ ∑ z with σ z = i, #𝓡 * ∑ xy with xy.1 ∉ F xy.2, J xy := sum_le_sum fun z hz ↦ by
+          obtain rfl : i = σ z := (mem_filter.1 hz).2.symm
+          refine le_trans (le_of_eq ?_) (ch.sum_notMem_fan_le K z.1.2 F)
+          refine sum_congr rfl fun u _ ↦ congrArg₂ _ rfl (sum_congr ?_ fun _ _ ↦ rfl)
+          ext y; simp only [mem_filter]
+      _ ≤ ∑ _z : 𝓡 × S, #𝓡 * ∑ xy with xy.1 ∉ F xy.2, J xy :=
+          sum_le_sum_of_subset_of_nonneg (subset_univ _) fun _ _ _ ↦ hb
+      _ = _ := by
+          rw [sum_const, card_univ, nsmul_eq_mul, Fintype.card_prod, Fintype.card_coe, Nat.cast_mul]
+  obtain ⟨c, g, hc, hcg⟩ := exists_codebook_groupError_le hp₀ (fun y ↦ F y ×ˢ (univ : Finset V)) B
+    σ (q := fun z ↦ q z.2) (fun z ↦ hq₀ z.2) (fun z ↦ hq z.2)
     (K := fun z u y ↦ ch.blockProb z.1.1.2 u.1 y) (fun z u y ↦ ch.blockProb_nonneg _ _ _)
-    (fun z u ↦ ch.sum_blockProb _ _)
+    (fun z u ↦ ch.sum_blockProb _ _) (fun _ ↦ T ×ˢ (univ : Finset V)) hTa' hFc
+    (fun i ↦ by convert hζi i) hTp
   obtain ⟨z₁, hz₁⟩ := h𝓡
-  set enc : V → W → (Fin n → X) × V := fun v w ↦
-    if h : ∃ α, (v, α) ∈ 𝓡 then c (⟨v, h⟩, w) else c (⟨z₁.1, z₁.2, hz₁⟩, w) with henc
+  let enc : V → W → (Fin n → X) × V := fun v w ↦
+    if h : ∃ α, (v, α) ∈ 𝓡 then c (⟨v, h⟩, w) else c (⟨z₁.1, z₁.2, hz₁⟩, w)
   have henc' : ∀ z (hz : z ∈ 𝓡) w, enc z.1 w = c (⟨z.1, z.2, hz⟩, w) := fun z hz w ↦
     dite_eq_left ⟨z.2, hz⟩
-  refine ⟨enc, g, fun z hz w ↦ by rw [henc' z hz]; exact hc (⟨z.1, z.2, hz⟩, w), fun z hz t ↦ ?_⟩
+  refine ⟨enc, g, fun z hz w ↦ by rw [henc' z hz]; exact (hc (⟨z.1, z.2, hz⟩, w)).2,
+    fun z hz t ↦ ?_⟩
   have h1 := hcg (⟨z, hz⟩, t)
   simp only [henc' z hz]
-  refine h1.trans ?_
-  have hcardI : (Fintype.card I : ℝ) ≤ #𝓡 := by
-    have h2 : Function.Injective fun i : I ↦ (⟨(i.1, i.2.choose), i.2.choose_spec⟩ : 𝓡) :=
-      fun i j hij ↦ Subtype.ext (congrArg (fun z : 𝓡 ↦ z.1.1) hij)
-    have := Fintype.card_le_of_injective _ h2
-    rw [Fintype.card_coe] at this
-    exact_mod_cast this
-  have hBβ : 0 ≤ (#B : ℝ) * (#𝓡 * β) := by
-    by_cases hY : Nonempty (Fin n → Y)
-    · obtain ⟨y⟩ := hY
-      have : 0 ≤ β := (sum_nonneg fun x _ ↦ sum_nonneg fun y _ ↦ hJ₀ (x, y)).trans (hβ y)
-      positivity
-    · exfalso
-      rw [not_nonempty_iff] at hY
+  refine (le_trans (le_of_eq ?_) h1).trans ?_
+  · exact sum_congr rfl fun w _ ↦ congrArg₂ _ rfl (sum_congr rfl fun y _ ↦ by congr)
+  have hcardI : (Fintype.card {v : V // ∃ α, (v, α) ∈ 𝓡} : ℝ) ≤ Fintype.card V := by
+    exact_mod_cast Fintype.card_subtype_le _
+  have haM : 0 ≤ 2 * (#𝓡 * a) * (M * Fintype.card V) := by
+    obtain ⟨y⟩ : Nonempty (Fin n → Y) := by
+      by_contra h
+      rw [not_nonempty_iff] at h
       simpa using ch.sum_blockProb z₁.2 (c (⟨z₁.1, z₁.2, hz₁⟩, Classical.arbitrary W)).1
+    have h2 := hTa' ⟨z₁.1, z₁.2, hz₁⟩ _ (hc (⟨z₁.1, z₁.2, hz₁⟩, Classical.arbitrary W)).1
+    exact mul_nonneg (mul_nonneg two_pos.le ((hp₀ _ _).trans h2))
+      ((Nat.cast_nonneg _).trans (hFc y))
   rw [Fintype.sum_prod_type]
-  calc _ ≤ ∑ _z : 𝓡, ∑ t, (∑ w with w ∉ B, q t w + #𝓡 * ∑ xy with xy.1 ∉ F xy.2, J xy +
-        #𝓡 * #B * (#𝓡 * β)) := by
-        refine sum_le_sum fun z _ ↦ sum_le_sum fun t _ ↦ ?_
-        refine add_le_add (add_le_add le_rfl (le_trans (le_of_eq ?_)
-          (ch.sum_notMem_fan_le K z.2 F))) ?_
-        · refine sum_congr rfl fun u _ ↦ congrArg₂ _ rfl (sum_congr ?_ fun _ _ ↦ rfl)
-          ext y
-          simp only [mem_filter]
-        · rw [mul_assoc, mul_assoc]
-          exact mul_le_mul_of_nonneg_right hcardI hBβ
+  calc _ ≤ ∑ _z : 𝓡, ∑ t, (∑ w with w ∉ B, q t w + √ζ +
+        Fintype.card V * #B * (2 * (#𝓡 * a) * (M * Fintype.card V))) := by
+        refine sum_le_sum fun z _ ↦ sum_le_sum fun t _ ↦ add_le_add (add_le_add ?_ le_rfl) ?_
+        · exact le_of_eq (sum_congr (by ext w; simp only [mem_filter]) fun _ _ ↦ rfl)
+        · exact mul_le_mul_of_nonneg_right
+            (mul_le_mul_of_nonneg_right hcardI (Nat.cast_nonneg _)) haM
     _ = _ := by rw [sum_const, card_univ, Fintype.card_coe, nsmul_eq_mul]
 
 /-- **Codebooks of a rate below the rate of transmission.** Let a law `ν₀` of the pair of states
@@ -344,27 +357,41 @@ theorem eventually_exists_codebooks [DecidableEq X] [DecidableEq Y] (ch : Finite
     rw [F.letterLaw_eq_law, le_inv_mul_iff₀ (hμpos s)]
     exact single_le_sum (f := fun s ↦ μ s * F.hmmKernel.emitFrom s (List.ofFn w))
       (fun s _ ↦ mul_nonneg (hμ.1 s) (F.hmmKernel.emitFrom_nonneg _ _)) (mem_univ s)
+  -- the inputs of high probability
+  set T : (N : ℕ) → Finset (Fin N → X) :=
+    fun N ↦ typicalSet (fun N ↦ marginalFst (J N)) Hx δ N with hT
+  set θ : ℕ → ℝ := fun N ↦ ∑ x with x ∉ T N, marginalFst (J N) x with hθ
+  have hθ0 : Tendsto θ atTop (𝓝 0) := (hE1 δ hδ).congr fun N ↦
+    sum_congr (by ext w; simp only [mem_filter, hT, hJ]) fun _ _ ↦ rfl
+  set ζ' : ℕ → ℝ := fun n ↦ #𝓡 * Fintype.card S * (#𝓡 * ζ n) with hζ'
+  have hζ'0 : Tendsto (fun n ↦ √(ζ' n)) atTop (𝓝 0) := by
+    have h : Tendsto ζ' atTop (𝓝 (#𝓡 * Fintype.card S * (#𝓡 * 0))) :=
+      (hζ0.const_mul _).const_mul _
+    simpa [Function.comp_def] using (Real.continuous_sqrt.tendsto _).comp h
+  have hsmall : ∀ᶠ n in atTop, #𝓡 * θ n + √(ζ' n) < 1 / 2 := by
+    have : Tendsto (fun n ↦ #𝓡 * θ n + √(ζ' n)) atTop (𝓝 (#𝓡 * 0 + 0)) :=
+      (hθ0.const_mul _).add hζ'0
+    exact this.eventually (gt_mem_nhds (by norm_num))
   -- the bound on the error tends to zero
   have hexp : Tendsto (fun n : ℕ ↦ Real.exp (-(n * δ))) atTop (𝓝 0) :=
     Real.tendsto_exp_neg_atTop_nhds_zero.comp
       (tendsto_natCast_atTop_atTop.atTop_mul_const hδ)
-  have hlim : Tendsto (fun n : ℕ ↦ #𝓡 * ∑ s, ((μ s)⁻¹ * τ (κ n) + #𝓡 * ζ n +
-      #𝓡 * #𝓡 * Real.exp (-(n * δ)))) atTop (𝓝 0) := by
-    have h1 : Tendsto (fun n : ℕ ↦ (#𝓡 : ℝ) * ∑ s, ((μ s)⁻¹ * τ (κ n) + #𝓡 * ζ n +
-        #𝓡 * #𝓡 * Real.exp (-(n * δ)))) atTop
-        (𝓝 (#𝓡 * ∑ s : S, ((μ s)⁻¹ * 0 + #𝓡 * 0 + #𝓡 * #𝓡 * 0))) :=
-      (tendsto_finsetSum _ fun s _ ↦ ((hτ0.const_mul _).add (hζ0.const_mul _)).add
+  set k : ℝ := 2 * #𝓡 * Fintype.card V * Fintype.card V with hk
+  have hlim : Tendsto (fun n : ℕ ↦ #𝓡 * ∑ s, ((μ s)⁻¹ * τ (κ n) + √(ζ' n) +
+      k * Real.exp (-(n * δ)))) atTop (𝓝 0) := by
+    have h1 : Tendsto (fun n : ℕ ↦ (#𝓡 : ℝ) * ∑ s, ((μ s)⁻¹ * τ (κ n) + √(ζ' n) +
+        k * Real.exp (-(n * δ)))) atTop (𝓝 (#𝓡 * ∑ s : S, ((μ s)⁻¹ * 0 + 0 + k * 0))) :=
+      (tendsto_finsetSum _ fun s _ ↦ ((hτ0.const_mul _).add hζ'0).add
         (hexp.const_mul _)).const_mul _
     simpa using h1
   filter_upwards [hlim.eventually (gt_mem_nhds hη), hκI, eventually_gt_atTop 0,
-    hκ.eventually (eventually_gt_atTop 0)] with n hn hκn hn0 hκ0
+    hκ.eventually (eventually_gt_atTop 0), hsmall] with n hn hκn hn0 hκ0 hsm
   obtain ⟨enc, dec, hpos, herr⟩ := ch.exists_codebooks_error_le K ⟨z₁, hz₁⟩
-    (causeFan J Hx Hy Hxy δ n) (sum_causeFan_le (hJ₀ n) hn0) (B (κ n))
+    (causeFan J Hx Hy Hxy δ n) (T n) (fun x hx ↦ (exp_lt_of_mem_typicalSet hn0 hx).2.le)
+    (card_causeFan_le (hJ₀ n) hn0) le_rfl (B (κ n))
     (q := fun (s : S) w ↦ F.hmmKernel.emitFrom s (List.ofFn w))
-    (fun s w ↦ F.hmmKernel.emitFrom_nonneg _ _) (fun s ↦ F.hmmKernel.sum_emitFrom s _)
-  refine ⟨enc, dec, hpos, fun z hz s ↦ ?_⟩
-  have h := herr z hz s
-  refine h.trans (le_trans ?_ hn.le)
+    (fun s w ↦ F.hmmKernel.emitFrom_nonneg _ _) (fun s ↦ F.hmmKernel.sum_emitFrom s _) le_rfl hsm.le
+  refine ⟨enc, dec, hpos, fun z hz s ↦ (herr z hz s).trans (le_trans ?_ hn.le)⟩
   have hBβ : (#(B (κ n)) : ℝ) * Real.exp (-(n * (Hx + Hy - Hxy - 3 * δ))) ≤
       Real.exp (-(n * δ)) := by
     calc _ ≤ Real.exp (κ n * (H + δ)) * Real.exp (-(n * (Hx + Hy - Hxy - 3 * δ))) :=
@@ -377,8 +404,14 @@ theorem eventually_exists_codebooks [DecidableEq X] [DecidableEq Y] (ch : Finite
   refine add_le_add (add_le_add ?_ le_rfl) ?_
   · rw [hτ, mul_sum]
     exact sum_le_sum fun w _ ↦ hemit _ s w
-  · calc _ = (#𝓡 : ℝ) * #𝓡 * (#(B (κ n)) * Real.exp (-(n * (Hx + Hy - Hxy - 3 * δ)))) := by ring
-      _ ≤ _ := mul_le_mul_of_nonneg_left hBβ (by positivity)
+  · have he : Real.exp (-(n * (Hx - δ))) * Real.exp (n * (Hxy - Hy + 2 * δ)) =
+        Real.exp (-(n * (Hx + Hy - Hxy - 3 * δ))) := by
+      rw [← Real.exp_add]; congr 1; ring
+    calc _ = k * (#(B (κ n)) * (Real.exp (-(n * (Hx - δ))) *
+          Real.exp (n * (Hxy - Hy + 2 * δ)))) := by rw [hk]; ring
+      _ ≤ _ := by
+          rw [he]
+          exact mul_le_mul_of_nonneg_left hBβ (by positivity)
 
 end FiniteStateChannel
 

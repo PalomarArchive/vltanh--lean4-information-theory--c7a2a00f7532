@@ -27,6 +27,8 @@ a boundary term and a sum of small terms, and Chebyshev's inequality concludes.
 * `HMMKernel.tendsto_cesaro_single`: the averages of the laws of the state from a reachable state.
 * `HMMKernel.sum_pathProb_line`: the letters of the chain of the lines have the law of the letters
   of the kernel.
+* `HMMKernel.exists_poisson_approx`: an approximate solution of the Poisson equation.
+* `HMMKernel.sum_pathProb_line_sq_le`: the second moment of the sum over the letters.
 * `HMMKernel.tendsto_sum_law_deviation`: the weak law of large numbers.
 -/
 
@@ -116,7 +118,7 @@ theorem tendsto_cesaro_single {ν₀ : V → ℝ} {π : V → ℝ}
     obtain ⟨w, s, hw, hws⟩ := hsupp u hu
     have hwv : w = v := by
       by_contra h
-      simp [Pi.single_apply, h] at hw
+      simp [h] at hw
     subst hwv
     exact ⟨v₀, t + s, hv₀, K.pow_add_pos hvt hws⟩
 
@@ -145,6 +147,7 @@ noncomputable def lineMatrix : Matrix (V × L × V) (V × L × V) ℝ :=
 noncomputable def lineInit (ν : V → ℝ) : V × L × V → ℝ :=
   fun z ↦ ν z.1 * K.prob z.1 z.2.1 z.2.2
 
+omit [DecidableEq L] in
 theorem sum_lineMatrix_mul (z : V × L × V) (f : V × L × V → ℝ) :
     ∑ z', K.lineMatrix z z' * f z' = ∑ l, ∑ v', K.prob z.2.2 l v' * f (z.2.2, l, v') := by
   simp only [lineMatrix, ite_mul, zero_mul, Fintype.sum_prod_type]
@@ -161,11 +164,13 @@ theorem lineMatrix_mem_rowStochastic : K.lineMatrix ∈ Matrix.rowStochastic ℝ
     simp only [mul_one] at this
     rw [this, K.sum_prob]
 
+omit [DecidableEq V] [DecidableEq L] in
 theorem lineInit_isProb {ν : V → ℝ} (hν : (∀ v, 0 ≤ ν v) ∧ ∑ v, ν v = 1) :
     (∀ z, 0 ≤ K.lineInit ν z) ∧ ∑ z, K.lineInit ν z = 1 := by
   refine ⟨fun z ↦ mul_nonneg (hν.1 _) (K.prob_nonneg _ _ _), ?_⟩
   simp only [lineInit, Fintype.sum_prod_type, ← mul_sum, K.sum_prob, mul_one, hν.2]
 
+omit [DecidableEq L] in
 /-- **The letters of the chain of the lines** have the law of the letters of the kernel; with the
 last state, the joint law of the letters and of the state after them. -/
 theorem sum_pathProb_line (ν : V → ℝ) {N : ℕ} (G : (Fin (N + 1) → L) → V → ℝ) :
@@ -221,6 +226,7 @@ theorem sum_pathProb_line (ν : V → ℝ) {N : ℕ} (G : (Fin (N + 1) → L) �
           rw [Finset.sum_comm]
           exact sum_congr rfl fun v _ ↦ sum_congr rfl fun v' _ ↦ by ring
 
+omit [DecidableEq L] in
 /-- The law of the letters, from the chain of the lines. -/
 theorem sum_pathProb_line_eq_law (ν : V → ℝ) {N : ℕ} (F : (Fin (N + 1) → L) → ℝ) :
     ∑ z : Fin (N + 1) → V × L × V, MarkovChain.pathProb (K.lineInit ν) K.lineMatrix z *
@@ -242,6 +248,7 @@ variable [DecidableEq L]
 /-- The mean of `g` of the next letter, from the state `v`. -/
 noncomputable def nextMean (g : L → ℝ) (v : V) : ℝ := ∑ l, ∑ v', K.prob v l v' * g l
 
+omit [DecidableEq V] [DecidableEq L] in
 theorem abs_nextMean_le (g : L → ℝ) (v : V) : |K.nextMean g v| ≤ ∑ l, |g l| := by
   calc |K.nextMean g v| ≤ ∑ l, ∑ v', |K.prob v l v' * g l| := by
         unfold nextMean
@@ -262,6 +269,7 @@ theorem abs_mulVec_le (h : V → ℝ) (v : V) : |∑ u, K.stateMatrix v u * h u|
           (mem_univ u)) (K.stateMatrix_nonneg _ _)
     _ = ∑ u, |h u| := by rw [← sum_mul, K.sum_stateMatrix, one_mul]
 
+omit [DecidableEq L] in
 /-- On a path of positive probability of the chain of the lines, each line starts where the
 previous one ends, and its starting state is reachable from the initial law. -/
 theorem pathProb_line_ne_zero {ν : V → ℝ} (hν : ∀ v, 0 ≤ ν v) {M : ℕ}
@@ -387,7 +395,7 @@ theorem sum_pathProb_line_sq_le {ν : V → ℝ} (hν : (∀ v, 0 ≤ ν v) ∧ 
           refine (abs_add_le _ _).trans ?_
           gcongr
           exact abs_sub _ _
-      _ ≤ Bg + Bg + Bh + Bh := by gcongr <;> first | exact hg _ | exact hh _ | assumption
+      _ ≤ Bg + Bg + Bh + Bh := by gcongr <;> first | exact hg _ | exact hh _
       _ = B := by rw [hB]; ring
   have hψ0 : ∀ a, ∑ b, K.lineMatrix a b * ψ b = 0 := by
     intro a
