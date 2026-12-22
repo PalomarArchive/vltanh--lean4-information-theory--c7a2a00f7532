@@ -31,6 +31,7 @@ import all InformationTheory.Channels.Memoryless
 import all InformationTheory.Channels.MemorylessProduct
 import all InformationTheory.Channels.MemorylessRandomCode
 import all InformationTheory.Channels.SourceChannel
+import all InformationTheory.Channels.StrongConverse
 import all InformationTheory.Channels.Windows
 import all InformationTheory.Coding.BlockCode
 import all InformationTheory.Coding.EntropyMap

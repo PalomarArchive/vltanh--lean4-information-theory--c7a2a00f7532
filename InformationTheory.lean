@@ -28,6 +28,7 @@ public import InformationTheory.Channels.Memoryless
 public import InformationTheory.Channels.MemorylessProduct
 public import InformationTheory.Channels.MemorylessRandomCode
 public import InformationTheory.Channels.SourceChannel
+public import InformationTheory.Channels.StrongConverse
 public import InformationTheory.Channels.Windows
 public import InformationTheory.Coding.BlockCode
 public import InformationTheory.Coding.EntropyMap
