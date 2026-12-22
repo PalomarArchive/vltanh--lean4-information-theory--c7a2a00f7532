@@ -15,10 +15,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: leanprover/lean-action@v1
-      # The audit sees the proofs of a module only through its own `import all` line.
-      - name: Check that the audit imports every module of the library
+      # The audit sees the proofs of a module only through its own `import all` line: every module of
+      # the library, and the definitions and the Solution of each entry in palomar/, but not the
+      # Challenges, each of which declares the same names as its Solution.
+      - name: Check that the audit imports every module of the library and the Solutions
         run: >-
-          diff <(find InformationTheory -name "*.lean" | sed "s/\.lean$//; s#/#.#g" | sort)
+          diff <({ find InformationTheory -name "*.lean"; cd palomar && find . -name "*.lean"
+          -not -name Challenge.lean; } | sed "s#^\./##; s/\.lean$//; s#/#.#g" | sort)
           <(grep -E "^import all " scripts/Audit.lean | sed "s/^import all //" | sort)
       - name: Check that the root module imports every module of the library
         run: >-
@@ -28,6 +31,8 @@ jobs:
       # It fails on any `sorry` and on any other axiom than the standard ones.
       - name: Audit axioms
         run: lake env lean scripts/Audit.lean
+      - name: Check that the definitions of each Challenge are those of its Defs
+        run: python3 scripts/sync_challenge_defs.py --check
       # The documents may name declarations of MarkovChains, whose lines are read from the
       # outputs of its build.
       - name: Build the whole of MarkovChains
@@ -42,6 +47,7 @@ jobs:
           import glob, sys
           files = ["InformationTheory.lean",
                    *glob.glob("InformationTheory/**/*.lean", recursive=True),
+                   *glob.glob("palomar/**/*.lean", recursive=True),
                    *glob.glob("scripts/*.lean")]
           long = [f"{f}:{i}" for f in files
                   for i, line in enumerate(open(f, encoding="utf-8").read().split("\n"), 1)

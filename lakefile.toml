@@ -10,7 +10,8 @@ autoImplicit = false
 
 [[require]]
 name = "MarkovChains"
-path = "../lean4-markov-chains"
+git = "https://github.com/vltanh/lean4-markov-chains"
+rev = "0b2fef5ed2b7a675eba63ae77f493dd18f78d25d"
 
 [[require]]
 name = "mathlib"

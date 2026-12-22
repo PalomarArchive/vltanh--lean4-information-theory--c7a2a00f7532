@@ -1,8 +1,19 @@
 module
 
 public meta import Lean.Elab.Command
--- One `import all` line per module of the library, so that the proofs are visible (the module
--- system hides them from a plain `import`).
+-- One `import all` line per module of the library, and per `Defs` and `Solution` of `palomar/`, so
+-- that the proofs are visible (the module system hides them from a plain `import`). The Challenges
+-- are not imported: each declares the same names as its Solution.
+import all ConstrainedChannels.Defs
+import all ConstrainedChannels.Solution
+import all EntropyPowerInequality.Defs
+import all EntropyPowerInequality.Solution
+import all ErgodicEquipartition.Defs
+import all ErgodicEquipartition.Solution
+import all MemorylessCapacity.Defs
+import all MemorylessCapacity.Solution
+import all RateDistortion.Defs
+import all RateDistortion.Solution
 import all InformationTheory.Channels.Basic
 import all InformationTheory.Channels.BlockSource
 import all InformationTheory.Channels.Coding
@@ -75,6 +86,7 @@ import all InformationTheory.Differential.Basic
 import all InformationTheory.Differential.ChangeOfVariables
 import all InformationTheory.Differential.Cramer
 import all InformationTheory.Differential.Gaussian
+import all InformationTheory.Differential.Law
 import all InformationTheory.Ensembles.AEP
 import all InformationTheory.Ensembles.BandLimited
 import all InformationTheory.Ensembles.BandLimitedAEP
@@ -179,10 +191,11 @@ import all InformationTheory.Sources.Unifilar
 
 Run with `lake env lean scripts/Audit.lean` after `lake build`.
 
-Checks every declaration of the library, including private and auxiliary ones: the run fails if one
-depends on an axiom other than Lean's standard `propext`, `Classical.choice` and `Quot.sound`. A
-`sorry` shows up as the axiom `sorryAx`, and fails the run too. Prints the axioms on which the main
-theorems depend.
+Checks every declaration of the library and of the Solutions in `palomar/`, including private and
+auxiliary ones: the run fails if one depends on an axiom other than Lean's standard `propext`,
+`Classical.choice` and `Quot.sound`. A `sorry` shows up as the axiom `sorryAx`, and fails the run
+too. (The Challenges in `palomar/`, whose theorems are stated with `sorry`, are not imported.)
+Prints the axioms on which the main theorems depend.
 -/
 
 open Lean Elab Command
@@ -286,11 +299,12 @@ meta def mainResults : List Name :=
    ``InformationTheory.exists_hasRatePerTime_not_integrable,
    ``InformationTheory.exists_channel_lt_integral]
 
-/-- Whether `m` is a module of the library. -/
+/-- Whether `m` is a module of the library or of `palomar/`. -/
 meta def isLibraryModule (m : Name) : Bool :=
-  (`InformationTheory).isPrefixOf m
+  [`InformationTheory, `ConstrainedChannels, `EntropyPowerInequality, `ErgodicEquipartition,
+    `MemorylessCapacity, `RateDistortion].any (·.isPrefixOf m)
 
-/-- The constants declared in the library. -/
+/-- The constants declared in the library and in the Solutions. -/
 meta def libraryConstants (env : Environment) : Array Name := Id.run do
   let mut s : Array Name := #[]
   for m in env.header.moduleNames, d in env.header.moduleData do
@@ -318,7 +332,7 @@ elab "#audit" : command => do
     else
       bad := bad.push c
   let sorted := sorries.qsort (·.toString < ·.toString)
-  logInfo (s!"Checked {library.size} declarations of the library.\n" ++
+  logInfo (s!"Checked {library.size} declarations of the library and the Solutions.\n" ++
     s!"{sorted.size} public declarations depend on `sorryAx`:\n" ++
     "\n".intercalate (sorted.toList.map toString))
   unless bad.isEmpty do

@@ -64,7 +64,7 @@ The numbers of theorems and sections of Gallager 1968 are those that later paper
 | [`ae_tendsto_log_maxGoodPrefix`](../InformationTheory/ContinuousChannel/Coding.lean#L540) | Hoeffding's inequality for the errors of random codewords, and the Borel–Cantelli lemma. Shamai and Verdú 1997 study the output laws of good codes |
 | [`exists_hasCapacityPerTime_additiveNoise`](../InformationTheory/ContinuousChannel/AdditiveNoise.lean#L1825), [`HasCapacityPerTime.mem_Icc_of_additiveNoise`](../InformationTheory/ContinuousChannel/AdditiveNoise.lean#L1931) | Fekete's lemma (1923); the entropy power inequality and the maximum entropy for a given power, as in Shannon 1948 |
 | [`le_capacityPerTimeLiminf_peakConstraint`](../InformationTheory/ContinuousChannel/PeakPowerLower.lean#L1025) | Shannon 1948: uniform samples through the filter of triangular characteristic, whose entropy is given by the theorem on filters |
-| [`capacityPerTimeLimsup_peakConstraint_le_of_large`](../InformationTheory/ContinuousChannel/PeakPowerUpper.lean#L456) | cross entropy of the received signal with a density that is constant on an interval slightly larger than that of the signal |
+| [`capacityPerTimeLimsup_peakConstraint_le_of_large`](../InformationTheory/ContinuousChannel/PeakPowerUpper.lean#L484) | cross entropy of the received signal with a density that is constant on an interval slightly larger than that of the signal |
 | [`tendsto_capacityPerTimeLiminf_div`](../InformationTheory/ContinuousChannel/PeakPowerSmall.lean#L487) | long series of equal samples `±a` through the triangular filter, and the theorem on small signals |
 
 ### Densities and ensembles

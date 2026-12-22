@@ -72,6 +72,7 @@ public import InformationTheory.Differential.Basic
 public import InformationTheory.Differential.ChangeOfVariables
 public import InformationTheory.Differential.Cramer
 public import InformationTheory.Differential.Gaussian
+public import InformationTheory.Differential.Law
 public import InformationTheory.Ensembles.AEP
 public import InformationTheory.Ensembles.BandLimited
 public import InformationTheory.Ensembles.BandLimitedAEP

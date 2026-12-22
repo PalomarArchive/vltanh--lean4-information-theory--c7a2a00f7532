@@ -145,8 +145,8 @@ the lower limit in the lower bounds and for the upper limit in the upper bounds.
 | There, almost every sequence of random codewords reaches the capacity | [`ae_tendsto_log_maxGoodPrefix`](InformationTheory/ContinuousChannel/Coding.lean#L540) | Shannon 1948 |
 | Stationary noise of power `N` and entropy power `N₁`: `C` exists, and `W log ((P + N₁) / N₁) ≤ C ≤ W log ((P + N) / N₁)` | [`exists_hasCapacityPerTime_additiveNoise`](InformationTheory/ContinuousChannel/AdditiveNoise.lean#L1825), [`HasCapacityPerTime.mem_Icc_of_additiveNoise`](InformationTheory/ContinuousChannel/AdditiveNoise.lean#L1931) | Shannon 1948 |
 | Peak power `S`, white Gaussian noise: `C ≥ W log ((2 / πe³) S / N)` | [`le_capacityPerTimeLiminf_peakConstraint`](InformationTheory/ContinuousChannel/PeakPowerLower.lean#L1025) | Shannon 1948 |
-| Peak power `S`: `C ≤ W log (1 + S / N)`; and `C ≤ W log (((2 / πe) S + N) / N · (1 + ε))` for all large `S` | [`capacityPerTimeLimsup_peakConstraint_le`](InformationTheory/ContinuousChannel/PeakPowerUpper.lean#L105), [`capacityPerTimeLimsup_peakConstraint_le_of_large`](InformationTheory/ContinuousChannel/PeakPowerUpper.lean#L456) | Shannon 1948 |
-| Peak power `S`, `n` samples, `ε > 0`, `S / N` large: the uniform law on the signals allowed, the only density of largest entropy, gives a received entropy within `ε` of the largest | `diffEntropy_eq_iff_of_mem_peakConstraint`, `exists_diffEntropy_received_le_uniform_peakSamples_add` | Shannon 1948, without proof |
+| Peak power `S`: `C ≤ W log (1 + S / N)`; and `C ≤ W log (((2 / πe) S + N) / N · (1 + ε))` for all large `S` | [`capacityPerTimeLimsup_peakConstraint_le`](InformationTheory/ContinuousChannel/PeakPowerUpper.lean#L108), [`capacityPerTimeLimsup_peakConstraint_le_of_large`](InformationTheory/ContinuousChannel/PeakPowerUpper.lean#L484) | Shannon 1948 |
+| Peak power `S`, `n` samples, `ε > 0`, `S / N` large: the uniform law on the signals allowed, the only density of largest entropy, gives a received entropy within `ε` of the largest | [`diffEntropy_eq_iff_of_mem_peakConstraint`](InformationTheory/ContinuousChannel/PeakPowerUniform.lean#L461), [`exists_diffEntropy_received_le_uniform_peakSamples_add`](InformationTheory/ContinuousChannel/PeakPowerUniform.lean#L476) | Shannon 1948, without proof |
 | Peak power `S → 0`: `C / (W log (1 + S / N)) → 1` | [`tendsto_capacityPerTimeLiminf_div`](InformationTheory/ContinuousChannel/PeakPowerSmall.lean#L487), [`tendsto_capacityPerTimeLimsup_div`](InformationTheory/ContinuousChannel/PeakPowerSmall.lean#L494) | Shannon 1948 |
 
 ### Densities and ensembles
@@ -271,6 +271,26 @@ lake env lean scripts/Audit.lean
 | [`Ensembles/`](InformationTheory/Ensembles), [`Sampling/`](InformationTheory/Sampling) | ensembles of functions, ergodic theorems, equipartition for densities, filters; the sampling theorem |
 | [`ContinuousChannel/`](InformationTheory/ContinuousChannel) | channels with real samples, additive noise, average and peak power, codes |
 | [`RateDistortion/`](InformationTheory/RateDistortion) | the rate for a criterion of fidelity, source codes, systems of least rate, the dimension rate |
+
+## Palomar
+
+The main theorems are packaged for the [Palomar registry](https://palomar-registry.org) as entries of
+[`palomar/`](palomar), one for each topic. In each, `Challenge.lean` states the theorems in Mathlib's terms,
+with the definitions that they need; `Solution.lean` proves the same statements from the library;
+`comparator.json` configures Comparator, which checks that the Solution proves the Challenge; and
+`formalization.yaml` is the metadata.
+
+| Entry | Theorems |
+| --- | --- |
+| [`ConstrainedChannels`](palomar/ConstrainedChannels) | the capacity of a noiseless channel with constraints and durations, and the source that attains it |
+| [`MemorylessCapacity`](palomar/MemorylessCapacity) | the capacity of a memoryless channel, the coding theorem, the strong converse |
+| [`EntropyPowerInequality`](palomar/EntropyPowerInequality) | the entropy power inequality for vectors and for stationary sequences; Cramér's theorem |
+| [`ErgodicEquipartition`](palomar/ErgodicEquipartition) | equipartition for densities, the pointwise ergodic theorem, the entropy of a filtered sequence, Szegő's theorem |
+| [`RateDistortion`](palomar/RateDistortion) | the rate for a criterion of fidelity, and the coding theorem for ergodic sources |
+
+```sh
+lake env lake comparator --config=palomar/MemorylessCapacity/comparator.json
+```
 
 ## Credits
 

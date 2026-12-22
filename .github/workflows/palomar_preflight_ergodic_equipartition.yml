@@ -1,0 +1,26 @@
+name: Palomar preflight (ErgodicEquipartition)
+
+# Runs Palomar's complete mechanical verification on this commit, as the registry does after a
+# submission, and publishes its report as an artifact. The verifier fetches the repository
+# anonymously, so the repository must be public. A run can take hours, so it only runs on demand.
+# Pin `uses` and `pipeline_commit` to the same full PalomarSubmission commit:
+#   git ls-remote https://github.com/PalomarRegistry/PalomarSubmission.git HEAD
+# `request_id` must be exactly 12 lowercase letters or digits. `options` names the entry's
+# Comparator configuration and metadata.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  palomar-preflight:
+    uses: PalomarRegistry/PalomarSubmission/.github/workflows/submission.yml@d066dabad07f4926a9cc6e51c0a69424d3305af0
+    with:
+      repository: ${{ github.repository }}
+      commit: ${{ github.sha }}
+      pipeline_commit: d066dabad07f4926a9cc6e51c0a69424d3305af0
+      request_id: preflight001
+      mode: full
+      execution_profile: palomar-standard-v1
+      options: '{"comparator_config_path":"palomar/ErgodicEquipartition/comparator.json","formalization_metadata_path":"palomar/ErgodicEquipartition/formalization.yaml","authorization_relationship":"I am a responsible author or maintainer"}'
