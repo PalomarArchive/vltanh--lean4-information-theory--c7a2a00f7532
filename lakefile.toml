@@ -30,6 +30,7 @@ srcDir = "palomar"
 globs = [
   "ConstrainedChannels.+",
   "EntropyPowerInequality.+",
+  "ErgodicEquipartition.+",
   "MemorylessCapacity.+",
   "RateDistortion.+",
 ]
