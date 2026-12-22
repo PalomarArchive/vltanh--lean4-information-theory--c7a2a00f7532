@@ -1,0 +1,233 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "The capacity of noiseless channels with constraints, in Lean"
+  description: >-
+    Lean 4 proofs of the theory of discrete noiseless channels whose sequences of symbols are
+    constrained by a finite automaton, the symbols having any positive real durations. The number of
+    signals of duration at most T grows like exp(C T). If the graph of the constraints has a cycle,
+    the capacity C is the logarithm of the largest positive root of the determinant equation
+    det(D(x) - 1) = 0, where D(x) is the matrix of the sums of x^(-b) over the durations b of the
+    symbols from one state to another, and otherwise C is zero.
+
+
+    The capacity is the greatest entropy per unit of time of a stationary source on the channel. For
+    a strongly connected graph the source that attains it is unique, and is given by the positive
+    eigenvectors of D(e^C). The graph need not be connected for the other results.
+  authors:
+    - "The-Anh Vu-Le"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "The-Anh Vu-Le"
+
+classification:
+  arxiv: ["cs.IT", "math.DS"]
+  msc2020: ["94A40", "94A17", "37B10", "15B48", "60J10"]
+
+sources:
+  - title: "A mathematical theory of communication"
+    authors:
+      - "Claude E. Shannon"
+    id: "Bell System Tech. J. 27 (1948), 379-423"
+    type: "paper"
+    location: "https://doi.org/10.1002/j.1538-7305.1948.tb01338.x"
+    relationship: "formalizes"
+    note: >-
+      Part I: the capacity of a discrete noiseless channel, its value for the channels with states
+      by the determinant equation, and the source of greatest entropy. The bounds of the number of
+      signals replace the solution of the difference equations by exponentials: weights
+      x^(-duration) and vectors that are nearly eigenvectors of D(x) bound the number from above and
+      from below. The inequality between the entropy and the capacity is Gibbs's inequality with the
+      weights x^(-duration) B_j / B_i, as in the computation of the source of greatest entropy.
+    author_endorsement: "not-contacted"
+  - title: "Intrinsic Markov chains"
+    authors:
+      - "William Parry"
+    id: "Trans. Amer. Math. Soc. 112 (1964), 55-66"
+    type: "paper"
+    location: "https://doi.org/10.1090/s0002-9947-1964-0161372-1"
+    relationship: "formalizes"
+    note: >-
+      The uniqueness of the measure of greatest entropy, there for symbols of equal duration. Here
+      for Markov sources on the states of the channel and any durations, by the case of equality in
+      Gibbs's inequality: equality forces the probabilities of the lines in every state of positive
+      probability, and the strong connection makes all states of that kind.
+    author_endorsement: "not-contacted"
+  - title: "Zur Theorie der Matrices"
+    authors:
+      - "Oskar Perron"
+    id: "Math. Ann. 64 (1907), 248-263"
+    type: "paper"
+    location: "https://doi.org/10.1007/BF01449896"
+    relationship: "background"
+    note: >-
+      The positive eigenvector of a positive matrix. The theorem of Perron and Frobenius for
+      nonnegative matrices is proved in the package lean4-markov-chains, which the library uses.
+    author_endorsement: "not-contacted"
+  - title: "Simple proofs of some theorems on noiseless channels"
+    authors:
+      - "Imre Csiszár"
+    id: "Inform. Control 14 (1969), 285-298"
+    type: "paper"
+    location: "https://doi.org/10.1016/s0019-9958(69)90084-9"
+    relationship: "background"
+    note: >-
+      The capacity of noiseless channels with symbols of any durations or costs. Only its abstract
+      was read, and its proofs are not followed.
+    author_endorsement: "not-contacted"
+
+related_formalizations:
+  - id: "https://github.com/serhatemrecoban/Shannon1948Lean"
+    relationship: "independent"
+    note: >-
+      Lean 4. Selected results of Shannon's paper, among them the capacity of one example of a noisy
+      channel and coding for independent letters. No channel with durations or constraints was seen
+      there. (Search of 21 December 2026; read as text, not built. No code of it is used.)
+  - id: "https://github.com/FujiHaruka/information-theory"
+    relationship: "independent"
+    note: >-
+      Lean 4. Entropy, coding for noiseless and noisy channels after a textbook. No channel with
+      durations or constraints was seen there. (Search of 21 December 2026; read as text, not built.
+      No code of it is used.)
+
+status:
+  scope: >-
+    Formalized: the existence of the capacity, its value by the determinant equation and in the case
+    without a cycle; the same growth for the signals from a fixed state that leads to all others;
+    the values without constraints and for the binary sequences without two successive ones; the
+    greatest entropy per unit of time; the source that attains it for a strongly connected graph,
+    and its uniqueness.
+
+
+    Not formalized in this entry: the coding of a source for such a channel; the finer asymptotics
+    of the number of signals (a multiple of exp(C T), and its oscillation when the durations are
+    commensurable); constraints that no finite automaton describes; the uniqueness of the source
+    among all stationary processes instead of the Markov sources on the states.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: []
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["claude-opus-5-5", "claude-opus-5-6"]
+      framework: "Claude Code 2.1.335 (VS Code extension, Claude Agent SDK)"
+      tool_setup: >-
+        The formalize-math-paper skill (https://github.com/vltanh/formalize-math-paper, version
+        4.8.1); Claude Code sessions and sub-agents that wrote the statements and the proofs of the
+        library and compared them with the sources. The number of agents was not tracked. This entry
+        by one agent, with an independent reviewer agent. Lean v4.37.0-rc1, Mathlib v4.37.0-rc1.
+      cost:
+        wall_time: >-
+          The commits of the library and of its entries are of 19 to 21 December 2026 (git log). The
+          work was not continuous, went on beside other work, and was not tracked for this entry
+          alone.
+        spend_usd: "not tracked"
+        hardware: "local machine (20 cores, 62 GB RAM) and API"
+      prompting_notes: >-
+        Instructions: state the theorems in the general form that a library should have, give the
+        full proofs from Mathlib and the package on Markov chains, check every attribution, and
+        record every deviation from the sources.
+  spend_usd: "not tracked"
+  notes: >-
+    The AI systems wrote the code and the documents. No person has reviewed the statements or the
+    proofs. Lean has checked the proofs.
+
+fidelity:
+  divergences: >-
+    Statements. The capacity counts the signals of duration at most T, where Shannon counts those of
+    duration T, a number that is zero for most T, so that its logarithm has no limit, when the
+    durations have no common measure. The durations are any positive real numbers. The graph of the
+    constraints need not be connected, and a state may have no symbol; the greatest entropy assumes
+    that every state has one, since a source must be able to go on. A signal is counted once even if
+    it can be sent from several states. For the uniqueness the sources are the Markov sources on the
+    states of the channel, given by the probabilities of the symbols in each state and a stationary
+    law of the states. Two lines from one state to another, with different symbols, are different.
+
+
+    Proofs. Shannon solves the difference equations of the numbers of signals and takes their
+    asymptotic solution. Here the numbers are bounded by means of the Perron root of D(x), and the
+    largest root of the determinant equation is the point where the Perron root is one. Parry's
+    theorem is proved by the case of equality in Gibbs's inequality.
+
+review:
+  status: "agent-reviewed"
+  reviewers:
+    - "An AI agent that took no part in writing the entry"
+  notes: >-
+    No human review. An AI agent that took no part in writing the entry read its statements and
+    definitions and this file for wrong or vacuous statements, misleading descriptions and wrong
+    citations. Its valid remarks were followed. It did not check the proofs, which Lean has checked,
+    and could not read all the cited sources: some citations rest on reviews, abstracts and later
+    papers.
+
+alignment:
+  namespace: "ConstrainedChannelsChallenge"
+  statements:
+    - source: "a check of the definitions"
+      lean: "ConstrainedChannelsChallenge.finite_signals"
+      module: "ConstrainedChannels.Challenge"
+      status: "proved"
+      note: >-
+        The number in the definition of the capacity is that of a finite set.
+    - source: "Shannon 1948, Part I, Section 1 (the definition of the capacity)"
+      lean: "ConstrainedChannelsChallenge.exists_hasCapacity"
+      module: "ConstrainedChannels.Challenge"
+      status: "proved"
+      note: >-
+        The limit exists for every finite automaton and all positive durations. Shannon assumes it.
+    - source: "Shannon 1948, Part I, Theorem 1"
+      lean: "ConstrainedChannelsChallenge.hasCapacity_log_isGreatest"
+      module: "ConstrainedChannels.Challenge"
+      status: "proved"
+      note: >-
+        For every graph with a cycle, connected or not, and real durations. The largest root is
+        among the positive ones and is at least one.
+    - source: "the case that the determinant equation leaves out"
+      lean: "ConstrainedChannelsChallenge.hasCapacity_zero"
+      module: "ConstrainedChannels.Challenge"
+      status: "proved"
+      note: >-
+        Without a cycle there are finitely many signals.
+    - source: "Shannon 1948, Part I, Appendix 1"
+      lean: "ConstrainedChannelsChallenge.tendsto_log_ncard_signalsFrom"
+      module: "ConstrainedChannels.Challenge"
+      status: "proved"
+      note: >-
+        The rate of growth, not the asymptotic form of the number.
+    - source: "Shannon 1948, Part I, Section 1 (the characteristic equation)"
+      lean: "ConstrainedChannelsChallenge.hasCapacity_unconstrained"
+      module: "ConstrainedChannels.Challenge"
+      status: "proved"
+      note: >-
+        A known value, for any positive durations.
+    - source: "a known value"
+      lean: "ConstrainedChannelsChallenge.hasCapacity_goldenRatio"
+      module: "ConstrainedChannels.Challenge"
+      status: "proved"
+      note: >-
+        The numbers of binary sequences without two successive ones are Fibonacci numbers.
+    - source: "Shannon 1948, Part I, Theorem 8"
+      lean: "ConstrainedChannelsChallenge.isGreatest_entropyPerTime"
+      module: "ConstrainedChannels.Challenge"
+      status: "proved"
+      note: >-
+        The greatest value, attained, over the Markov sources on the channel. The graph need not be
+        connected.
+    - source: "Perron 1907 and Frobenius 1912, for the matrix D(W)"
+      lean: "ConstrainedChannelsChallenge.exists_pos_eigenvectors"
+      module: "ConstrainedChannels.Challenge"
+      status: "proved"
+      note: >-
+        The hypotheses of maximal_source_unique can be met for every strongly connected graph.
+    - source: "Shannon 1948, Part I, Theorem 8; Parry 1964 for the uniqueness"
+      lean: "ConstrainedChannelsChallenge.maximal_source_unique"
+      module: "ConstrainedChannels.Challenge"
+      status: "proved"
+      note: >-
+        The probabilities, the stationary law, the value of the entropy per unit of time, and the
+        uniqueness, for any durations.
+
+acknowledgements: >-
+  Mathlib; Lean's Comparator and the con-ron and NanoDa kernels; Palomar's validation scripts.

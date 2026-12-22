@@ -1,0 +1,275 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Rate distortion theory for stationary ergodic sources, in Lean"
+  description: >-
+    Lean 4 proofs of the source coding theorem with a fidelity criterion, for stationary ergodic
+    sources of real samples and a continuous distance. The rate for a mean distance D is the least
+    mutual information of the message and the recovered message over the systems of mean distance at
+    most D, in the limit for each sample. Every greater rate suffices for codes of long blocks with
+    a mean distance at most D + epsilon, and no code of mean distance at most D has a smaller rate.
+
+
+    Also: the rate is convex and is the limit of the rates of blocks; a system attains it if and
+    only if its joint law has a density B(x) exp(-s d(x, y)), for general spaces; the rate of white
+    normal noise is (1/2) log(Q/N) for each sample, no source of the same power has a greater one,
+    and Shannon's lower bound holds.
+  authors:
+    - "The-Anh Vu-Le"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "The-Anh Vu-Le"
+
+classification:
+  arxiv: ["cs.IT", "math.PR"]
+  msc2020: ["94A34", "94A24", "94A29", "94A17"]
+
+sources:
+  - title: "A mathematical theory of communication (Parts III to V)"
+    authors:
+      - "Claude E. Shannon"
+    id: "Bell System Tech. J. 27 (1948), 623-656"
+    type: "paper"
+    location: "https://doi.org/10.1002/j.1538-7305.1948.tb00917.x"
+    relationship: "formalizes"
+    note: >-
+      Part V: the rate of a source for a fidelity criterion, the coding theorem (Theorem 21) by
+      random codes, the rate of white noise (Theorem 22), the bounds by the power and by the entropy
+      power (Theorem 23), and the form B(x) exp(-s d(x, y)) of the conditional probabilities of the
+      best system, which he derives as a necessary condition.
+    author_endorsement: "not-contacted"
+  - title: "Coding theorems for a discrete source with a fidelity criterion"
+    authors:
+      - "Claude E. Shannon"
+    id: "IRE Nat. Conv. Rec. 7 (1959), part 4, 142-163"
+    type: "paper"
+    location: "https://doi.org/10.1109/9780470544242.ch21"
+    relationship: "formalizes"
+    note: >-
+      The coding theorem and its converse with the rate as a function of the mean distance, its
+      convexity, and the source with memory, there for finite alphabets.
+    author_endorsement: "not-contacted"
+  - title: "Information Theory and Reliable Communication"
+    authors:
+      - "Robert G. Gallager"
+    id: "Wiley (1968)"
+    type: "book"
+    relationship: "background"
+    note: >-
+      Section 9.8, coding for ergodic sources, with finite alphabets, by the ergodic components of
+      the source for the shift by a block. The entry has another argument for this step. The section
+      is known from later papers.
+    author_endorsement: "not-contacted"
+  - title: "Rate Distortion Theory: A Mathematical Basis for Data Compression"
+    authors:
+      - "Toby Berger"
+    id: "Prentice-Hall (1971)"
+    type: "book"
+    relationship: "background"
+    note: >-
+      The coding theorem for ergodic sources with general alphabets. Its proof was completed by J.
+      G. Dunham, IEEE Trans. Inform. Theory 24 (1978), 760. It is not followed.
+    author_endorsement: "not-contacted"
+  - title: "Source coding theorems without the ergodic assumption"
+    authors:
+      - "Robert M. Gray"
+      - "Lee D. Davisson"
+    id: "IEEE Trans. Inform. Theory 20 (1974), 502-516"
+    type: "paper"
+    location: "https://doi.org/10.1109/TIT.1974.1055248"
+    relationship: "background"
+    note: >-
+      Stationary sources, ergodic or not, with separable metric alphabets. It is not followed.
+    author_endorsement: "not-contacted"
+  - title: "On an extremum problem of information theory"
+    authors:
+      - "Imre Csiszár"
+    id: "Studia Sci. Math. Hungar. 9 (1974), 57-71"
+    type: "paper"
+    relationship: "formalizes"
+    note: >-
+      The form of the best systems for general spaces, necessary and sufficient. The statement was
+      read as a later paper quotes it. The proofs here are by the variation of the law of the
+      recovered message, and for the existence of a best system by the lower semicontinuity of the
+      least Lagrangian on the compact space of these laws.
+    author_endorsement: "not-contacted"
+
+related_formalizations:
+  - id: "https://github.com/fubinyan/rate_distortion_lean4"
+    relationship: "independent"
+    note: >-
+      Lean 4, with the article arXiv 2610.22404. Rate distortion for finite alphabets, both
+      directions. (Search of 21 December 2026; read as text, not built. No code of it is used.)
+  - id: "https://github.com/FujiHaruka/information-theory"
+    relationship: "independent"
+    note: >-
+      Lean 4. Its README lists the rate distortion theorem, both directions, for memoryless sources.
+      No theorem for sources with memory and no form of the best systems was seen there. (Search of
+      21 December 2026; read as text, not built. No code of it is used.)
+  - id: "https://github.com/poyea/meat"
+    relationship: "independent"
+    note: >-
+      Lean 4. Its files have a rate distortion theorem. No theorem for sources with memory was seen
+      there. (Search of 21 December 2026; read as text, not built. No code of it is used.)
+
+status:
+  scope: >-
+    Formalized: the convexity of the rate; the converse for one message in any measurable spaces and
+    for blocks of a source of sequences; the coding theorem for stationary ergodic sources of real
+    samples; the limit of the rates of blocks; the best systems, their form and their existence for
+    a compact space of recovered messages; the rate of fair binary digits without error and of white
+    normal noise; the bounds of the rate for the mean square error by the power and by the entropy.
+
+
+    Not formalized in this entry: stationary sources that are not ergodic; samples in other spaces
+    than the real line for the coding theorem; the transmission of the source over a noisy channel;
+    the rate of normal sources with a spectral density, by the filling of its components; the rate
+    of Bernoulli sources for a positive frequency of errors.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: []
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["claude-opus-5-5", "claude-opus-5-6"]
+      framework: "Claude Code 2.1.335 (VS Code extension, Claude Agent SDK)"
+      tool_setup: >-
+        The formalize-math-paper skill (https://github.com/vltanh/formalize-math-paper, version
+        4.8.1); Claude Code sessions and sub-agents that wrote the statements and the proofs of the
+        library and compared them with the sources. The number of agents was not tracked. This entry
+        by one agent, with an independent reviewer agent. Lean v4.37.0-rc1, Mathlib v4.37.0-rc1.
+      cost:
+        wall_time: >-
+          The commits of the library and of its entries are of 19 to 21 December 2026 (git log). The
+          work was not continuous, went on beside other work, and was not tracked for this entry
+          alone.
+        spend_usd: "not tracked"
+        hardware: "local machine (20 cores, 62 GB RAM) and API"
+      prompting_notes: >-
+        Instructions: state the theorems in the general form that a library should have, give the
+        full proofs from Mathlib and the package on Markov chains, check every attribution, and
+        record every deviation from the sources.
+  spend_usd: "not tracked"
+  notes: >-
+    The AI systems wrote the code and the documents. No person has reviewed the statements or the
+    proofs. Lean has checked the proofs.
+
+fidelity:
+  divergences: >-
+    Statements. A system of transmission is a Markov kernel, and the mutual information is the
+    Kullback-Leibler divergence of the joint law from the product of its marginals, in [0,
+    infinity]. The rate has the condition that the mean distance is at most D, as in the paper of
+    1959; the paper of 1948 prescribes its value. The distance is a function of the two samples with
+    finite nonnegative values, continuous in the coding theorem, and it need not be a metric. A code
+    has a number of words at most exp(N R) and its mean distance is at most D + epsilon; the
+    converse has no epsilon. The blocks of a source of sequences are evaluated by the average of the
+    distances of their samples. The rate for each sample is defined as a greatest lower bound; that
+    it is a limit, for stationary sources, is a theorem. The best systems are described as the
+    minimizers of the information plus s times the mean distance, and by this as the systems that
+    attain the rate at the distances where the rate is strictly decreasing.
+
+
+    Proofs. For an ergodic source the blocks of a given length need not be an ergodic sequence of
+    blocks. In place of the decomposition into ergodic components (Nedoma, Gallager, Berger), the
+    entry takes the average over the phases at which the long message is cut into blocks. The coding
+    theorem then has random codes whose words have the law of the recovered message, with a weak law
+    for the information and for the distance.
+
+review:
+  status: "agent-reviewed"
+  reviewers:
+    - "An AI agent that took no part in writing the entry"
+  notes: >-
+    No human review. An AI agent that took no part in writing the entry read its statements and
+    definitions and this file for wrong or vacuous statements, misleading descriptions and wrong
+    citations. Its valid remarks were followed. It did not check the proofs, which Lean has checked,
+    and could not read all the cited sources: some citations rest on reviews, abstracts and later
+    papers.
+
+alignment:
+  namespace: "RateDistortionChallenge"
+  statements:
+    - source: "Shannon 1959, the convexity of the rate"
+      lean: "RateDistortionChallenge.rate_convex"
+      module: "RateDistortion.Challenge"
+      status: "proved"
+      note: >-
+        For general spaces and distances, also where the rate is infinite.
+    - source: "Shannon 1959, the converse, for one message"
+      lean: "RateDistortionChallenge.rate_le_log_of_code"
+      module: "RateDistortion.Challenge"
+      status: "proved"
+      note: >-
+        In any measurable spaces.
+    - source: "Shannon 1948, Section 28; Csiszár 1974"
+      lean: "RateDistortionChallenge.isMin_iff_exp_form"
+      module: "RateDistortion.Challenge"
+      status: "proved"
+      note: >-
+        Necessary and sufficient.
+    - source: "Csiszár 1974 (sufficiency)"
+      lean: "RateDistortionChallenge.rate_eq_of_exp_form"
+      module: "RateDistortion.Challenge"
+      status: "proved"
+      note: >-
+        The joint law may be given with respect to any law of the recovered message.
+    - source: "Csiszár 1974 (necessity)"
+      lean: "RateDistortionChallenge.exp_form_of_rate_eq"
+      module: "RateDistortion.Challenge"
+      status: "proved"
+      note: >-
+        Where the rate is strictly decreasing and finite for a smaller distance.
+    - source: "the existence of a minimizer, which Shannon 1948, Section 28, takes for granted"
+      lean: "RateDistortionChallenge.exists_isMin"
+      module: "RateDistortion.Challenge"
+      status: "proved"
+      note: >-
+        For a compact metrizable space of recovered messages and a distance that is continuous in
+        the recovered message.
+    - source: "Shannon 1959, the rate of a source with memory"
+      lean: "RateDistortionChallenge.tendsto_rate_div"
+      module: "RateDistortion.Challenge"
+      status: "proved"
+      note: >-
+        By subadditivity.
+    - source: "Shannon 1948, Theorem 21; Shannon 1959; Berger 1971"
+      lean: "RateDistortionChallenge.exists_code"
+      module: "RateDistortion.Challenge"
+      status: "proved"
+      note: >-
+        For stationary ergodic sources of real samples and a continuous distance.
+    - source: "Shannon 1948, Theorem 21; Shannon 1959 (the converse)"
+      lean: "RateDistortionChallenge.sourceRate_le_of_code"
+      module: "RateDistortion.Challenge"
+      status: "proved"
+      note: >-
+        For every source of sequences and every length of the blocks.
+    - source: "a known value"
+      lean: "RateDistortionChallenge.rate_fairDigits_zero"
+      module: "RateDistortion.Challenge"
+      status: "proved"
+      note: >-
+        The rate for no error is the entropy.
+    - source: "Shannon 1948, Theorem 22"
+      lean: "RateDistortionChallenge.rate_whiteNoise"
+      module: "RateDistortion.Challenge"
+      status: "proved"
+      note: >-
+        For n independent normal samples, also for N at least Q, where the rate is zero.
+    - source: "Shannon 1948, Theorem 23 (the upper bound)"
+      lean: "RateDistortionChallenge.rate_le_of_power"
+      module: "RateDistortion.Challenge"
+      status: "proved"
+      note: >-
+        For every source of blocks, stationary or not.
+    - source: "Shannon 1948, Theorem 23 (the lower bound)"
+      lean: "RateDistortionChallenge.le_rate_of_density"
+      module: "RateDistortion.Challenge"
+      status: "proved"
+      note: >-
+        The entropy of the block is finite by hypothesis.
+
+acknowledgements: >-
+  Mathlib; Lean's Comparator and the con-ron and NanoDa kernels; Palomar's validation scripts.

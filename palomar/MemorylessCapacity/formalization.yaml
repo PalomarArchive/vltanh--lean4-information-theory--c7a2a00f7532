@@ -1,0 +1,257 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "The capacity of a discrete memoryless channel, in Lean"
+  description: >-
+    Lean 4 proofs of the theorems on the capacity of a memoryless channel with finite alphabets, the
+    greatest mutual information of the input and the output. Below the capacity there are codes with
+    an arbitrarily small probability of error for every message, and above it the average
+    probability of error of every code tends to one (the strong converse of Wolfowitz). Almost all
+    random codes with a law of the input that attains the capacity are good.
+
+
+    Also: the conditions of Kuhn and Tucker, necessary and sufficient for a law of the input to
+    attain the capacity; the capacity of symmetric channels, among them the binary symmetric one;
+    the formula log(exp(C_1) + ... + exp(C_k)) for the sum of channels; and the capacity n C of the
+    channel used n times.
+  authors:
+    - "The-Anh Vu-Le"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "The-Anh Vu-Le"
+
+classification:
+  arxiv: ["cs.IT", "math.PR"]
+  msc2020: ["94A24", "94A40", "94A17", "90C46"]
+
+sources:
+  - title: "A mathematical theory of communication"
+    authors:
+      - "Claude E. Shannon"
+    id: "Bell System Tech. J. 27 (1948), 379-423"
+    type: "paper"
+    location: "https://doi.org/10.1002/j.1538-7305.1948.tb01338.x"
+    relationship: "formalizes"
+    note: >-
+      Part II: the capacity of a noisy channel, the coding theorem by the average over random codes
+      (Theorem 11) and the number of reliable signals (Theorem 12), here for channels without
+      memory; the law of the input that attains the capacity, by the equations of Lagrange, the sum
+      of channels, and symmetric channels (Sections 15 and 16).
+    author_endorsement: "not-contacted"
+  - title: "Information Theory and Reliable Communication"
+    authors:
+      - "Robert G. Gallager"
+    id: "Wiley (1968)"
+    type: "book"
+    relationship: "formalizes"
+    note: >-
+      The conditions of optimality of Theorem 4.5.1, which allow inputs of probability zero, and the
+      strong converse in the form of Theorem 5.8.5, the lower bound 1 - K / (n (R - C)^2) - exp(-n
+      (R - C) / 2) of the probability of error at a rate R above the capacity C. Both theorems were
+      read as later papers quote them, not in the book.
+    author_endorsement: "not-contacted"
+  - title: "The coding of messages subject to chance errors"
+    authors:
+      - "Jacob Wolfowitz"
+    id: "Illinois J. Math. 1 (1957), 591-606"
+    type: "paper"
+    location: "https://doi.org/10.1215/ijm/1255380682"
+    relationship: "formalizes"
+    note: >-
+      The strong converse for memoryless channels. The proof is the one behind Gallager's bound: the
+      channel is compared with the law of the output that attains the capacity, and the variance of
+      the logarithm of the likelihood ratio is bounded.
+    author_endorsement: "not-contacted"
+  - title: "Elements of Information Theory (2nd ed.)"
+    authors:
+      - "Thomas M. Cover"
+      - "Joy A. Thomas"
+    id: "Wiley (2006)"
+    type: "book"
+    location: "https://doi.org/10.1002/047174882X"
+    relationship: "background"
+    note: >-
+      Section 7.9, the bound of the mutual information of blocks by the sum over the letters.
+    author_endorsement: "not-contacted"
+  - title: "On the converse to the coding theorem for discrete memoryless channels"
+    authors:
+      - "Suguru Arimoto"
+    id: "IEEE Trans. Inform. Theory 19 (1973), 357-359"
+    type: "paper"
+    location: "https://doi.org/10.1109/TIT.1973.1055007"
+    relationship: "background"
+    note: >-
+      An exponential bound of the probability of a correct decoding above the capacity. It is not
+      formalized: the entry has the limit, without a rate of convergence.
+    author_endorsement: "not-contacted"
+
+related_formalizations:
+  - id: "https://github.com/FujiHaruka/information-theory"
+    relationship: "independent"
+    note: >-
+      Lean 4. Its README lists the coding theorem for memoryless channels and the strong converse of
+      Wolfowitz. The conditions of optimality, the sum of channels and the statement on almost all
+      random codes were not seen there. (Search of 21 December 2026; read as text, not built. No
+      code of it is used.)
+  - id: "https://github.com/poyea/meat"
+    relationship: "independent"
+    note: >-
+      Lean 4. Its files have the coding theorem for memoryless channels, the strong converse and the
+      error exponent, and several other channels. (Search of 21 December 2026; read as text, not
+      built. No code of it is used.)
+  - id: "https://github.com/aaslyan/FiniteDMC"
+    relationship: "independent"
+    note: >-
+      Lean 4. The coding theorem for finite memoryless channels, with the weak converse. (Search of
+      21 December 2026; read as text, not built. No code of it is used.)
+  - id: "https://github.com/abenenson/channel-capacity"
+    relationship: "independent"
+    note: >-
+      Lean 4. The uniqueness of the laws of the input that attain the capacity of a channel given by
+      a Markov kernel. (Search of 21 December 2026; read as text, not built. No code of it is used.)
+  - id: "https://github.com/affeldt-aist/infotheo"
+    relationship: "independent"
+    note: >-
+      Rocq. The coding theorems for memoryless sources and channels with finite alphabets, direct
+      and converse. (Search of 21 December 2026; read as text, not built. No code of it is used.)
+
+status:
+  scope: >-
+    Formalized: that the capacity is attained; the conditions of optimality; the capacity of
+    symmetric channels, of the sum of channels and of blocks; the coding theorem with a small
+    probability of error for each message; the strong converse for the average probability of error;
+    the convergence to zero of the probability that a random code is bad.
+
+
+    Not formalized in this entry: channels with memory; the rate at which the probabilities of error
+    converge, and the error exponents; codes with feedback; the capacity for a given cost of the
+    inputs; the uniqueness of the law of the output that attains the capacity; the algorithm that
+    computes the capacity.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: []
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["claude-opus-5-5", "claude-opus-5-6"]
+      framework: "Claude Code 2.1.335 (VS Code extension, Claude Agent SDK)"
+      tool_setup: >-
+        The formalize-math-paper skill (https://github.com/vltanh/formalize-math-paper, version
+        4.8.1); Claude Code sessions and sub-agents that wrote the statements and the proofs of the
+        library and compared them with the sources. The number of agents was not tracked. This entry
+        by one agent, with an independent reviewer agent. Lean v4.37.0-rc1, Mathlib v4.37.0-rc1.
+      cost:
+        wall_time: >-
+          The commits of the library and of its entries are of 19 to 21 December 2026 (git log). The
+          work was not continuous, went on beside other work, and was not tracked for this entry
+          alone.
+        spend_usd: "not tracked"
+        hardware: "local machine (20 cores, 62 GB RAM) and API"
+      prompting_notes: >-
+        Instructions: state the theorems in the general form that a library should have, give the
+        full proofs from Mathlib and the package on Markov chains, check every attribution, and
+        record every deviation from the sources.
+  spend_usd: "not tracked"
+  notes: >-
+    The AI systems wrote the code and the documents. No person has reviewed the statements or the
+    proofs. Lean has checked the proofs.
+
+fidelity:
+  divergences: >-
+    Statements. A channel is a matrix whose rows are laws, and a law on a finite set is a vector.
+    The mutual information is the sum of P(x) W(x, y) log(W(x, y) / q(y)), with the value zero for
+    the terms where P(x) or W(x, y) is zero, as Lean gives it. The decoders are all the functions
+    from the blocks of the output to the messages, not only the decoders of greatest likelihood; the
+    codewords may coincide. In the conditions of optimality, for an input of probability zero, the
+    output letters that it reaches must have positive probability, which the usual form of the
+    theorem has as the convention that a relative entropy may be infinite. Symmetric channels are
+    those whose rows are rearrangements of one another and whose columns are too, Shannon's case and
+    not the larger class of Gallager. The theorem on random codes says that the probability of the
+    codes for which every decoder has an average probability of error above a given bound tends to
+    zero.
+
+
+    Proofs. The coding theorem goes by the average over random codes and the weak law of large
+    numbers for the logarithm of the likelihood ratio (Chebyshev's inequality), without the notion
+    of a typical sequence. A code in which each message has a small probability of error is the
+    better half of one with a small average.
+
+review:
+  status: "agent-reviewed"
+  reviewers:
+    - "An AI agent that took no part in writing the entry"
+  notes: >-
+    No human review. An AI agent that took no part in writing the entry read its statements and
+    definitions and this file for wrong or vacuous statements, misleading descriptions and wrong
+    citations. Its valid remarks were followed. It did not check the proofs, which Lean has checked,
+    and could not read all the cited sources: some citations rest on reviews, abstracts and later
+    papers.
+
+alignment:
+  namespace: "MemorylessCapacityChallenge"
+  statements:
+    - source: "Shannon 1948, Part II, Section 12 (the rate of transmission)"
+      lean: "MemorylessCapacityChallenge.mutualInfo_eq_sub"
+      module: "MemorylessCapacity.Challenge"
+      status: "proved"
+      note: >-
+        A check of the definition.
+    - source: "a check of the definition"
+      lean: "MemorylessCapacityChallenge.isGreatest_capacity"
+      module: "MemorylessCapacity.Challenge"
+      status: "proved"
+      note: >-
+        The least upper bound is attained.
+    - source: "Gallager 1968, Theorem 4.5.1"
+      lean: "MemorylessCapacityChallenge.capacity_iff_kkt"
+      module: "MemorylessCapacity.Challenge"
+      status: "proved"
+      note: >-
+        Necessary and sufficient, for every law of the input.
+    - source: "Shannon 1948, Part II, Section 16"
+      lean: "MemorylessCapacityChallenge.capacity_of_symmetric"
+      module: "MemorylessCapacity.Challenge"
+      status: "proved"
+      note: >-
+        The rows are rearrangements of one another, and so are the columns.
+    - source: "a known value"
+      lean: "MemorylessCapacityChallenge.capacity_binarySymmetric"
+      module: "MemorylessCapacity.Challenge"
+      status: "proved"
+      note: >-
+        The capacity is log 2 minus the binary entropy, in nats.
+    - source: "Shannon 1948, Part II, Section 16"
+      lean: "MemorylessCapacityChallenge.exp_capacity_blockDiagonal"
+      module: "MemorylessCapacity.Challenge"
+      status: "proved"
+      note: >-
+        For any finite family of channels.
+    - source: "Cover and Thomas 2006, Section 7.9"
+      lean: "MemorylessCapacityChallenge.capacity_block"
+      module: "MemorylessCapacity.Challenge"
+      status: "proved"
+      note: >-
+        With equality.
+    - source: "Shannon 1948, Theorem 11, for memoryless channels"
+      lean: "MemorylessCapacityChallenge.exists_code"
+      module: "MemorylessCapacity.Challenge"
+      status: "proved"
+      note: >-
+        With a small probability of error for each message.
+    - source: "Wolfowitz 1957; Gallager 1968, Theorem 5.8.5"
+      lean: "MemorylessCapacityChallenge.strong_converse"
+      module: "MemorylessCapacity.Challenge"
+      status: "proved"
+      note: >-
+        For the average probability of error, in the limit of long blocks.
+    - source: "Shannon 1948, Theorem 11 (the argument of its proof)"
+      lean: "MemorylessCapacityChallenge.tendsto_random_code"
+      module: "MemorylessCapacity.Challenge"
+      status: "proved"
+      note: >-
+        For random codes with independent letters of a law that attains the capacity.
+
+acknowledgements: >-
+  Mathlib; Lean's Comparator and the con-ron and NanoDa kernels; Palomar's validation scripts.

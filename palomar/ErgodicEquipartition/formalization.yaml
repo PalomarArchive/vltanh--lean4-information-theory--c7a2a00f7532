@@ -1,0 +1,360 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Equipartition and the entropy of stationary sequences, in Lean"
+  description: >-
+    Lean 4 proofs of the equipartition theorem of Shannon, McMillan and Breiman for densities. For a
+    stationary ergodic sequence of real samples whose blocks have densities with an entropy h for
+    each sample, minus the logarithm of the density of the first n samples, divided by n, tends to h
+    almost surely; without ergodicity it converges in the mean to an invariant function. The same
+    holds in the mean for letters of a finite alphabet. The pointwise ergodic theorem, for maps and
+    for flows, is proved with it.
+
+
+    Also: a linear filter of frequency response R adds the integral of log |R| to the entropy for
+    each sample of any stationary sequence of finite variance, normal or not; Szegő's theorem on the
+    determinants of Toeplitz matrices; and the entropy for each sample of a normal sequence with a
+    spectral density.
+  authors:
+    - "The-Anh Vu-Le"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "The-Anh Vu-Le"
+
+classification:
+  arxiv: ["math.PR", "math.DS", "cs.IT"]
+  msc2020: ["28D20", "37A30", "94A17", "60G10", "60G15", "15B05"]
+
+sources:
+  - title: "A mathematical theory of communication"
+    authors:
+      - "Claude E. Shannon"
+    id: "Bell System Tech. J. 27 (1948), 379-423"
+    type: "paper"
+    location: "https://doi.org/10.1002/j.1538-7305.1948.tb01338.x"
+    relationship: "formalizes"
+    note: >-
+      Theorem 3, equipartition for letters, there for ergodic Markov sources, and the limit of the
+      entropy of blocks. Here for every stationary sequence of letters, by comparison with Markov
+      chains of growing order, the argument of McMillan.
+    author_endorsement: "not-contacted"
+  - title: "A mathematical theory of communication (Parts III to V)"
+    authors:
+      - "Claude E. Shannon"
+    id: "Bell System Tech. J. 27 (1948), 623-656"
+    type: "paper"
+    location: "https://doi.org/10.1002/j.1538-7305.1948.tb00917.x"
+    relationship: "formalizes"
+    note: >-
+      Section 21, the entropy of an ensemble and equipartition for densities, stated without proof;
+      and Theorem 14, the change of the entropy by a filter, with a proof by the Jacobian of the
+      filter in the discrete frequencies. That argument is carried out for filters of finite
+      response; the general filter and its inverse are limits of such filters.
+    author_endorsement: "not-contacted"
+  - title: "The basic theorems of information theory"
+    authors:
+      - "Brockway McMillan"
+    id: "Ann. Math. Statist. 24 (1953), 196-219"
+    type: "paper"
+    location: "https://doi.org/10.1214/aoms/1177729028"
+    relationship: "formalizes"
+    note: >-
+      Convergence in the mean for stationary sequences of letters of a finite alphabet, by
+      comparison with Markov chains.
+    author_endorsement: "not-contacted"
+  - title: "Generalizations of Shannon-McMillan theorem"
+    authors:
+      - "Shu-Teh Chen Moy"
+    id: "Pacific J. Math. 11 (1961), 705-714"
+    type: "paper"
+    location: "https://doi.org/10.2140/pjm.1961.11.705"
+    relationship: "background"
+    note: >-
+      Convergence in the mean for densities with respect to the law of a Markov chain. Here for
+      densities with respect to Lebesgue measure, by a division of the line into small cells, which
+      brings it back to letters.
+    author_endorsement: "not-contacted"
+  - title: "The strong ergodic theorem for densities: generalized Shannon-McMillan-Breiman theorem"
+    authors:
+      - "Andrew R. Barron"
+    id: "Ann. Probab. 13 (1985), 1292-1303"
+    type: "paper"
+    location: "https://doi.org/10.1214/aop/1176992813"
+    relationship: "background"
+    note: >-
+      Almost sure convergence for densities. The theorem of the entry is the case of Lebesgue
+      measure as the reference; the proof is another one, by coverings.
+    author_endorsement: "not-contacted"
+  - title: "A sandwich proof of the Shannon-McMillan-Breiman theorem"
+    authors:
+      - "Paul H. Algoet"
+      - "Thomas M. Cover"
+    id: "Ann. Probab. 16 (1988), 899-909"
+    type: "paper"
+    location: "https://doi.org/10.1214/aop/1176991794"
+    relationship: "background"
+    note: >-
+      Another proof of the almost sure convergence, which is not followed.
+    author_endorsement: "not-contacted"
+  - title: "Kingman's subadditive ergodic theorem"
+    authors:
+      - "J. Michael Steele"
+    id: "Ann. Inst. H. Poincaré Probab. Statist. 25 (1989), 93-98"
+    type: "paper"
+    location: "http://www.numdam.org/item/AIHPB_1989__25_1_93_0"
+    relationship: "formalizes"
+    note: >-
+      The covering argument only: an orbit is cut into intervals of small cost, chosen one after the
+      other, and single points. It gives here the lower bound of minus the logarithm of the density
+      of a long block. Kingman's theorem is not part of the entry.
+    author_endorsement: "not-contacted"
+  - title: "Proof of the ergodic theorem"
+    authors:
+      - "George D. Birkhoff"
+    id: "Proc. Nat. Acad. Sci. USA 17 (1931), 656-660"
+    type: "paper"
+    location: "https://doi.org/10.1073/pnas.17.12.656"
+    relationship: "formalizes"
+    note: >-
+      The pointwise ergodic theorem, for ergodic maps. The proof is the later one by the maximal
+      inequality.
+    author_endorsement: "not-contacted"
+  - title: "Zu Birkhoffs Lösung des Ergodenproblems"
+    authors:
+      - "Aleksandr Khintchine"
+    id: "Math. Ann. 107 (1932), 485-488"
+    type: "paper"
+    location: "https://doi.org/10.1007/BF01448905"
+    relationship: "formalizes"
+    note: >-
+      The theorem for measurable flows and integrable functions; here reduced to the theorem for
+      maps by the integrals over unit intervals of time.
+    author_endorsement: "not-contacted"
+  - title: "Beiträge zur Theorie der Toeplitzschen Formen"
+    authors:
+      - "Gábor Szegő"
+    id: "Math. Z. 6 (1920), 167-202"
+    type: "paper"
+    location: "https://doi.org/10.1007/BF01199955"
+    relationship: "formalizes"
+    note: >-
+      The limit of the determinants of the Toeplitz matrices of a density. The proof is not Szegő's:
+      the normal sequence is white noise behind a filter, and the theorem on filters gives the
+      limit.
+    author_endorsement: "not-contacted"
+  - title: "Shannon entropy for stationary processes and dynamical systems"
+    authors:
+      - "Doureid Hamdan"
+      - "William Parry"
+      - "Jean-Paul Thouvenot"
+    id: "Ergodic Theory Dynam. Systems 28 (2008), 447-480"
+    type: "paper"
+    location: "https://doi.org/10.1017/s0143385707001034"
+    relationship: "background"
+    note: >-
+      The change of the entropy by a filter for a normal input. It is not followed.
+    author_endorsement: "not-contacted"
+  - title: "The entropy gain of linear systems and some of its implications"
+    authors:
+      - "Milan S. Derpich"
+      - "Matias Müller"
+      - "Jan Østergaard"
+    id: "Entropy 23 (2021), 947"
+    type: "paper"
+    location: "https://doi.org/10.3390/e23080947"
+    relationship: "background"
+    note: >-
+      Filters that start at a time zero, whose input is one sided and not stationary. There the
+      change of the entropy is another one, and the authors conclude that Shannon's theorem fails.
+      In the entry the input is stationary and two sided.
+    author_endorsement: "not-contacted"
+
+related_formalizations:
+  - id: "https://github.com/marcmorningstar/lean4-ergodic-theory"
+    relationship: "independent"
+    note: >-
+      Lean 4. The theorem of Shannon, McMillan and Breiman, almost everywhere, for finite partitions
+      of ergodic maps; Kingman's theorem; the entropy of Kolmogorov and Sinai. No densities, filters
+      or determinants of Toeplitz matrices were seen there. (Search of 21 December 2026; read as
+      text, not built. No code of it is used.)
+  - id: "https://github.com/FujiHaruka/information-theory"
+    relationship: "independent"
+    note: >-
+      Lean 4. Its README lists the theorem of Shannon, McMillan and Breiman for finite alphabets,
+      almost surely, and Birkhoff's theorem. No equipartition for densities and no theorem on
+      filters was seen there. (Search of 21 December 2026; read as text, not built. No code of it is
+      used.)
+  - id: "https://github.com/poyea/meat"
+    relationship: "independent"
+    note: >-
+      Lean 4. Its files have the entropy rate of stationary processes. No equipartition for
+      densities and no theorem on filters was seen there. (Search of 21 December 2026; read as text,
+      not built. No code of it is used.)
+
+status:
+  scope: >-
+    Formalized: the pointwise ergodic theorem for ergodic maps and flows; equipartition for
+    stationary sequences of letters of a finite alphabet, in the mean; equipartition for the
+    densities of stationary sequences of real samples, in the mean, and almost surely for ergodic
+    ones; Szegő's theorem for even densities, positive almost everywhere with an integrable
+    logarithm; the entropy for each sample of a normal sequence with such a spectral density; the
+    change of the entropy by a filter for every stationary input of finite variance, and the case
+    where the mean of the logarithm of the gain is minus infinity.
+
+
+    Not formalized: the almost sure convergence for letters and for sequences that are not ergodic;
+    reference measures other than Lebesgue measure; samples with values in other spaces; Szegő's
+    theorem for complex or indefinite symbols, and its second term; filters of several inputs or
+    outputs; that the blocks of the output have a finite entropy when the filter stops some
+    frequencies, which is a hypothesis there.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: []
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["claude-opus-5-5", "claude-opus-5-6"]
+      framework: "Claude Code 2.1.335 (VS Code extension, Claude Agent SDK)"
+      tool_setup: >-
+        The formalize-math-paper skill (https://github.com/vltanh/formalize-math-paper, version
+        4.8.1); Claude Code sessions and sub-agents that wrote the statements and the proofs of the
+        library and compared them with the sources. The number of agents was not tracked. This entry
+        by one agent, with an independent reviewer agent. Lean v4.37.0-rc1, Mathlib v4.37.0-rc1.
+      cost:
+        wall_time: >-
+          The commits of the library and of its entries are of 19 to 21 December 2026 (git log). The
+          work was not continuous, went on beside other work, and was not tracked for this entry
+          alone.
+        spend_usd: "not tracked"
+        hardware: "local machine (20 cores, 62 GB RAM) and API"
+      prompting_notes: >-
+        Instructions: state the theorems in the general form that a library should have, give the
+        full proofs from Mathlib and the package on Markov chains, check every attribution, and
+        record every deviation from the sources.
+  spend_usd: "not tracked"
+  notes: >-
+    The AI systems wrote the code and the documents. No person has reviewed the statements or the
+    proofs. Lean has checked the proofs.
+
+fidelity:
+  divergences: >-
+    Statements. A stationary sequence is given by a map that preserves a probability measure and a
+    function on the space, in place of a family of random variables; every stationary sequence is of
+    this form. The entropy for each sample is a hypothesis of the theorems on equipartition: the
+    entropies of the blocks are finite, and divided by the length they converge to a finite limit.
+    For letters the limit exists, and this is part of the statement. The frequencies are in cycles
+    for each sample. Shannon states Theorem 14 for ensembles of functions limited to a band and for
+    each degree of freedom; the entry has their samples, and the logarithm of the gain is averaged
+    over the band of width one. He does not state conditions on the filter; here the frequency
+    response is square integrable, nonzero almost everywhere, with an integrable logarithm, and the
+    output is the limit in the mean of the convolutions. In a search of the literature no proof of
+    the theorem on filters in this generality was found: the proofs found have a normal input, or
+    conditions on the filter.
+
+
+    Proofs. The convergence in the mean for densities is not proved as by Moy, but by a division of
+    the line into small cells and McMillan's theorem for the letters of the cells. The almost sure
+    convergence has its upper bound by a comparison of the density with mixtures of products of
+    densities of blocks, and its lower bound by coverings of the orbit. The theorem on filters is
+    proved for filters of finite response by Shannon's argument. A limit of such filters can only
+    increase the entropy for each sample; this gives one inequality for the filter, and the other
+    one for the inverse filter. That the blocks of the output have densities of finite entropy is
+    proved too.
+
+review:
+  status: "agent-reviewed"
+  reviewers:
+    - "An AI agent that took no part in writing the entry"
+  notes: >-
+    No human review. An AI agent that took no part in writing the entry read its statements and
+    definitions and this file for wrong or vacuous statements, misleading descriptions and wrong
+    citations. Its valid remarks were followed. It did not check the proofs, which Lean has checked,
+    and could not read all the cited sources: some citations rest on reviews, abstracts and later
+    papers.
+
+alignment:
+  namespace: "ErgodicEquipartitionChallenge"
+  statements:
+    - source: "Birkhoff 1931"
+      lean: "ErgodicEquipartitionChallenge.tendsto_birkhoffAverage"
+      module: "ErgodicEquipartition.Challenge"
+      status: "proved"
+      note: >-
+        For ergodic maps, where the limit is the mean.
+    - source: "Khintchine 1932"
+      lean: "ErgodicEquipartitionChallenge.tendsto_flowAverage"
+      module: "ErgodicEquipartition.Challenge"
+      status: "proved"
+      note: >-
+        For ergodic flows that are jointly measurable.
+    - source: "a check of the definitions"
+      lean: "ErgodicEquipartitionChallenge.integral_neg_log_blockLaw"
+      module: "ErgodicEquipartition.Challenge"
+      status: "proved"
+      note: >-
+        The mean in the equipartition for letters is Shannon's entropy of the block.
+    - source: "Shannon 1948, Theorem 3; McMillan 1953"
+      lean: "ErgodicEquipartitionChallenge.tendsto_neg_log_blockLaw"
+      module: "ErgodicEquipartition.Challenge"
+      status: "proved"
+      note: >-
+        Convergence in the mean for every stationary sequence, to a constant if it is ergodic.
+    - source: "a check of the definition"
+      lean: "ErgodicEquipartitionChallenge.entropy_withDensity"
+      module: "ErgodicEquipartition.Challenge"
+      status: "proved"
+      note: >-
+        The entropy in terms of a density with respect to the reference measure.
+    - source: "a known value"
+      lean: "ErgodicEquipartitionChallenge.hasEntropyRate_of_iIndepFun"
+      module: "ErgodicEquipartition.Challenge"
+      status: "proved"
+      note: >-
+        Independent samples with the same law.
+    - source: "Moy 1961, for Lebesgue measure as the reference"
+      lean: "ErgodicEquipartitionChallenge.tendsto_neg_llr_blockLaw"
+      module: "ErgodicEquipartition.Challenge"
+      status: "proved"
+      note: >-
+        In the mean, without ergodicity.
+    - source: "Shannon 1948, Section 21; Barron 1985"
+      lean: "ErgodicEquipartitionChallenge.ae_tendsto_neg_llr_blockLaw"
+      module: "ErgodicEquipartition.Challenge"
+      status: "proved"
+      note: >-
+        Almost surely, for ergodic sequences and Lebesgue measure.
+    - source: "Szegő 1920"
+      lean: "ErgodicEquipartitionChallenge.tendsto_log_det_toeplitz"
+      module: "ErgodicEquipartition.Challenge"
+      status: "proved"
+      note: >-
+        For even densities, for which the matrices are real.
+    - source: "Szegő 1920, for normal sequences"
+      lean: "ErgodicEquipartitionChallenge.hasEntropyRate_of_isGaussianProcess"
+      module: "ErgodicEquipartition.Challenge"
+      status: "proved"
+      note: >-
+        The sequence is given by its covariances; its mean may be any constant.
+    - source: "a check of the definitions"
+      lean: "ErgodicEquipartitionChallenge.isFilterOutput_tsum"
+      module: "ErgodicEquipartition.Challenge"
+      status: "proved"
+      note: >-
+        For a summable impulse response the output is a convolution.
+    - source: "Shannon 1948, Theorem 14"
+      lean: "ErgodicEquipartitionChallenge.hasEntropyRate_of_isFilterOutput"
+      module: "ErgodicEquipartition.Challenge"
+      status: "proved"
+      note: >-
+        For every stationary input of finite variance, normal or not.
+    - source: "Shannon 1948, Theorem 14, when the mean of the logarithm of the gain is minus infinity"
+      lean: "ErgodicEquipartitionChallenge.tendsto_entropy_atBot_of_isFilterOutput"
+      module: "ErgodicEquipartition.Challenge"
+      status: "proved"
+      note: >-
+        The entropies of the blocks of the output are finite by hypothesis.
+
+acknowledgements: >-
+  Mathlib; Lean's Comparator and the con-ron and NanoDa kernels; Palomar's validation scripts.

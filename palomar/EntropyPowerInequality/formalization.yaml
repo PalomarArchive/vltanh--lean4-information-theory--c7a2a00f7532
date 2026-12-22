@@ -1,0 +1,244 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "The entropy power inequality, in Lean"
+  description: >-
+    Lean 4 proofs of the entropy power inequality for random vectors: for two independent vectors of
+    R^n with finite entropies and finite mean squares, N(X + Y) >= N(X) + N(Y), where N(X) is exp(2
+    h(X) / n) / (2 pi e) and h the differential entropy. The laws need no smoothness. For two normal
+    laws equality holds exactly when the covariance matrices are proportional. The inequality passes
+    to independent stationary sequences, whose sum has an entropy for each sample.
+
+
+    Also: the normal law is the only law of greatest entropy for given covariances, and Cramér's
+    theorem, that the sum of two independent vectors of a separable normed space is normal only if
+    both are.
+  authors:
+    - "The-Anh Vu-Le"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "The-Anh Vu-Le"
+
+classification:
+  arxiv: ["cs.IT", "math.PR"]
+  msc2020: ["94A17", "60E15", "62E10", "60E10"]
+
+sources:
+  - title: "Yet another proof of the entropy power inequality"
+    authors:
+      - "Olivier Rioul"
+    id: "IEEE Trans. Inform. Theory 63 (2017), 3595-3599"
+    type: "paper"
+    location: "https://doi.org/10.1109/tit.2017.2676093"
+    relationship: "formalizes"
+    note: >-
+      The proof by transport to normal variables and a rotation, in an integrated form: the
+      increasing map that carries the normal law to a law with a density is differentiable almost
+      everywhere, so that no smoothness of the density is needed, and the inequality 1 + t <= exp(t)
+      takes the place of the differentiation under the integral. The passage to R^n is an induction
+      on the dimension by conditional densities, that is, by Knothe's triangular transport.
+    author_endorsement: "not-contacted"
+  - title: "A mathematical theory of communication (Parts III to V)"
+    authors:
+      - "Claude E. Shannon"
+    id: "Bell System Tech. J. 27 (1948), 623-656"
+    type: "paper"
+    location: "https://doi.org/10.1002/j.1538-7305.1948.tb00917.x"
+    relationship: "formalizes"
+    note: >-
+      The statement of the inequality (Theorem 15), with an incomplete proof; the entropy of normal
+      laws, their greatest entropy for given second moments, and the entropy powers of stationary
+      sequences of samples.
+    author_endorsement: "not-contacted"
+  - title: "Über eine Eigenschaft der normalen Verteilungsfunktion"
+    authors:
+      - "Harald Cramér"
+    id: "Math. Z. 41 (1936), 405-414"
+    type: "paper"
+    location: "https://doi.org/10.1007/BF01180430"
+    relationship: "formalizes"
+    note: >-
+      The theorem on the line and in R^n; here in every separable normed space, by the continuous
+      linear functionals. The proof is the usual one by entire functions: the moment generating
+      function of each term is entire, has no zero and grows at most like the exponential of a
+      quadratic function of the argument, so that its logarithm is a polynomial of degree at most
+      two, by the inequality of Borel and Carathéodory.
+    author_endorsement: "not-contacted"
+  - title: "Some inequalities satisfied by the quantities of information of Fisher and Shannon"
+    authors:
+      - "A. J. Stam"
+    id: "Inform. and Control 2 (1959), 101-112"
+    type: "paper"
+    location: "https://doi.org/10.1016/s0019-9958(59)90348-1"
+    relationship: "background"
+    note: >-
+      The first complete proof of the inequality, by Fisher's information. It is not followed.
+    author_endorsement: "not-contacted"
+  - title: "The convolution inequality for entropy powers"
+    authors:
+      - "Nelson M. Blachman"
+    id: "IEEE Trans. Inform. Theory 11 (1965), 267-271"
+    type: "paper"
+    location: "https://doi.org/10.1109/tit.1965.1053768"
+    relationship: "background"
+    note: >-
+      Stam's proof in detail, with the extension to vectors by induction. It is not followed.
+    author_endorsement: "not-contacted"
+
+related_formalizations:
+  - id: "https://github.com/FujiHaruka/information-theory"
+    relationship: "independent"
+    note: >-
+      Lean 4. Its README lists the entropy power inequality for real random variables with a
+      density, and an extended form. No version for vectors, for sequences, or with the case of
+      equality was seen there. (Search of 21 December 2026; read as text, not built. No code of it
+      is used.)
+  - id: "https://github.com/poyea/meat"
+    relationship: "independent"
+    note: >-
+      Lean 4. Its files have the entropy power inequality in one and in several dimensions, and the
+      inequality of Stam. No version for stationary sequences and no theorem of Cramér was seen
+      there. (Search of 21 December 2026; read as text, not built. No code of it is used.)
+
+status:
+  scope: >-
+    Formalized: the entropy power inequality for vectors with finite entropies and finite mean
+    squares, with the finite entropy of the sum; the case of equality for two normal laws; the
+    inequality for independent stationary sequences of finite variance, with the existence of the
+    entropy for each sample of the sum; the greatest entropy for given covariances, attained only by
+    the normal law, and the bound of the entropy power by the mean square; Cramér's theorem; the
+    entropy of the uniform and the normal laws.
+
+
+    Not formalized: that equality in the entropy power inequality forces the two laws to be normal;
+    the inequality for laws of infinite mean square or infinite entropy; the inequalities of
+    Fisher's information, and those for subsets of several summands.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: []
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["claude-opus-5-5", "claude-opus-5-6"]
+      framework: "Claude Code 2.1.335 (VS Code extension, Claude Agent SDK)"
+      tool_setup: >-
+        The formalize-math-paper skill (https://github.com/vltanh/formalize-math-paper, version
+        4.8.1); Claude Code sessions and sub-agents that wrote the statements and the proofs of the
+        library and compared them with the sources. The number of agents was not tracked. This entry
+        by one agent, with an independent reviewer agent. Lean v4.37.0-rc1, Mathlib v4.37.0-rc1.
+      cost:
+        wall_time: >-
+          The commits of the library and of its entries are of 19 to 21 December 2026 (git log). The
+          work was not continuous, went on beside other work, and was not tracked for this entry
+          alone.
+        spend_usd: "not tracked"
+        hardware: "local machine (20 cores, 62 GB RAM) and API"
+      prompting_notes: >-
+        Instructions: state the theorems in the general form that a library should have, give the
+        full proofs from Mathlib and the package on Markov chains, check every attribution, and
+        record every deviation from the sources.
+  spend_usd: "not tracked"
+  notes: >-
+    The AI systems wrote the code and the documents. No person has reviewed the statements or the
+    proofs. Lean has checked the proofs.
+
+fidelity:
+  divergences: >-
+    Statements. The entropy of a law is minus the integral of the logarithm of its density
+    (Mathlib's log-likelihood ratio with respect to Lebesgue measure), and finiteness is a
+    hypothesis; the finite mean squares, which the literature often leaves out, are a hypothesis
+    too. The case of equality is stated for normal laws with invertible covariance matrices only; in
+    the literature equality holds only for normal laws, which is not proved here. The exponentials
+    in the inequality for sequences leave out the common factor 1 / (2 pi e). Shannon's ensembles
+    are here sequences of real samples indexed by the integers, and the entropy for each sample is
+    the limit over blocks. Cramér's theorem is stated for separable normed spaces and allows
+    degenerate normal laws.
+
+
+    Proofs. Rioul's argument in the integrated form described above, without the regularity of the
+    densities that a change of variables would ask for. The case of equality is the case of equality
+    in Minkowski's inequality for determinants, proved by the means of the eigenvalues. For
+    sequences, the entropy of the blocks of the sum is subadditive, so that its limit exists by
+    Fekete's lemma, and it is bounded below by the inequality for the blocks.
+
+review:
+  status: "agent-reviewed"
+  reviewers:
+    - "An AI agent that took no part in writing the entry"
+  notes: >-
+    No human review. An AI agent that took no part in writing the entry read its statements and
+    definitions and this file for wrong or vacuous statements, misleading descriptions and wrong
+    citations. Its valid remarks were followed. It did not check the proofs, which Lean has checked,
+    and could not read all the cited sources: some citations rest on reviews, abstracts and later
+    papers.
+
+alignment:
+  namespace: "EntropyPowerInequalityChallenge"
+  statements:
+    - source: "a check of the definition"
+      lean: "EntropyPowerInequalityChallenge.entropy_withDensity"
+      module: "EntropyPowerInequality.Challenge"
+      status: "proved"
+      note: >-
+        The entropy in terms of a density with respect to Lebesgue measure.
+    - source: "a known value"
+      lean: "EntropyPowerInequalityChallenge.entropy_uniform"
+      module: "EntropyPowerInequality.Challenge"
+      status: "proved"
+      note: >-
+        The logarithm of the volume.
+    - source: "Shannon 1948, Part III, Section 20"
+      lean: "EntropyPowerInequalityChallenge.entropy_multivariateGaussian"
+      module: "EntropyPowerInequality.Challenge"
+      status: "proved"
+      note: >-
+        For every invertible covariance matrix and every mean.
+    - source: "Shannon 1948, Part III, Section 21"
+      lean: "EntropyPowerInequalityChallenge.entropyPower_multivariateGaussian"
+      module: "EntropyPowerInequality.Challenge"
+      status: "proved"
+      note: >-
+        The entropy power of white noise is its variance.
+    - source: "Shannon 1948, Part III, Section 20"
+      lean: "EntropyPowerInequalityChallenge.entropy_le_of_covMatrix"
+      module: "EntropyPowerInequality.Challenge"
+      status: "proved"
+      note: >-
+        With the uniqueness of the law of greatest entropy, and the invertibility of the covariance
+        matrix of a law of finite entropy.
+    - source: "Shannon 1948, Part III, Section 21"
+      lean: "EntropyPowerInequalityChallenge.entropyPower_le"
+      module: "EntropyPowerInequality.Challenge"
+      status: "proved"
+      note: >-
+        The entropy power is at most the mean square about any point for each coordinate.
+    - source: "Shannon 1948, Theorem 15 (the lower bound); Stam 1959; Rioul 2017"
+      lean: "EntropyPowerInequalityChallenge.entropyPower_add_le"
+      module: "EntropyPowerInequality.Challenge"
+      status: "proved"
+      note: >-
+        For vectors, with the finite entropy of the sum.
+    - source: "Stam 1959 (the case of equality, for normal laws)"
+      lean: "EntropyPowerInequalityChallenge.entropyPower_add_eq_iff"
+      module: "EntropyPowerInequality.Challenge"
+      status: "proved"
+      note: >-
+        One direction for all laws, that equality forces normal laws, is not part of the statement.
+    - source: "Shannon 1948, Theorem 15, for ensembles"
+      lean: "EntropyPowerInequalityChallenge.exists_hasEntropyRate_add"
+      module: "EntropyPowerInequality.Challenge"
+      status: "proved"
+      note: >-
+        The entropy for each sample of the sum exists; it is not a hypothesis.
+    - source: "Cramér 1936"
+      lean: "EntropyPowerInequalityChallenge.isGaussian_conv_iff"
+      module: "EntropyPowerInequality.Challenge"
+      status: "proved"
+      note: >-
+        In every separable normed space, with the easy converse. Degenerate normal laws are
+        included.
+
+acknowledgements: >-
+  Mathlib; Lean's Comparator and the con-ron and NanoDa kernels; Palomar's validation scripts.
