@@ -27,6 +27,7 @@ The numbers of theorems and sections of Gallager 1968 are those that later paper
 | [`ConstrainedChannel.BlockCode.sum_exp_neg_mul_duration_le_one`](../InformationTheory/Coding/BlockCode.lean#L398) | the powers of the sum, as in Karush 1961 for the inequality of McMillan 1956 |
 | [`ConstrainedChannel.BlockCode.exists_rate_ge`](../InformationTheory/Coding/BlockCode.lean#L657) | Shannon's first proof: short signals for the probable blocks, longer ones for the others |
 | [`ConstrainedChannel.BlockCode.exists_rate_ge_of_shannonCode`](../InformationTheory/Coding/ShannonBlockCode.lean#L329) | Shannon's second proof: his binary code, whose digits are sent in groups of `k` |
+| [`ConstrainedChannel.BlockCode.entropy_eq_mul_meanDuration_iff`](../InformationTheory/Coding/ShortBlocks.lean#L122), [`ConstrainedChannel.BlockCode.exists_pos_rate_le`](../InformationTheory/Coding/ShortBlocks.lean#L172) | the case of equality in Gibbs's inequality against the weights `exp (-C T)`, whose sum is at most one. The durations of the signals are a discrete set, so a probability that matches none of them loses at least a constant |
 | [`Transducer.exists_tendsto_outputEntropy`](../InformationTheory/Coding/Transducer.lean#L422) | Shannon's: the output is a function of the input and of the initial states, and conversely for a non-singular transducer |
 
 ### Channels with noise
@@ -40,6 +41,7 @@ The numbers of theorems and sections of Gallager 1968 are those that later paper
 | [`FiniteStateChannel.limsup_log_maxReliableSignalsFrom_le`](../InformationTheory/Channels/StrongConverse.lean#L494) | comparison of the channel with a law of the outputs that does not depend on the input: a product along the states at the ends of long blocks, with exponential moments, which multiply along the blocks |
 | [`FiniteStateChannel.IsIndecomposable.tendsto_log_maxReliableSignalsFrom`](../InformationTheory/Channels/StrongConverse.lean#L717) | Shannon 1948, Theorem 12, for the statement; random codes for the lower bound, the preceding theorem on longer and longer blocks for the upper bound |
 | [`FiniteStateChannel.exists_correctionErrorFreq_lt`](../InformationTheory/Channels/Coding.lean#L573), [`FiniteStateChannel.le_correctionErrorFreq`](../InformationTheory/Channels/Coding.lean#L596) | Shannon 1948, p. 408: the correction signal is the number of the input in the fan of its output. The lower bound is by Fano's inequality |
+| [`MemorylessChannel.exists_pos_le_error`](../InformationTheory/Channels/ShortBlocks.lean#L81), [`MemoryCode.exists_pos_le_errorFreq`](../InformationTheory/Channels/ShortBlocks.lean#L213) | two blocks of `n` symbols are received as the same block with a probability at least `wⁿ`; so all the values of a letter but one are often received wrongly, and by Fano's inequality this one is a poor guess of the letter from those before it |
 | [`condEntropy_le_fano`](../InformationTheory/Channels/Fano.lean#L66) | Gibbs's inequality. The result is Fano's (1952, 1961) |
 
 ### Memoryless channels
@@ -51,6 +53,7 @@ The numbers of theorems and sections of Gallager 1968 are those that later paper
 | [`MemorylessChannel.isGreatest_of_symmetric`](../InformationTheory/Channels/Memoryless.lean#L837), [`MemorylessChannel.isGreatest_of_groups`](../InformationTheory/Channels/Memoryless.lean#L980) | Shannon's examples, by the grouping of the entropy and Gibbs's inequality |
 | [`MemorylessChannel.tendsto_log_maxReliableSignals`](../InformationTheory/Channels/Memoryless.lean#L1488) | Shannon's random codes for the lower bound. The upper bound, the strong converse of Wolfowitz 1957, is by comparison with the best law of the outputs and Chebyshev's inequality, as in Gallager 1968, Theorem 5.8.5. Arimoto 1973 has an exponential bound |
 | [`MemorylessChannel.tendsto_randomCodebook_errorProb`](../InformationTheory/Channels/Memoryless.lean#L1519) | Shannon's average over codes with independent letters |
+| [`MemorylessChannel.equivocationPoints_inter_line`](../InformationTheory/Channels/EquivocationLine.lean#L814) | for zero equivocation, at most one block of letters is possible between two given states of the source, so its entropy is zero. At the rate `C`, the divergence of the outputs from independent outputs of the best law is zero per letter, hence zero, and independent rows carry this back to the inputs |
 
 ### Channels with real samples
 
