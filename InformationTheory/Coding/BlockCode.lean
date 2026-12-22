@@ -34,8 +34,7 @@ laws of the blocks, `H` being the limit of the entropy per letter. The codes tha
 total probability; the typical blocks are sent one to one as signals of one common duration, at most
 `(H / C + lam) N`, and the others as longer signals between two copies of a signal not used for the
 typical ones (Shannon 1948). The codewords of a uniquely decodable code also satisfy the inequality
-`∑_b e^{-C d(b)} ≤ 1`, `d(b)` their durations (McMillan 1956, for channels with constraints
-Csiszár 1969).
+`∑_b e^{-C d(b)} ≤ 1`, `d(b)` their durations (McMillan 1956, for symbols of equal duration).
 
 ## Main definitions
 
@@ -43,7 +42,8 @@ Csiszár 1969).
 * `BlockCode.meanDuration c`, `BlockCode.rate c`
 * `BlockCode.ofPrefixFree`: the code of codewords none of which is a prefix of another.
 * `BlockCode.ofSupport`: the same code for a law whose blocks can all occur under the first.
-* `BlockCode.signalEntropy c src π k`: the entropy of the signal of `k` successive blocks.
+* `BlockCode.signalEntropy c src π k`, `BlockCode.signalDuration c src π k`: the entropy and the
+  mean duration of the signal of `k` successive blocks.
 
 ## Main results
 
@@ -51,8 +51,8 @@ Csiszár 1969).
 * `BlockCode.sum_exp_neg_mul_duration_le_one`: the Kraft-McMillan inequality for the channel.
 * `BlockCode.entropy_le_mul_meanDuration`: the entropy of the blocks is at most `C` times the mean
   duration.
-* `BlockCode.sum_wordProb_mul_duration`, `BlockCode.signalEntropy_eq`: the mean duration and the
-  entropy of the signal of `k` successive blocks of a source.
+* `BlockCode.signalDuration_eq`, `BlockCode.signalEntropy_eq`: the mean duration and the entropy
+  of the signal of `k` successive blocks of a source.
 * `BlockCode.mul_le_mul_meanDuration`, `BlockCode.mul_entropy_le_mul_meanDuration`: `N H ≤ C d_N`,
   for a stationary family of laws of the blocks and for a unifilar source.
 * `BlockCode.rate_le_of_tendsto`, `BlockCode.rate_le`: no block code exceeds `C / H`, for the same
@@ -392,8 +392,9 @@ variable [Fintype Q] [DecidableEq Q]
 
 /-- **Kraft-McMillan inequality for a channel with constraints.** If the channel has capacity `C`,
 the durations `d(b)` of the codewords of a uniquely decodable code satisfy `∑_b e^{-C d(b)} ≤ 1`,
-the sum over the blocks of positive probability. McMillan's argument: for `y > C`, the powers of
-`∑_b e^{-y d(b)}` are sums over distinct signals, and are bounded. -/
+the sum over the blocks of positive probability. The argument is that of Karush (1961) for
+McMillan's inequality: for `y > C`, the powers of `∑_b e^{-y d(b)}` are sums over distinct signals,
+and are bounded. -/
 theorem sum_exp_neg_mul_duration_le_one {C : ℝ} (hC : ch.HasCapacity C) (c : ch.BlockCode p) :
     ∑ b with 0 < p b, Real.exp (-(C * ch.duration (c.enc b))) ≤ 1 := by
   classical

@@ -15,9 +15,9 @@ which lie all its functions apart from a set of measure `δ ∈ (0, 1)` is
   near `[0, T]` are covered by balls (`eventually_exists_gaussian_covering`); the other pulses
   contribute little to the discrepancy.
 * Lower bound (`eventually_le_card_whiteNoise_covering`): if `f` is within `ε` of a function `g`,
-the coefficients of the pulses well inside `[0, T]` are, by Bessel's inequality, in a ball of
-squared radius about `2WT ε²` around the numbers `2W ∫₀ᵀ g sₖ`, and the typical values in such a
-ball have a total probability about `(ε² / Q)^{WT}`.
+  the coefficients of the pulses well inside `[0, T]` are, by Bessel's inequality, in a ball of
+  squared radius about `2WT ε²` around the numbers `2W ∫₀ᵀ g sₖ`, and the typical values in such a
+  ball have a total probability about `(ε² / Q)^{WT}`.
 
 ## Main statements
 

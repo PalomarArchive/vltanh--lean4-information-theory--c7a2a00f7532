@@ -32,8 +32,8 @@ white noise is of order `t²`, by its `χ²` divergence.
 * `InformationTheory.entropyPower_gaussian_add_le_prod`: the bound by the Gaussian density with the
   same second moments.
 * `InformationTheory.hasDerivAt_prod_add_mul_rpow`: the first order of its entropy power.
-
-* `InformationTheory.tendsto_entropyPower_gaussian_add_sub_div`
+* `InformationTheory.tendsto_entropyPower_gaussian_add_sub_div`: the first order of the entropy
+  power of `Z + √t S`.
 -/
 
 @[expose] public section

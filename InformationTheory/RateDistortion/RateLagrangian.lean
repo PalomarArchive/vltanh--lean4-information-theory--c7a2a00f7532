@@ -1,5 +1,6 @@
 module
 
+public import InformationTheory.RateDistortion.CodingConvexity
 public import InformationTheory.RateDistortion.FirstVariation
 public import Mathlib.Analysis.Convex.Deriv
 
@@ -16,9 +17,8 @@ determined to give the required fidelity and `B(x)` is chosen to satisfy
 * The partial solution is a solution: if the joint law of a system has the form
   `B(x) e^{-λ ρ(x, y)}` with `∫ B(x) e^{-λ ρ(x, y)} dx ≤ 1` for every `y`, the system minimizes the
   Lagrangian, so it attains the rate for its fidelity.
-* The rate `R(v)` is a convex function of the fidelity `v`: of two systems, one chosen by a coin is
-  used; the message received and the coin give the mean of the two rates, and forgetting the coin
-  does not increase the rate.
+* The rate `R(v)` is a convex function of the fidelity `v`, since the mutual information is convex
+  in the system (`rateAtFidelity_add_mul_le`).
 * So the multiplier exists. If a system attains `R(v₁)`, `R` is finite at some `v₀ < v₁` and
   `R(v₂) < R(v₁)` for some `v₂ > v₁`, then a supporting line of `R` at `v₁` has a slope `-λ < 0`,
   and the system minimizes the Lagrangian for this `λ`. Both conditions are needed. For a fair bit
@@ -34,8 +34,7 @@ determined to give the required fidelity and `B(x)` is chosen to satisfy
   `InformationTheory.mutualInfoMeasure_gibbsSystem_eq_rateAtFidelity`,
   `InformationTheory.mutualInfoMeasure_eq_rateAtFidelity_of_posterior_exp_form`: the partial
   solution.
-* `InformationTheory.mutualInfoMeasure_add_smul_le`,
-  `InformationTheory.convexOn_toReal_rateAtFidelity`: convexity.
+* `InformationTheory.convexOn_toReal_rateAtFidelity`: convexity.
 * `InformationTheory.exists_multiplier_isMinOn_rateLagrangian`,
   `InformationTheory.exists_exp_form_of_mutualInfoMeasure_eq_rateAtFidelity`,
   `InformationTheory.exists_posterior_exp_form_of_mutualInfoMeasure_eq_rateAtFidelity`: the
@@ -237,192 +236,6 @@ theorem mutualInfoMeasure_eq_rateAtFidelity_of_posterior_exp_form {ν : Measure 
 end Attains
 
 section Mixture
-
-/-- The law of density `f` with respect to an image measure. -/
-private theorem map_withDensity_comp {γ δ : Type*} [MeasurableSpace γ] [MeasurableSpace δ]
-    (ν : Measure γ) {g : γ → δ} (hg : Measurable g) {f : δ → ℝ≥0∞} (hf : Measurable f) :
-    (ν.map g).withDensity f = (ν.withDensity (f ∘ g)).map g := by
-  ext t ht
-  rw [withDensity_apply _ ht, Measure.map_apply hg ht, withDensity_apply _ (hg ht),
-    setLIntegral_map ht hf hg]
-  rfl
-
-/-- The image of a mixture. -/
-private theorem map_add_smul {γ δ : Type*} [MeasurableSpace γ] [MeasurableSpace δ]
-    (R₁ R₂ : Measure γ) (a b : ℝ≥0∞) {g : γ → δ} (hg : Measurable g) :
-    (a • R₁ + b • R₂).map g = a • R₁.map g + b • R₂.map g := by
-  rw [Measure.map_add _ _ hg, Measure.map_smul, Measure.map_smul]
-  all_goals exact hg.aemeasurable
-
-/-- **The rate of a mixture of two systems.** For two joint laws `P₁`, `P₂` with the same first
-marginal and weights `a + b = 1`, `I(a P₁ + b P₂) ≤ a I(P₁) + b I(P₂)`. Proof with a coin: let `c`
-be a coin of probabilities `a` and `b`, independent of `x`, that chooses the system. The pair
-`(y, c)` gives the information `a I(P₁) + b I(P₂)` on `x`, and forgetting `c` does not increase it.
--/
-theorem mutualInfoMeasure_add_smul_le {P₁ P₂ : Measure (α × β)} [IsProbabilityMeasure P₁]
-    [IsProbabilityMeasure P₂] (hfst : P₁.fst = P₂.fst) {a b : ℝ≥0∞} (hab : a + b = 1) :
-    mutualInfoMeasure (a • P₁ + b • P₂) ≤ a * mutualInfoMeasure P₁ + b * mutualInfoMeasure P₂ := by
-  rcases eq_or_ne a 0 with rfl | ha
-  · rw [zero_add] at hab
-    simp [hab]
-  rcases eq_or_ne b 0 with rfl | hb
-  · rw [add_zero] at hab
-    simp [hab]
-  by_cases h1 : P₁ ≪ P₁.fst.prod P₁.snd
-  swap
-  · rw [mutualInfoMeasure, mutualInfoMeasure, klDiv_of_not_ac h1, ENNReal.mul_top ha, top_add]
-    exact le_top
-  by_cases h2 : P₂ ≪ P₂.fst.prod P₂.snd
-  swap
-  · rw [mutualInfoMeasure, mutualInfoMeasure, mutualInfoMeasure, klDiv_of_not_ac h2,
-      ENNReal.mul_top hb, add_top]
-    exact le_top
-  -- the pair `(y, c)`, with `c` the coin
-  set i : Bool → α × β → α × (β × Bool) := fun c z ↦ (z.1, (z.2, c)) with hi
-  have him : ∀ c, Measurable (i c) := fun c ↦
-    measurable_fst.prodMk (measurable_snd.prodMk measurable_const)
-  set M₁ := P₁.fst.prod P₁.snd with hM₁
-  set M₂ := P₂.fst.prod P₂.snd with hM₂
-  set P := a • P₁.map (i true) + b • P₂.map (i false) with hP
-  set M := a • M₁.map (i true) + b • M₂.map (i false) with hM
-  have hPp : IsProbabilityMeasure P := by
-    refine ⟨?_⟩
-    rw [hP, add_apply, smul_apply, smul_apply, Measure.map_apply (him _) MeasurableSet.univ,
-      Measure.map_apply (him _) MeasurableSet.univ]
-    simp [hab]
-  -- the product of its marginals
-  have hPfst : P.fst = P₁.fst := by
-    have h3 : ∀ (R : Measure (α × β)) (c : Bool), (R.map (i c)).fst = R.fst := fun R c ↦ by
-      rw [Measure.fst, Measure.map_map measurable_fst (him c)]
-      rfl
-    rw [Measure.fst, hP, map_add_smul _ _ _ _ measurable_fst, ← Measure.fst, ← Measure.fst, h3, h3,
-      ← hfst, ← add_smul, hab, one_smul]
-  have hPsnd : P.snd =
-      a • P₁.snd.map (fun y ↦ (y, true)) + b • P₂.snd.map (fun y ↦ (y, false)) := by
-    have h3 : ∀ (R : Measure (α × β)) (c : Bool),
-        (R.map (i c)).snd = R.snd.map (fun y ↦ (y, c)) := fun R c ↦ by
-      have hc : Measurable fun y : β ↦ (y, c) := measurable_id.prodMk measurable_const
-      rw [Measure.snd, Measure.map_map measurable_snd (him c), Measure.snd,
-        Measure.map_map hc measurable_snd]
-      rfl
-    rw [Measure.snd, hP, map_add_smul _ _ _ _ measurable_snd, ← Measure.snd, ← Measure.snd, h3, h3]
-  have hPM : P.fst.prod P.snd = M := by
-    have h3 : ∀ (r : Measure β) [IsProbabilityMeasure r] (c : Bool),
-        P₁.fst.prod (r.map fun y ↦ (y, c)) = (P₁.fst.prod r).map (i c) := fun r _ c ↦ by
-      have h4 := Measure.map_prod_map P₁.fst r (f := id) (g := fun y : β ↦ (y, c)) measurable_id
-        (measurable_id.prodMk measurable_const)
-      rw [Measure.map_id] at h4
-      exact h4
-    have hf1 : IsFiniteMeasure (a • P₁.snd.map fun y ↦ (y, true)) :=
-      Measure.smul_finite _ (ne_top_of_le_ne_top ENNReal.one_ne_top (hab ▸ le_self_add))
-    have hf2 : IsFiniteMeasure (b • P₂.snd.map fun y ↦ (y, false)) :=
-      Measure.smul_finite _ (ne_top_of_le_ne_top ENNReal.one_ne_top (hab ▸ le_add_self))
-    rw [hPfst, hPsnd, Measure.prod_add, Measure.prod_smul_right, Measure.prod_smul_right, h3, h3,
-      hM, hM₁, hM₂, ← hfst]
-  -- its density
-  set f : α × (β × Bool) → ℝ≥0∞ := fun z ↦
-    if z.2.2 = true then P₁.rnDeriv M₁ (z.1, z.2.1) else P₂.rnDeriv M₂ (z.1, z.2.1) with hf
-  have hproj : Measurable fun z : α × (β × Bool) ↦ (z.1, z.2.1) := by fun_prop
-  have hfm : Measurable f :=
-    Measurable.ite ((measurable_snd.comp measurable_snd) (measurableSet_singleton true))
-      ((Measure.measurable_rnDeriv _ _).comp hproj) ((Measure.measurable_rnDeriv _ _).comp hproj)
-  have hft : f ∘ i true = P₁.rnDeriv M₁ := by funext z; simp [hf, hi]
-  have hff : f ∘ i false = P₂.rnDeriv M₂ := by funext z; simp [hf, hi]
-  have hPf : P = M.withDensity f := by
-    rw [hM, withDensity_add_measure, withDensity_smul_measure, withDensity_smul_measure,
-      map_withDensity_comp _ (him _) hfm, map_withDensity_comp _ (him _) hfm, hft, hff,
-      Measure.withDensity_rnDeriv_eq _ _ h1, Measure.withDensity_rnDeriv_eq _ _ h2]
-  have hMp : IsProbabilityMeasure M := by rw [← hPM]; infer_instance
-  have hac : P ≪ M := hPf ▸ withDensity_absolutelyContinuous _ _
-  have hrn : P.rnDeriv M =ᵐ[M] f := by
-    conv_lhs => rw [hPf]
-    exact Measure.rnDeriv_withDensity _ hfm
-  have hkm : Measurable fun z ↦ ENNReal.ofReal (klFun (f z).toReal) := by fun_prop
-  -- the information that `x` gives on `(y, c)`
-  have hI : mutualInfoMeasure P = a * mutualInfoMeasure P₁ + b * mutualInfoMeasure P₂ := by
-    have h3 : ∫⁻ z, ENNReal.ofReal (klFun (P.rnDeriv M z).toReal) ∂M =
-        ∫⁻ z, ENNReal.ofReal (klFun (f z).toReal) ∂M :=
-      lintegral_congr_ae (hrn.mono fun z hz ↦ by simp only [hz])
-    rw [mutualInfoMeasure, hPM, klDiv_eq_lintegral_klFun_of_ac hac, h3, hM, lintegral_add_measure,
-      lintegral_smul_measure, lintegral_smul_measure, lintegral_map hkm (him _),
-      lintegral_map hkm (him _), mutualInfoMeasure, mutualInfoMeasure,
-      klDiv_eq_lintegral_klFun_of_ac h1, klDiv_eq_lintegral_klFun_of_ac h2, ← hft, ← hff]
-    rfl
-  -- the coin is forgotten
-  have hforget : P.map (Prod.map id Prod.fst) = a • P₁ + b • P₂ := by
-    have h3 : ∀ (R : Measure (α × β)) (c : Bool),
-        (R.map (i c)).map (Prod.map id Prod.fst) = R := fun R c ↦ by
-      rw [Measure.map_map (measurable_id.prodMap measurable_fst) (him c)]
-      exact Measure.map_id
-    rw [hP, map_add_smul _ _ _ _ (measurable_id.prodMap measurable_fst), h3, h3]
-  rw [← hforget, ← hI]
-  exact mutualInfoMeasure_map_prodMap_le P measurable_id measurable_fst
-
-/-- For weights `a + b = 1`, `R(a v + b w) ≤ a R(v) + b R(w)` in `[0, ∞]`, by mixing a system of
-fidelity `v` and a system of fidelity `w` (`mutualInfoMeasure_add_smul_le`). -/
-theorem rateAtFidelity_add_mul_le (μ : Measure α) [IsProbabilityMeasure μ] (ρ : α → β → ℝ)
-    {a b : ℝ} (ha : 0 ≤ a) (hb : 0 ≤ b) (hab : a + b = 1) (v w : ℝ) :
-    rateAtFidelity μ ρ (a * v + b * w) ≤
-      ENNReal.ofReal a * rateAtFidelity μ ρ v + ENNReal.ofReal b * rateAtFidelity μ ρ w := by
-  rcases ha.eq_or_lt with rfl | ha'
-  · rw [zero_add] at hab
-    simp [hab]
-  rcases hb.eq_or_lt with rfl | hb'
-  · rw [add_zero] at hab
-    simp [hab]
-  have hab' : ENNReal.ofReal a + ENNReal.ofReal b = 1 := by
-    rw [← ENNReal.ofReal_add ha hb, hab, ENNReal.ofReal_one]
-  refine ENNReal.le_of_forall_pos_le_add fun ε hε hlt ↦ ?_
-  have hv : rateAtFidelity μ ρ v ≠ ⊤ := fun h ↦ by
-    rw [h, ENNReal.mul_top (ENNReal.ofReal_pos.2 ha').ne', top_add] at hlt
-    exact lt_irrefl _ hlt
-  have hw : rateAtFidelity μ ρ w ≠ ⊤ := fun h ↦ by
-    rw [h, ENNReal.mul_top (ENNReal.ofReal_pos.2 hb').ne', add_top] at hlt
-    exact lt_irrefl _ hlt
-  have hex : ∀ {u : ℝ}, rateAtFidelity μ ρ u ≠ ⊤ → ∃ κ : Kernel α β, IsMarkovKernel κ ∧
-      Integrable (fun z ↦ ρ z.1 z.2) (μ ⊗ₘ κ) ∧ ∫ z, ρ z.1 z.2 ∂(μ ⊗ₘ κ) = u ∧
-        mutualInfoMeasure (μ ⊗ₘ κ) < rateAtFidelity μ ρ u + ε := fun {u} hu ↦ by
-    have h1 := ENNReal.lt_add_right hu (ENNReal.coe_pos.2 hε).ne'
-    conv_lhs at h1 => rw [rateAtFidelity]
-    simp only [iInf_lt_iff] at h1
-    obtain ⟨κ, h2, h3, h4, h5⟩ := h1
-    exact ⟨κ, h2, h3, h4, h5⟩
-  obtain ⟨κ₁, hκ₁, hi₁, hv₁, hI₁⟩ := hex hv
-  obtain ⟨κ₂, hκ₂, hi₂, hv₂, hI₂⟩ := hex hw
-  have hs1 : IsSFiniteKernel (κ₁.withDensity fun _ _ ↦ ENNReal.ofReal a) :=
-    Kernel.IsSFiniteKernel.withDensity _ fun _ _ ↦ ENNReal.ofReal_ne_top
-  have hs2 : IsSFiniteKernel (κ₂.withDensity fun _ _ ↦ ENNReal.ofReal b) :=
-    Kernel.IsSFiniteKernel.withDensity _ fun _ _ ↦ ENNReal.ofReal_ne_top
-  set κ : Kernel α β := κ₁.withDensity (fun _ _ ↦ ENNReal.ofReal a) +
-    κ₂.withDensity (fun _ _ ↦ ENNReal.ofReal b) with hκ
-  have hκp : IsMarkovKernel κ := by
-    refine ⟨fun x ↦ ⟨?_⟩⟩
-    rw [hκ, add_apply, add_apply, Kernel.withDensity_apply' _ (by fun_prop),
-      Kernel.withDensity_apply' _ (by fun_prop)]
-    simp [hab']
-  have hP : μ ⊗ₘ κ = ENNReal.ofReal a • (μ ⊗ₘ κ₁) + ENNReal.ofReal b • (μ ⊗ₘ κ₂) := by
-    rw [hκ, Measure.compProd_add_right, Measure.compProd_withDensity (by fun_prop),
-      Measure.compProd_withDensity (by fun_prop), withDensity_const, withDensity_const]
-  have hi1 : Integrable (fun z ↦ ρ z.1 z.2) (ENNReal.ofReal a • (μ ⊗ₘ κ₁)) :=
-    hi₁.smul_measure ENNReal.ofReal_ne_top
-  have hi2 : Integrable (fun z ↦ ρ z.1 z.2) (ENNReal.ofReal b • (μ ⊗ₘ κ₂)) :=
-    hi₂.smul_measure ENNReal.ofReal_ne_top
-  calc rateAtFidelity μ ρ (a * v + b * w) ≤ mutualInfoMeasure (μ ⊗ₘ κ) := by
-        refine iInf_le_of_le κ <| iInf_le_of_le hκp <| iInf_le_of_le ?_ <| iInf_le_of_le ?_ le_rfl
-        · rw [hP]
-          exact hi1.add_measure hi2
-        · rw [hP, integral_add_measure hi1 hi2, integral_smul_measure, integral_smul_measure, hv₁,
-            hv₂, ENNReal.toReal_ofReal ha, ENNReal.toReal_ofReal hb, smul_eq_mul, smul_eq_mul]
-    _ ≤ ENNReal.ofReal a * mutualInfoMeasure (μ ⊗ₘ κ₁) +
-          ENNReal.ofReal b * mutualInfoMeasure (μ ⊗ₘ κ₂) := by
-        rw [hP]
-        exact mutualInfoMeasure_add_smul_le (by rw [Measure.fst_compProd, Measure.fst_compProd])
-          hab'
-    _ ≤ ENNReal.ofReal a * (rateAtFidelity μ ρ v + ε) +
-          ENNReal.ofReal b * (rateAtFidelity μ ρ w + ε) := by gcongr
-    _ = ENNReal.ofReal a * rateAtFidelity μ ρ v + ENNReal.ofReal b * rateAtFidelity μ ρ w +
-          (ENNReal.ofReal a + ENNReal.ofReal b) * ε := by ring
-    _ = _ := by rw [hab', one_mul]
 
 /-- **The rate is a convex function of the fidelity**, on the convex set of the fidelities `v` whose
 rate is finite. -/

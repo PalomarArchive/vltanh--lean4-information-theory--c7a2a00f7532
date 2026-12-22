@@ -41,13 +41,12 @@ private theorem integral_eq_integral_abs_det_mul {E : Type*} [NormedAddCommGroup
   rw [Set.image_univ, setIntegral_eq_integral_of_forall_compl_eq_zero hf, setIntegral_univ] at h
   simpa only [smul_eq_mul] using h
 
-set_option linter.unusedVariables false in
 /-- If `y = φ(x)` with `φ` injective and differentiable, and `q` is the density of `y`
 (`q(φ x) |det Dφ(x)| = p(x)`, and `q = 0` off the range of `φ`), then
 `H(q) = H(p) - ∫ p(x) log J(x/y) dx` with `J(x/y) = |det Dφ(x)|⁻¹`. -/
 theorem diffEntropy_of_hasFDerivAt_injective {p q : (Fin n → ℝ) → ℝ}
     {φ : (Fin n → ℝ) → (Fin n → ℝ)} {φ' : (Fin n → ℝ) → ((Fin n → ℝ) →L[ℝ] (Fin n → ℝ))}
-    (hφ : ∀ x, HasFDerivAt φ (φ' x) x) (hinj : Function.Injective φ) (hp : IsProbDensity p)
+    (hφ : ∀ x, HasFDerivAt φ (φ' x) x) (hinj : Function.Injective φ)
     (hq : ∀ x, q (φ x) * |(φ' x).det| = p x) (hq₀ : ∀ y ∉ Set.range φ, q y = 0)
     (hint : Integrable fun x ↦ negMulLog (p x))
     (hJ : Integrable fun x ↦ p x * log |(φ' x).det|) :
@@ -89,7 +88,7 @@ theorem diffEntropy_linear {p : (Fin n → ℝ) → ℝ} {a : Matrix (Fin n) (Fi
   have hφ : ∀ x, HasFDerivAt (fun x : Fin n → ℝ ↦ Matrix.vecMul x a) φ' x :=
     fun x ↦ φ'.hasFDerivAt
   rw [diffEntropy_of_hasFDerivAt_injective hφ
-    (Function.LeftInverse.injective (g := fun y ↦ Matrix.vecMul y a⁻¹) h1) hp
+    (Function.LeftInverse.injective (g := fun y ↦ Matrix.vecMul y a⁻¹) h1)
     (fun x ↦ by rw [h1, hdet, div_mul_cancel₀ _ (abs_ne_zero.2 ha)])
     (fun y hy ↦ absurd ⟨Matrix.vecMul y a⁻¹, h2 y⟩ hy) hint
     (hp.2.1.mul_const _), hdet, integral_mul_const, hp.2.2, log_inv]
@@ -170,7 +169,7 @@ theorem diffEntropy_sub_condDiffEntropy_of_hasFDerivAt_injective
   have hJ' : Integrable fun x ↦ densityFst p volume x * log |(φ' x).det|⁻¹ :=
     hJ.neg.congr (Filter.Eventually.of_forall fun x ↦ by simp [log_inv])
   -- the first term changes by `-∫ p(x) log J(x/y) dx`
-  have h1 := diffEntropy_of_hasFDerivAt_injective hφ hinj hp.densityFst hq1 hq1₀ hint₁ hJ
+  have h1 := diffEntropy_of_hasFDerivAt_injective hφ hinj hq1 hq1₀ hint₁ hJ
   -- and so does the second
   have hdm : AEStronglyMeasurable (fun x ↦ log |(φ' x).det|⁻¹) := by
     have h2 : φ' = fderiv ℝ φ := funext fun x ↦ (hφ x).fderiv.symm

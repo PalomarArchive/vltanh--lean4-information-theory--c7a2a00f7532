@@ -1,6 +1,7 @@
 module
 
 public import InformationTheory.Sources.Unifilar
+public import Mathlib.Logic.Equiv.Fin.Basic
 
 /-! # The successive blocks of a source
 
@@ -13,6 +14,8 @@ is `N` times the entropy per letter.
 
 ## Main definitions
 
+* `InformationTheory.flattenBlocks`, `InformationTheory.flattenEquiv`: the sequences of `b` blocks
+  of `n` symbols are the sequences of `b n` symbols.
 * `UnifilarSource.blockSource N`
 
 ## Main results
@@ -30,6 +33,51 @@ is `N` times the entropy per letter.
 open Filter Topology Finset
 
 namespace InformationTheory
+
+/-- `b` blocks of `n` symbols as one sequence of `b n` symbols, block after block. -/
+def flattenBlocks {α : Type*} {b n : ℕ} (w : Fin b → Fin n → α) : Fin (b * n) → α :=
+  fun i ↦ w (finProdFinEquiv.symm i).1 (finProdFinEquiv.symm i).2
+
+/-- `flattenBlocks` as an equivalence. -/
+def flattenEquiv (α : Type*) (b n : ℕ) : (Fin b → Fin n → α) ≃ (Fin (b * n) → α) :=
+  (Equiv.curry (Fin b) (Fin n) α).symm.trans (Equiv.arrowCongr finProdFinEquiv (Equiv.refl α))
+
+theorem flattenEquiv_apply {α : Type*} {b n : ℕ} (w : Fin b → Fin n → α) :
+    flattenEquiv α b n w = flattenBlocks w := by
+  funext i
+  simp [flattenEquiv, flattenBlocks, Equiv.arrowCongr_apply]
+
+theorem entropy_comp_flattenBlocks {α : Type*} [Fintype α] {b n : ℕ} (p : (Fin (b * n) → α) → ℝ) :
+    entropy (fun w : Fin b → Fin n → α ↦ p (flattenBlocks w)) = entropy p := by
+  rw [← entropy_comp_equiv (flattenEquiv α b n) p]
+  simp only [flattenEquiv_apply]
+
+theorem sum_comp_flattenBlocks {α M : Type*} [Fintype α] [AddCommMonoid M] {b n : ℕ}
+    (f : (Fin (b * n) → α) → M) :
+    ∑ w : Fin b → Fin n → α, f (flattenBlocks w) = ∑ x, f x := by
+  rw [← (flattenEquiv α b n).sum_comp f]
+  simp only [flattenEquiv_apply]
+
+theorem ofFn_flattenBlocks {α : Type*} {b n : ℕ} (w : Fin b → Fin n → α) :
+    List.ofFn (flattenBlocks w) = (List.ofFn fun i ↦ List.ofFn (w i)).flatten := by
+  rw [List.ofFn_mul]
+  congr 2
+  funext i
+  congr 1
+  funext j
+  have h : finProdFinEquiv.symm ⟨i * n + j, by
+      calc (i : ℕ) * n + j < (i + 1) * n := by rw [Nat.add_mul, one_mul]; omega
+        _ ≤ b * n := Nat.mul_le_mul_right _ i.2⟩ = (i, j) := by
+    rw [Equiv.symm_apply_eq]
+    ext
+    simp only [finProdFinEquiv_apply_val]
+    ring
+  simp only [flattenBlocks, h]
+
+theorem ofFn_flattenBlocks_succ {α : Type*} {b n : ℕ} (w : Fin (b + 1) → Fin n → α) :
+    List.ofFn (flattenBlocks w) = List.ofFn (w 0) ++ List.ofFn (flattenBlocks (Fin.tail w)) := by
+  rw [ofFn_flattenBlocks, ofFn_flattenBlocks, List.ofFn_succ, List.flatten_cons]
+  rfl
 
 namespace UnifilarSource
 
@@ -52,30 +100,10 @@ theorem blockSource_probFrom (N : ℕ) (s : S) (L : List (Fin N → A)) :
     rw [List.map_cons, List.flatten_cons, probFrom_append, probFrom, ih]
     rfl
 
-/-- The sequences of `k` blocks of `N` letters are the sequences of `k N` letters. -/
-def blocksEquiv (A : Type*) (k N : ℕ) : (Fin k → Fin N → A) ≃ (Fin (k * N) → A) :=
-  (Equiv.curry (Fin k) (Fin N) A).symm.trans (finProdFinEquiv.arrowCongr (Equiv.refl A))
-
-omit [Fintype A] in
-theorem ofFn_blocksEquiv {k N : ℕ} (b : Fin k → Fin N → A) :
-    List.ofFn (blocksEquiv A k N b) = ((List.ofFn b).map List.ofFn).flatten := by
-  rw [List.ofFn_mul, List.map_ofFn]
-  congr 2
-  funext i
-  refine congrArg List.ofFn (funext fun j ↦ ?_)
-  have h : (⟨i * N + j, by
-      calc i * N + j < i * N + N := by have := j.isLt; omega
-        _ = (i + 1) * N := by ring
-        _ ≤ k * N := Nat.mul_le_mul_right N i.isLt⟩ : Fin (k * N)) = finProdFinEquiv (i, j) :=
-    Fin.ext (by simp [finProdFinEquiv, mul_comm, add_comm])
-  simp only [blocksEquiv]
-  rw [h]
-  simp [Equiv.arrowCongr]
-
 /-- The law of `k` successive blocks of `N` letters is the law of `k N` letters. -/
 theorem blockSource_wordProb (μ : S → ℝ) {k N : ℕ} (b : Fin k → Fin N → A) :
-    (src.blockSource N).wordProb μ b = src.wordProb μ (blocksEquiv A k N b) := by
-  simp only [wordProb, blockSource_probFrom, ofFn_blocksEquiv]
+    (src.blockSource N).wordProb μ b = src.wordProb μ (flattenBlocks b) := by
+  simp only [wordProb, blockSource_probFrom, ofFn_flattenBlocks, List.map_ofFn, Function.comp_def]
 
 /-- The entropy of `k` successive blocks of `N` letters is `k N G_{k N}`. -/
 theorem blockSource_blockEntropy (μ : S → ℝ) (k N : ℕ) :
@@ -84,7 +112,7 @@ theorem blockSource_blockEntropy (μ : S → ℝ) (k N : ℕ) :
   rw [blockEntropy]
   congr 1
   simp only [blockSource_wordProb]
-  exact (blocksEquiv A k N).sum_comp fun w ↦ Real.negMulLog (src.wordProb μ w)
+  exact sum_comp_flattenBlocks fun w ↦ Real.negMulLog (src.wordProb μ w)
 
 variable [DecidableEq S]
 

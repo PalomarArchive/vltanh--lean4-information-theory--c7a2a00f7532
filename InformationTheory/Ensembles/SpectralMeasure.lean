@@ -9,9 +9,10 @@ public import Mathlib.MeasureTheory.Measure.Prokhorov
 Let `σ` be an action of `ℤ` that preserves the probability measure `μ`, and let `x` be square
 integrable. There is a finite measure `ν` on the circle `ℝ / ℤ`, the spectral measure of the
 sequence `x ∘ σ j`, such that `‖∑ⱼ cⱼ x ∘ σ j‖ = ‖∑ⱼ cⱼ e^{2πij·}‖` for the norms of `L²(μ)` and
-`L²(ν)` and for all finitely supported real coefficients (`exists_spectralMeasure`; Herglotz 1911).
-It is a limit of the measures of densities `(n E x²)⁻¹ E |∑_{k<n} x ∘ σ k e^{2πik·}|²`, in the
-compact space of the probability measures on the circle.
+`L²(ν)` and for all finitely supported real coefficients (`exists_spectralMeasure`, by the theorem
+of Herglotz (1911) on positive definite sequences). It is a limit of the measures of densities
+`(n E x²)⁻¹ E |∑_{k<n} x ∘ σ k e^{2πik·}|²`, in the compact space of the probability measures on the
+circle.
 
 A function `G` on the circle is the symbol of a random variable `y` (`HasSymbol`) if finite
 combinations of the `x ∘ σ j` tend to `y` in `L²(μ)` while the corresponding trigonometric
@@ -160,7 +161,8 @@ theorem IsSpectralMeasure.integral_eq {ν : Measure UnitAddCircle} [IsFiniteMeas
   have hi : ∀ i j : ℤ, Integrable (fun θ ↦ c i * c j * (fourier (i - j) θ : ℂ).re) ν := fun i j ↦
     (integrable_re_fourier ν _).const_mul _
   simp_rw [norm_sq_trigPoly]
-  rw [integral_shiftSum_sq h hx, integral_finsetSum _ fun i _ ↦ integrable_finsetSum _ fun j _ ↦ hi i j]
+  rw [integral_shiftSum_sq h hx,
+    integral_finsetSum _ fun i _ ↦ integrable_finsetSum _ fun j _ ↦ hi i j]
   refine Finset.sum_congr rfl fun i _ ↦ ?_
   rw [integral_finsetSum _ fun j _ ↦ hi i j]
   refine Finset.sum_congr rfl fun j _ ↦ ?_
@@ -193,7 +195,8 @@ theorem integral_re_fourier_mul (a b : ℤ) :
     simp only [Complex.mul_re, Complex.conj_re, Complex.conj_im]
     ring
   simp_rw [h1]
-  rw [integral_const_mul, integral_add (integrable_re_fourier _ _) (integrable_re_fourier _ _), h0, h0]
+  rw [integral_const_mul,
+    integral_add (integrable_re_fourier _ _) (integrable_re_fourier _ _), h0, h0]
   congr 2
   · simp only [sub_eq_zero]
   · simp only [add_eq_zero_iff_eq_neg]
@@ -279,8 +282,9 @@ private theorem integral_periodogram_mul {γ : ℤ → ℝ} (hγ : ∀ m, γ (-m
       (n * γ 0)⁻¹ * ((n - m.natAbs : ℕ) * γ m) := by
   have hi : ∀ k l : ℕ, Integrable (fun θ : UnitAddCircle ↦
       γ (k - l) * ((fourier ((k : ℤ) - l) θ : ℂ).re * (fourier m θ : ℂ).re)) haarAddCircle :=
-    fun k l ↦ (((continuous_re_fourier _).mul (continuous_re_fourier _)).integrable_of_hasCompactSupport
-      (HasCompactSupport.of_compactSpace _)).const_mul _
+    fun k l ↦ (((continuous_re_fourier _).mul
+      (continuous_re_fourier _)).integrable_of_hasCompactSupport
+        (HasCompactSupport.of_compactSpace _)).const_mul _
   have h1 : ∀ θ : UnitAddCircle, periodogram γ n θ * (fourier m θ : ℂ).re =
       (n * γ 0)⁻¹ * ∑ k ∈ Finset.range n, ∑ l ∈ Finset.range n,
         γ (k - l) * ((fourier ((k : ℤ) - l) θ : ℂ).re * (fourier m θ : ℂ).re) := fun θ ↦ by
@@ -310,8 +314,9 @@ private theorem integral_periodogram_mul {γ : ℤ → ℝ} (hγ : ∀ m, γ (-m
   rw [card_diff, card_diff, Int.natAbs_neg]
   ring
 
-/-- **The spectral measure** (Herglotz 1911): the covariances of a stationary sequence are the
-Fourier coefficients of a finite measure on the circle. -/
+/-- **The spectral measure**, by the theorem of Herglotz (1911) on positive definite sequences: the
+covariances of a stationary sequence are the Fourier coefficients of a finite measure on the
+circle. -/
 theorem exists_spectralMeasure (h : IsShiftAction σ μ) (hx : MemLp x 2 μ) :
     ∃ ν : Measure UnitAddCircle, IsFiniteMeasure ν ∧ IsSpectralMeasure σ x μ ν := by
   set γ := covariance σ x μ with hγ
@@ -331,7 +336,8 @@ theorem exists_spectralMeasure (h : IsShiftAction σ μ) (hx : MemLp x 2 μ) :
     simp
   have hpos : 0 < γ 0 := (hγ0 ▸ integral_nonneg fun ω ↦ sq_nonneg (x ω) : 0 ≤ γ 0).lt_of_ne h0.symm
   have hint : ∀ n, Integrable (periodogram γ n) (haarAddCircle (T := (1 : ℝ))) := fun n ↦
-    (continuous_periodogram γ n).integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
+    (continuous_periodogram γ n).integrable_of_hasCompactSupport
+      (HasCompactSupport.of_compactSpace _)
   have hsymm := covariance_neg h hx
   have hone : ∀ n : ℕ, 0 < n → ∫ θ, periodogram γ n θ ∂(haarAddCircle (T := (1 : ℝ))) = 1 := by
     intro n hn
@@ -342,7 +348,8 @@ theorem exists_spectralMeasure (h : IsShiftAction σ μ) (hx : MemLp x 2 μ) :
     positivity
   -- the probability measures of the periodograms
   set Q : ℕ → Measure UnitAddCircle := fun n ↦
-    (haarAddCircle (T := (1 : ℝ))).withDensity fun θ ↦ ENNReal.ofReal (periodogram γ (n + 1) θ) with hQ
+    (haarAddCircle (T := (1 : ℝ))).withDensity fun θ ↦
+      ENNReal.ofReal (periodogram γ (n + 1) θ) with hQ
   have hQp : ∀ n, IsProbabilityMeasure (Q n) := fun n ↦ ⟨by
     rw [withDensity_apply _ MeasurableSet.univ, setLIntegral_univ,
       ← ofReal_integral_eq_lintegral_ofReal (hint _) (ae_of_all _ (periodogram_nonneg h hx _)),
@@ -563,7 +570,8 @@ theorem HasSymbol.shiftSum (h : IsShiftAction σ μ) (hx : MemLp x 2 μ)
 /-- Symbols that converge in `L²(ν)` come from variables that converge in `L²(μ)`. -/
 theorem exists_hasSymbol_of_tendsto [IsFiniteMeasure ν] (hν : IsSpectralMeasure σ x μ ν)
     (h : IsShiftAction σ μ) (hx : MemLp x 2 μ) {y : ℕ → Ω → ℝ} {G : ℕ → UnitAddCircle → ℂ}
-    (hy : ∀ m, HasSymbol σ x μ ν (y m) (G m)) {G' : UnitAddCircle → ℂ} (hG' : AEStronglyMeasurable G' ν)
+    (hy : ∀ m, HasSymbol σ x μ ν (y m) (G m))
+    {G' : UnitAddCircle → ℂ} (hG' : AEStronglyMeasurable G' ν)
     (hlim : Tendsto (fun m ↦ eLpNorm (G m - G') 2 ν) atTop (𝓝 0)) :
     ∃ y' : Ω → ℝ, Measurable y' ∧ HasSymbol σ x μ ν y' G' ∧
       Tendsto (fun m ↦ eLpNorm (y m - y') 2 μ) atTop (𝓝 0) := by

@@ -1,7 +1,7 @@
 module
 
 public import InformationTheory.Channels.HiddenMarkov
-public import Mathlib.Logic.Equiv.Fin.Basic
+public import InformationTheory.Sources.Blocks
 
 /-! # Sources of blocks
 
@@ -21,7 +21,6 @@ source (`FiniteStateSource.encodeKernel`).
 
 ## Main definitions
 
-* `InformationTheory.flattenBlocks`, `InformationTheory.flattenEquiv`
 * `HMMKernel.toSource`, `HMMKernel.unblock`, `HMMKernel.unblockInit`
 * `FiniteStateSource.encodeKernel`
 
@@ -37,51 +36,6 @@ source (`FiniteStateSource.encodeKernel`).
 open Finset
 
 namespace InformationTheory
-
-/-- `b` blocks of `n` symbols as one sequence of `b n` symbols, block after block. -/
-def flattenBlocks {α : Type*} {b n : ℕ} (w : Fin b → Fin n → α) : Fin (b * n) → α :=
-  fun i ↦ w (finProdFinEquiv.symm i).1 (finProdFinEquiv.symm i).2
-
-/-- `flattenBlocks` as an equivalence. -/
-def flattenEquiv (α : Type*) (b n : ℕ) : (Fin b → Fin n → α) ≃ (Fin (b * n) → α) :=
-  (Equiv.curry (Fin b) (Fin n) α).symm.trans (Equiv.arrowCongr finProdFinEquiv (Equiv.refl α))
-
-theorem flattenEquiv_apply {α : Type*} {b n : ℕ} (w : Fin b → Fin n → α) :
-    flattenEquiv α b n w = flattenBlocks w := by
-  funext i
-  simp [flattenEquiv, flattenBlocks, Equiv.arrowCongr_apply]
-
-theorem entropy_comp_flattenBlocks {α : Type*} [Fintype α] {b n : ℕ} (p : (Fin (b * n) → α) → ℝ) :
-    entropy (fun w : Fin b → Fin n → α ↦ p (flattenBlocks w)) = entropy p := by
-  rw [← entropy_comp_equiv (flattenEquiv α b n) p]
-  simp only [flattenEquiv_apply]
-
-theorem sum_comp_flattenBlocks {α M : Type*} [Fintype α] [AddCommMonoid M] {b n : ℕ}
-    (f : (Fin (b * n) → α) → M) :
-    ∑ w : Fin b → Fin n → α, f (flattenBlocks w) = ∑ x, f x := by
-  rw [← (flattenEquiv α b n).sum_comp f]
-  simp only [flattenEquiv_apply]
-
-theorem ofFn_flattenBlocks {α : Type*} {b n : ℕ} (w : Fin b → Fin n → α) :
-    List.ofFn (flattenBlocks w) = (List.ofFn fun i ↦ List.ofFn (w i)).flatten := by
-  rw [List.ofFn_mul]
-  congr 2
-  funext i
-  congr 1
-  funext j
-  have h : finProdFinEquiv.symm ⟨i * n + j, by
-      calc (i : ℕ) * n + j < (i + 1) * n := by rw [Nat.add_mul, one_mul]; omega
-        _ ≤ b * n := Nat.mul_le_mul_right _ i.2⟩ = (i, j) := by
-    rw [Equiv.symm_apply_eq]
-    ext
-    simp only [finProdFinEquiv_apply_val]
-    ring
-  simp only [flattenBlocks, h]
-
-theorem ofFn_flattenBlocks_succ {α : Type*} {b n : ℕ} (w : Fin (b + 1) → Fin n → α) :
-    List.ofFn (flattenBlocks w) = List.ofFn (w 0) ++ List.ofFn (flattenBlocks (Fin.tail w)) := by
-  rw [ofFn_flattenBlocks, ofFn_flattenBlocks, List.ofFn_succ, List.flatten_cons]
-  rfl
 
 namespace HMMKernel
 

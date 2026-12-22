@@ -33,7 +33,8 @@ of the preceding ones, and a word is charged with the probability that the predi
 ## Main statements
 
 * `InformationTheory.IsSingularSequence.exists_past`
-* `InformationTheory.IsSingularSequence.exists_wordEntropy_le`
+* `InformationTheory.exists_wordEntropy_le`,
+  `InformationTheory.IsSingularSequence.eventually_wordEntropy_le`
 -/
 
 @[expose] public section
@@ -172,7 +173,8 @@ theorem measurable_pastAlgebra_comp (h : IsShiftAction σ μ) (m n : ℕ) :
   rw [measurable_iff_comap_le, pastAlgebra, MeasurableSpace.comap_iSup]
   refine iSup_le fun j ↦ ?_
   rw [MeasurableSpace.comap_comp]
-  have : (fun ω ↦ ξ (σ (-(m + j : ℕ)) ω)) ∘ σ (-(n : ℤ)) = fun ω ↦ ξ (σ (-((m + n + j : ℕ) : ℤ)) ω) := by
+  have : (fun ω ↦ ξ (σ (-(m + j : ℕ)) ω)) ∘ σ (-(n : ℤ)) =
+      fun ω ↦ ξ (σ (-((m + n + j : ℕ) : ℤ)) ω) := by
     ext ω
     simp only [Function.comp_apply, ← h.add]
     congr 2
@@ -339,7 +341,8 @@ theorem IsSingularSequence.exists_past (h : IsShiftAction σ μ) {s : Ω → ℝ
         refine Lp.ext ?_
         have h5 : ∀ᵐ ω ∂μ, ∀ j : ℤ, ((a j • (hcomp hs j).toLp : Lp ℝ 2 μ) : Ω → ℝ) ω =
             a j * s (σ j ω) := ae_all_iff.2 fun j ↦ by
-          filter_upwards [Lp.coeFn_smul (a j) (hcomp hs j).toLp, (hcomp hs j).coeFn_toLp] with ω b1 b2
+          filter_upwards [Lp.coeFn_smul (a j) (hcomp hs j).toLp, (hcomp hs j).coeFn_toLp]
+            with ω b1 b2
           rw [b1, Pi.smul_apply, b2, smul_eq_mul, Function.comp_apply]
         filter_upwards [Lp.coeFn_finsetSum F fun j ↦ a j • (hcomp hs j).toLp, h5,
           (memLp_finsetSum F fun j _ ↦ (hcomp hs j).const_mul (a j)).coeFn_toLp] with ω b1 b2 b3
@@ -423,8 +426,9 @@ private theorem sum_predictedProb_le [Nonempty K] {ϖ : ℕ → (ℕ → K) → 
           ((if z = ϖ n (fun j ↦ if h : j < n then β ⟨j, h⟩ else k₀) then 1 - δ else 0) +
             δ / Fintype.card K) := by
       intro z β
-      have e1 : ∀ j, j < n → (if h : j < n + 1 then (Fin.snoc β z : Fin (n + 1) → K) ⟨j, h⟩ else k₀) =
-          if h : j < n then β ⟨j, h⟩ else k₀ := fun j hj ↦ by
+      have e1 : ∀ j, j < n →
+          (if h : j < n + 1 then (Fin.snoc β z : Fin (n + 1) → K) ⟨j, h⟩ else k₀) =
+            if h : j < n then β ⟨j, h⟩ else k₀ := fun j hj ↦ by
         rw [dite_eq_left (by omega : j < n + 1), dite_eq_left hj]
         exact Fin.snoc_castSucc (α := fun _ ↦ K) z β ⟨j, hj⟩
       have e2 : (if h : n < n + 1 then (Fin.snoc β z : Fin (n + 1) → K) ⟨n, h⟩ else k₀) = z := by
@@ -438,8 +442,9 @@ private theorem sum_predictedProb_le [Nonempty K] {ϖ : ℕ → (ℕ → K) → 
       · rw [e2, hϖ n _ _ fun j hj ↦ e1 j hj]
     rw [← (Fin.snocEquiv fun _ : Fin (n + 1) ↦ K).sum_comp, Fintype.sum_prod_type, Finset.sum_comm]
     refine le_trans (Finset.sum_le_sum fun β _ ↦ ?_) ih
-    have h2 : ∑ z : K, ((if z = ϖ n (fun j ↦ if h : j < n then β ⟨j, h⟩ else k₀) then 1 - δ else 0) +
-        δ / Fintype.card K) = 1 := by
+    have h2 : ∑ z : K,
+        ((if z = ϖ n (fun j ↦ if h : j < n then β ⟨j, h⟩ else k₀) then 1 - δ else 0) +
+          δ / Fintype.card K) = 1 := by
       rw [Finset.sum_add_distrib, Finset.sum_ite_eq' Finset.univ]
       simp only [Finset.mem_univ, ite_true, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
       field_simp
@@ -491,8 +496,8 @@ theorem exists_predictor [Nonempty K] (h : IsShiftAction σ μ) (hξ : Measurabl
     exact (ENNReal.tendsto_toReal ENNReal.zero_ne_top).comp h1
   obtain ⟨M, hM⟩ := (hsum.eventually (gt_mem_nhds hη)).exists
   -- the event `E[1_{ξ' = k} | past of length M] > 1/2` is an event of the word of the past
-  have hset : ∀ k, ∃ B : Set (Fin M → K),
-      {ω | 1 / 2 < (μ[f k | 𝓕 M]) ω} = {ω | (fun j : Fin M ↦ ξ (σ (-((1 + j : ℕ) : ℤ)) ω)) ∈ B} := by
+  have hset : ∀ k, ∃ B : Set (Fin M → K), {ω | 1 / 2 < (μ[f k | 𝓕 M]) ω} =
+      {ω | (fun j : Fin M ↦ ξ (σ (-((1 + j : ℕ) : ℤ)) ω)) ∈ B} := by
     intro k
     have h1 : MeasurableSet[𝓕 M] {ω | 1 / 2 < (μ[f k | 𝓕 M]) ω} :=
       stronglyMeasurable_const.measurableSet_lt stronglyMeasurable_condExp
@@ -689,7 +694,8 @@ theorem exists_wordEntropy_le [Nonempty K] (h : IsShiftAction σ μ) (hξ : Meas
   -- conclusion
   have hbound : ∀ n : ℕ, wordEntropy (σ 1) ξ n μ ≤ M * L + n * (ε / 4 + 2 * δ) := by
     intro n
-    have hi1 : ∀ i ∈ Finset.range n, Integrable (fun ω ↦ (err i).indicator (fun _ ↦ L) ω + 2 * δ) μ :=
+    have hi1 : ∀ i ∈ Finset.range n,
+        Integrable (fun ω ↦ (err i).indicator (fun _ ↦ L) ω + 2 * δ) μ :=
       fun i _ ↦ ((integrable_const _).indicator (herrm i)).add (integrable_const _)
     have hQi : Integrable (fun ω ↦ -log (Q n fun j ↦ ξ ((σ 1)^[j] ω))) μ := by
       have hm : Measurable fun ω ↦ Q n fun j ↦ ξ ((σ 1)^[j] ω) :=
@@ -742,8 +748,8 @@ theorem exists_wordEntropy_le [Nonempty K] (h : IsShiftAction σ μ) (hξ : Meas
 /-- **A singular sequence has entropy zero**: for the cells of its terms among those cut by finitely
 many thresholds, the entropy of the words of length `n` is `o(n)`. -/
 theorem IsSingularSequence.eventually_wordEntropy_le (h : IsShiftAction σ μ) {s : Ω → ℝ}
-    (hs : MemLp s 2 μ) (hsm : Measurable s) (hsing : IsSingularSequence σ s μ) {ι : Type*} [Fintype ι]
-    [DecidableEq ι] (b : ι → ℝ) {ε : ℝ} (hε : 0 < ε) :
+    (hs : MemLp s 2 μ) (hsm : Measurable s) (hsing : IsSingularSequence σ s μ)
+    {ι : Type*} [Fintype ι] [DecidableEq ι] (b : ι → ℝ) {ε : ℝ} (hε : 0 < ε) :
     ∀ᶠ n : ℕ in atTop, wordEntropy (σ 1) (thresholdCell b ∘ s) n μ ≤ ε * n := by
   obtain ⟨ξ', h1, h2⟩ := hsing.exists_past h hs hsm b
   exact exists_wordEntropy_le h ((measurable_thresholdCell b).comp hsm) h1 h2 hε

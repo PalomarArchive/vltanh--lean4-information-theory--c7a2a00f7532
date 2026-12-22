@@ -184,14 +184,15 @@ theorem entropyPower_integral_whiteNoiseDensity_pi (μ : Measure ℝ) [IsProbabi
       (Measure.pi fun _ : Fin 1 ↦ μ) = f ∘ MeasurableEquiv.funUnique (Fin 1) ℝ :=
     (hprod 1).trans h1
   rw [hmix] at hd hdint
-  have hfi : Integrable f := (he.integrable_comp_emb hemb).1 hd.2.1
-  have hf1 : ∫ t, f t = 1 := by rw [← he.integral_comp hemb f]; exact hd.2.2
+  have hfd : IsProbDensity f :=
+    ⟨fun t ↦ integral_nonneg fun s ↦ gaussianPDFReal_nonneg _ _ _,
+      (he.integrable_comp_emb hemb).1 hd.2.1, by rw [← he.integral_comp hemb f]; exact hd.2.2⟩
   have hfint : Integrable fun t ↦ negMulLog (f t) :=
     (he.integrable_comp_emb hemb (g := fun t ↦ negMulLog (f t))).1 hdint
   have hE : ∀ m : ℕ, 0 < m → entropyPower (fun y : Fin m → ℝ ↦ ∏ i, f (y i)) =
       entropyPowerOf (diffEntropy f) := fun m hm ↦ by
     have hm' : (m : ℝ) ≠ 0 := by exact_mod_cast hm.ne'
-    rw [entropyPower, diffEntropy_fintype_prod m hfi hf1 hfint, mul_div_cancel_left₀ _ hm']
+    rw [entropyPower, diffEntropy_prod m hfd hfint, mul_div_cancel_left₀ _ hm']
   rw [hprod n, hprod 1, hE n hn, hE 1 one_pos]
 
 /-- The law of a block of independent samples of one law is the product law. -/

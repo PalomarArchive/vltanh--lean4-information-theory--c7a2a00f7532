@@ -869,7 +869,8 @@ end CellDensity
 /-- **Equipartition in `L¹` for densities**, without ergodicity: if the block densities `p n` have
 finite entropies and `H(p n) / n → H`, then `-log p n / n`, evaluated at the block, converges in
 `L¹` to an integrable function that `T` leaves invariant up to a null set, of integral `H`. The
-convergence in `L¹` for densities is due to Moy (1961) and Perez (1964).
+convergence in `L¹`, for densities with respect to the law of a Markov chain, is due to Moy (1961);
+Kieffer (1974) has a simple proof.
 
 Proof by a division into small cells. The logarithm of the density of the cells (`cellDensity`),
 divided by `n`, converges in `L¹` to an invariant function, by the property for finitely many

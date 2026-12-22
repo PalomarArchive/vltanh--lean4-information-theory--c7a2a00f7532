@@ -9,10 +9,9 @@ public import InformationTheory.Sampling.Basic
 An ensemble of functions `ℝ → ℝ` is limited to the band `W` if at every time `t` the function is,
 almost surely, the sum of its cardinal series, `f(t) = ∑ₙ f(n / 2W) sinc (π (2Wt - n))`, the limit
 of the symmetric partial sums: the ensemble is determined by the samples at the points `k / 2W`. The
-samples of the functions of an ensemble
-form a sequence of random variables on the ensemble, `samplesAt W k f = f (k / 2W)`; the shift by
-one sample is the time shift by `1 / 2W`, so the samples of a stationary ensemble form a stationary
-sequence.
+samples of the functions of an ensemble form a sequence of random variables on the ensemble,
+`samplesAt W k f = f (k / 2W)`; the shift by one sample is the time shift by `1 / 2W`, so the
+samples of a stationary ensemble form a stationary sequence.
 
 ## Main definitions
 

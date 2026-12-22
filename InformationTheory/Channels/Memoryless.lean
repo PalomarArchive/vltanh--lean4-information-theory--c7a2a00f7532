@@ -21,11 +21,10 @@ Thomas, *Elements of Information Theory*, 2nd ed., Section 7.9, for the bound `I
 A positive law of largest `I(P)` satisfies the equations that the method of Lagrange gives for the
 condition `∑ᵢ Pᵢ = 1`, `∑ⱼ pₛ(j) log (pₛ(j) / qⱼ) = μ` for every `s`, and `μ` is then the capacity
 (Shannon 1948). In general the laws `P` of largest `I(P)` are characterized by the conditions of
-Kuhn and Tucker:
-`∑ⱼ pₛ(j) log (pₛ(j) / qⱼ)` equals the capacity when `Pₛ > 0` and is at most the capacity when
-`Pₛ = 0` (Gallager, *Information Theory and Reliable Communication*, 1968, Theorem 4.5.1). When
-the matrix `p` is square and invertible and all `Pₛ > 0`, these equations can be solved for `P`
-(Shannon 1948): with `h` the matrix such that `∑ₛ hₛₜ pₛⱼ = δₜⱼ`,
+Kuhn and Tucker: `∑ⱼ pₛ(j) log (pₛ(j) / qⱼ)` equals the capacity when `Pₛ > 0` and is at most the
+capacity when `Pₛ = 0` (Gallager, *Information Theory and Reliable Communication*, 1968,
+Theorem 4.5.1). When the matrix `p` is square and invertible and all `Pₛ > 0`, these equations can
+be solved for `P` (Shannon 1948): with `h` the matrix such that `∑ₛ hₛₜ pₛⱼ = δₜⱼ`,
 `Pᵢ = ∑ₜ hᵢₜ exp (-C ∑ₛ hₛₜ + ∑ₛⱼ hₛₜ pₛⱼ log pₛⱼ)`.
 
 A channel whose rows are rearrangements of one another, and whose columns are rearrangements of one

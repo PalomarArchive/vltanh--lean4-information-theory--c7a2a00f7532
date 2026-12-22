@@ -26,12 +26,6 @@ namespace InformationTheory
 
 variable {Ω : Type*} [MeasurableSpace Ω] {P : Measure Ω} {a : ℤ → Ω → ℝ} {W N : ℝ}
 
-theorem measurable_sincSeries_coeff (ha : ∀ n, Measurable (a n)) :
-    Measurable fun ω ↦ sincSeries W fun n ↦ a n ω := by
-  refine Measurable.of_eval fun t ↦ ?_
-  exact (StronglyMeasurable.limUnder fun M ↦ (Finset.measurable_fun_sum _ fun n _ ↦
-    (ha n).mul_const _).stronglyMeasurable).measurable
-
 /-- The samples of a cardinal series are its coefficients. -/
 theorem samplesAt_sincSeries (hW : 0 < W) (x : ℤ → ℝ) (k : ℤ) :
     samplesAt W k (sincSeries W x) = x k :=

@@ -1045,7 +1045,7 @@ theorem HasCapacity.perronRoot_lt_one {ch : ConstrainedChannel Q A} {C : ℝ}
     rw [Real.one_rpow]
     exact Real.rpow_le_one_of_one_le_of_nonpos hx1 (by linarith [ch.dur_pos a])
 
-/-- A channel without a cycle has the capacity zero. -/
+/-- A channel of positive capacity has a cycle. -/
 theorem HasCapacity.hasCycle {ch : ConstrainedChannel Q A} {C : ℝ} (hC : ch.HasCapacity C)
     (h : 0 < C) : ch.HasCycle := by
   by_contra hcyc

@@ -95,15 +95,6 @@ theorem map_comp_whiteNoise {e : Fin t → Fin n} (he : Function.Injective e) (N
   rw [Finset.prod_image fun a _ b _ h ↦ he h]
   exact Finset.prod_congr rfl fun i _ ↦ by rw [h1]
 
-private theorem integrable_noise_sub {A : Type*} [MeasurableSpace A] {β : Measure A}
-    [IsProbabilityMeasure β] (hN : 0 < N) {v : A → Fin t → ℝ} (hv : Measurable v)
-    (u : Fin t → ℝ) : Integrable (fun a ↦ whiteNoiseDensity N (u - v a)) β :=
-  Integrable.of_bound ((measurable_whiteNoiseDensity N).comp
-    (measurable_const.sub hv)).aestronglyMeasurable (exp (-(t / 2 * log (2 * π * N))))
-    (ae_of_all _ fun a ↦ by
-      rw [norm_eq_abs, abs_of_pos (whiteNoiseDensity_pos hN _)]
-      exact whiteNoiseDensity_le hN _)
-
 theorem measurable_mixtureDensity {A : Type*} [MeasurableSpace A] {β : Measure A}
     [IsProbabilityMeasure β] {v : A → Fin t → ℝ} (hv : Measurable v) (N : ℝ) :
     Measurable (mixtureDensity (whiteNoiseDensity N) v β) := by
@@ -141,7 +132,8 @@ theorem map_add_whiteNoise_eq_withDensity {A : Type*} [MeasurableSpace A] {β : 
   · refine lintegral_congr fun u ↦ ?_
     by_cases hu : u ∈ s
     · simp only [Set.indicator_of_mem hu]
-      rw [mixtureDensity, ofReal_integral_eq_lintegral_ofReal (integrable_noise_sub hN hv u)
+      rw [mixtureDensity,
+        ofReal_integral_eq_lintegral_ofReal (integrable_whiteNoiseDensity_sub hv hN u)
         (ae_of_all _ fun a ↦ (whiteNoiseDensity_pos hN _).le)]
     · simp only [Set.indicator_of_notMem hu, lintegral_zero]
   · exact ((hm2.comp measurable_swap).indicator (measurable_snd hs)).aemeasurable
@@ -172,7 +164,7 @@ theorem abs_log_mixtureDensity_le {A : Type*} [MeasurableSpace A] {β : Measure 
   rw [abs_le]
   constructor
   · rw [le_log_iff_exp_le hpos]
-    have hi := integrable_noise_sub (β := β) hN hv u
+    have hi := integrable_whiteNoiseDensity_sub (ρ := β) hv hN u
     have h := integral_mono (integrable_const
       (exp (-(|c| + t * K ^ 2 / N + N⁻¹ * ∑ i, u i ^ 2)))) hi fun a ↦ by
         simp only

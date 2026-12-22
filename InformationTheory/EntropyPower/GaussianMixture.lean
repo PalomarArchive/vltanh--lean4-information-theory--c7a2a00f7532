@@ -222,7 +222,8 @@ theorem isProbDensity_mixtureDensity (hσ : Measurable σ) (hN : 0 < N) :
     hg.2.1
   exact ⟨fun x ↦ integral_nonneg fun w ↦ hg.1 _, h.1, h.2.trans hg.2.2⟩
 
-private theorem integrable_translate (hσ : Measurable σ) (hN : 0 < N) (x : Fin n → ℝ) :
+/-- The density of white noise at `x - σ`, for a random vector `σ`, is integrable. -/
+theorem integrable_whiteNoiseDensity_sub (hσ : Measurable σ) (hN : 0 < N) (x : Fin n → ℝ) :
     Integrable (fun w ↦ whiteNoiseDensity N (x - σ w)) ρ :=
   Integrable.of_bound ((measurable_whiteNoiseDensity N).comp
     (measurable_const.sub hσ)).aestronglyMeasurable (exp (-(n / 2 * log (2 * π * N))))
@@ -234,14 +235,14 @@ theorem mixtureDensity_pos (hσ : Measurable σ) (hN : 0 < N) (x : Fin n → ℝ
     0 < mixtureDensity (whiteNoiseDensity N) σ ρ x := by
   unfold mixtureDensity
   rw [integral_pos_iff_support_of_nonneg (fun w ↦ (whiteNoiseDensity_pos hN _).le)
-    (integrable_translate hσ hN x)]
+    (integrable_whiteNoiseDensity_sub hσ hN x)]
   have : Function.support (fun w ↦ whiteNoiseDensity N (x - σ w)) = Set.univ :=
     Set.eq_univ_of_forall fun w ↦ (whiteNoiseDensity_pos hN _).ne'
   rw [this, measure_univ]; exact one_pos
 
 theorem mixtureDensity_le (hσ : Measurable σ) (hN : 0 < N) (x : Fin n → ℝ) :
     mixtureDensity (whiteNoiseDensity N) σ ρ x ≤ exp (-(n / 2 * log (2 * π * N))) := by
-  have h := integral_mono (integrable_translate (ρ := ρ) hσ hN x)
+  have h := integral_mono (integrable_whiteNoiseDensity_sub (ρ := ρ) hσ hN x)
     (integrable_const (exp (-(n / 2 * log (2 * π * N))))) fun w ↦ whiteNoiseDensity_le hN _
   simp only [integral_const, probReal_univ, one_smul] at h
   exact h
@@ -385,7 +386,7 @@ theorem diffEntropy_whiteNoiseDensity_le_mixture (hσ : Measurable σ) (hN : 0 <
   exact concaveOn_negMulLog.le_map_integral (μ := ρ)
     (f := fun w ↦ whiteNoiseDensity N (x - σ w)) continuous_negMulLog.continuousOn isClosed_Ici
     (Filter.Eventually.of_forall fun w ↦ (whiteNoiseDensity_pos hN _).le)
-    (integrable_translate hσ hN x) hx
+    (integrable_whiteNoiseDensity_sub hσ hN x) hx
 
 private theorem whiteNoiseDensity_mul (hN : 0 < N) (x a b c : Fin n → ℝ) :
     whiteNoiseDensity N (x - a) * whiteNoiseDensity N (x - b) = whiteNoiseDensity N (x - c) *
@@ -565,7 +566,7 @@ theorem mul_le_diffEntropy_mixture_sub (hσ : Measurable σ) (hN : 0 < N)
     intro x
     simp only [mixtureDensity]
     rw [integral_cond_eq, integral_cond_eq, mul_inv_cancel_left₀ hw, mul_inv_cancel_left₀ hw',
-      integral_add_compl hA (integrable_translate hσ hN x)]
+      integral_add_compl hA (integrable_whiteNoiseDensity_sub hσ hN x)]
   have i1 := (integrable_negMulLog_mixtureDensity hσ hN a1).const_mul (ρ.real A)
   have i2 := (integrable_negMulLog_mixtureDensity hσ hN a2).const_mul (ρ.real Aᶜ)
   have h := integral_mono (i1.add i2) (integrable_negMulLog_mixtureDensity hσ hN h₂) fun x ↦ by

@@ -6,10 +6,9 @@ public import InformationTheory.RateDistortion.CodingSemicontinuity
 
 For a given source, the mutual information is convex in the system of transmission: when the system
 is chosen at random between two systems, with probabilities `a` and `b`, the information is at most
-the mean of the two informations. Proof by the variational formula of Donsker and Varadhan, whose
-terms are linear in the joint law, the law of the message being given. The mean of the two
-evaluations is the evaluation of the mixture, so the rate is a convex function of the fidelity
-(`rateAtFidelity_add_le`).
+the mean of the two informations (`mutualInfoMeasure_add_smul_le`). The mean of the two evaluations
+is the evaluation of the mixture, so the rate is a convex function of the fidelity
+(`rateAtFidelity_add_mul_le`).
 
 A convex function that is finite at a point `v₀ < v` and does not increase below `v` is near its
 value at `v` on the right of `v`. For the rates per unit of time this gives, for every `ε > 0`, a
@@ -22,7 +21,7 @@ value at `v` on the right of `v`. For the rates per unit of time this gives, for
 
 ## Main statements
 
-* `InformationTheory.mutualInfoMeasure_mixKernel_le`, `InformationTheory.rateAtFidelity_add_le`
+* `InformationTheory.compProd_mixKernel`, `InformationTheory.rateAtFidelity_add_mul_le`
 * `InformationTheory.eventually_ofReal_le_rateAtFidelity_of_antitone`
 -/
 
@@ -71,77 +70,61 @@ theorem compProd_mixKernel (hab : IsMarkovKernel (mixKernel a b κ₁ κ₂)) (�
   rw [lintegral_add_measure, lintegral_smul_measure, lintegral_smul_measure, smul_eq_mul,
     smul_eq_mul]
 
-private theorem integral_mix {γ : Type*} [MeasurableSpace γ] (ha : 0 ≤ a) (hb : 0 ≤ b)
-    {P Q : Measure γ} {F : γ → ℝ} (hP : Integrable F P) (hQ : Integrable F Q) :
-    ∫ z, F z ∂(ENNReal.ofReal a • P + ENNReal.ofReal b • Q) =
-      a * ∫ z, F z ∂P + b * ∫ z, F z ∂Q := by
-  rw [integral_add_measure (hP.smul_measure ENNReal.ofReal_ne_top)
-    (hQ.smul_measure ENNReal.ofReal_ne_top), integral_smul_measure, integral_smul_measure,
-    ENNReal.toReal_ofReal ha, ENNReal.toReal_ofReal hb, smul_eq_mul, smul_eq_mul]
-
-/-- **The mutual information is convex in the system**, for a given law of the message. -/
-theorem mutualInfoMeasure_mixKernel_le (ha : 0 ≤ a) (hb : 0 ≤ b) (hab : a + b = 1)
-    (μ : Measure α) [IsProbabilityMeasure μ] [IsMarkovKernel κ₁] [IsMarkovKernel κ₂] {S₁ S₂ : ℝ}
-    (hS₁ : 0 ≤ S₁) (hS₂ : 0 ≤ S₂) (h₁ : mutualInfoMeasure (μ ⊗ₘ κ₁) ≤ ENNReal.ofReal S₁)
-    (h₂ : mutualInfoMeasure (μ ⊗ₘ κ₂) ≤ ENNReal.ofReal S₂) :
-    mutualInfoMeasure (μ ⊗ₘ mixKernel a b κ₁ κ₂) ≤ ENNReal.ofReal (a * S₁ + b * S₂) := by
-  have hmk := isMarkovKernel_mixKernel (κ₁ := κ₁) (κ₂ := κ₂) ha hb hab
-  set P₁ := μ ⊗ₘ κ₁ with hP₁
-  set P₂ := μ ⊗ₘ κ₂ with hP₂
-  have hP := compProd_mixKernel hmk μ
-  set P := μ ⊗ₘ mixKernel a b κ₁ κ₂ with hPdef
-  have hf : P.fst = μ := Measure.fst_compProd _ _
-  have hf₁ : P₁.fst = μ := Measure.fst_compProd _ _
-  have hf₂ : P₂.fst = μ := Measure.fst_compProd _ _
-  have hprod : μ.prod P.snd =
-      ENNReal.ofReal a • μ.prod P₁.snd + ENNReal.ofReal b • μ.prod P₂.snd := by
-    have hsnd : P.snd = ENNReal.ofReal a • P₁.snd + ENNReal.ofReal b • P₂.snd := by
-      rw [hP]
-      simp only [Measure.snd]
-      rw [Measure.map_add _ _ measurable_snd, Measure.map_smul, Measure.map_smul] <;>
-        exact measurable_snd.aemeasurable
-    refine Measure.ext_of_lintegral _ fun G hG ↦ ?_
-    rw [lintegral_add_measure, lintegral_smul_measure, lintegral_smul_measure,
-      lintegral_prod _ hG.aemeasurable, lintegral_prod _ hG.aemeasurable,
-      lintegral_prod _ hG.aemeasurable, hsnd, smul_eq_mul, smul_eq_mul,
-      ← lintegral_const_mul _ hG.lintegral_prod_right',
-      ← lintegral_const_mul _ hG.lintegral_prod_right',
-      ← lintegral_add_left (hG.lintegral_prod_right'.const_mul _)]
-    refine lintegral_congr fun x ↦ ?_
-    rw [lintegral_add_measure, lintegral_smul_measure, lintegral_smul_measure, smul_eq_mul,
-      smul_eq_mul]
-  refine mutualInfoMeasure_le_of_forall_bounded fun F C hF hFC ↦ ?_
-  have hFi : ∀ (Q : Measure (α × β)) [IsProbabilityMeasure Q], Integrable F Q := fun Q _ ↦
-    Integrable.of_bound hF.aestronglyMeasurable C (ae_of_all _ hFC)
-  have hexp : ∀ (Q : Measure (α × β)) [IsProbabilityMeasure Q],
-      Integrable (fun z ↦ exp (F z)) Q := fun Q _ ↦
-    Integrable.of_bound (measurable_exp.comp hF).aestronglyMeasurable (exp C)
-      (ae_of_all _ fun z ↦ by
-        rw [Real.norm_of_nonneg (exp_pos _).le]
-        exact exp_le_exp.2 ((le_abs_self _).trans (hFC z)))
-  have k₁ := integral_add_one_sub_integral_exp_le hS₁ h₁ (hFi P₁) (hexp _)
-  have k₂ := integral_add_one_sub_integral_exp_le hS₂ h₂ (hFi P₂) (hexp _)
-  rw [hf₁] at k₁
-  rw [hf₂] at k₂
-  rw [hf, hprod, integral_mix ha hb (hexp _) (hexp _), hP, integral_mix ha hb (hFi _) (hFi _)]
-  nlinarith [mul_le_mul_of_nonneg_left k₁ ha, mul_le_mul_of_nonneg_left k₂ hb]
-
-/-- **The rate is a convex function of the fidelity.** -/
-theorem rateAtFidelity_add_le (ha : 0 ≤ a) (hb : 0 ≤ b) (hab : a + b = 1) (μ : Measure α)
-    [IsProbabilityMeasure μ] (ρ : α → β → ℝ) {v₁ v₂ S₁ S₂ : ℝ} (hS₁ : 0 ≤ S₁) (hS₂ : 0 ≤ S₂)
-    (h₁ : rateAtFidelity μ ρ v₁ < ENNReal.ofReal S₁)
-    (h₂ : rateAtFidelity μ ρ v₂ < ENNReal.ofReal S₂) :
-    rateAtFidelity μ ρ (a * v₁ + b * v₂) ≤ ENNReal.ofReal (a * S₁ + b * S₂) := by
-  simp only [rateAtFidelity, iInf_lt_iff] at h₁ h₂
-  obtain ⟨κ₁, hκ₁, hi₁, hv₁, h₁⟩ := h₁
-  obtain ⟨κ₂, hκ₂, hi₂, hv₂, h₂⟩ := h₂
-  have hmk := isMarkovKernel_mixKernel (κ₁ := κ₁) (κ₂ := κ₂) ha hb hab
-  refine iInf_le_of_le _ (iInf_le_of_le hmk (iInf_le_of_le ?_ (iInf_le_of_le ?_
-    (mutualInfoMeasure_mixKernel_le ha hb hab μ hS₁ hS₂ h₁.le h₂.le))))
-  · rw [compProd_mixKernel hmk μ]
-    exact (hi₁.smul_measure ENNReal.ofReal_ne_top).add_measure
-      (hi₂.smul_measure ENNReal.ofReal_ne_top)
-  · rw [compProd_mixKernel hmk μ, integral_mix ha hb hi₁ hi₂, hv₁, hv₂]
+/-- For weights `a + b = 1`, `R(a v + b w) ≤ a R(v) + b R(w)` in `[0, ∞]`, by mixing a system of
+fidelity `v` and a system of fidelity `w`, the mutual information being convex in the system
+(`mutualInfoMeasure_add_smul_le`). -/
+theorem rateAtFidelity_add_mul_le (μ : Measure α) [IsProbabilityMeasure μ] (ρ : α → β → ℝ)
+    (ha : 0 ≤ a) (hb : 0 ≤ b) (hab : a + b = 1) (v w : ℝ) :
+    rateAtFidelity μ ρ (a * v + b * w) ≤
+      ENNReal.ofReal a * rateAtFidelity μ ρ v + ENNReal.ofReal b * rateAtFidelity μ ρ w := by
+  rcases ha.eq_or_lt with rfl | ha'
+  · rw [zero_add] at hab
+    simp [hab]
+  rcases hb.eq_or_lt with rfl | hb'
+  · rw [add_zero] at hab
+    simp [hab]
+  have hab' : ENNReal.ofReal a + ENNReal.ofReal b = 1 := by
+    rw [← ENNReal.ofReal_add ha hb, hab, ENNReal.ofReal_one]
+  refine ENNReal.le_of_forall_pos_le_add fun ε hε hlt ↦ ?_
+  have hv : rateAtFidelity μ ρ v ≠ ⊤ := fun h ↦ by
+    rw [h, ENNReal.mul_top (ENNReal.ofReal_pos.2 ha').ne', top_add] at hlt
+    exact lt_irrefl _ hlt
+  have hw : rateAtFidelity μ ρ w ≠ ⊤ := fun h ↦ by
+    rw [h, ENNReal.mul_top (ENNReal.ofReal_pos.2 hb').ne', add_top] at hlt
+    exact lt_irrefl _ hlt
+  have hex : ∀ {u : ℝ}, rateAtFidelity μ ρ u ≠ ⊤ → ∃ κ : Kernel α β, IsMarkovKernel κ ∧
+      Integrable (fun z ↦ ρ z.1 z.2) (μ ⊗ₘ κ) ∧ ∫ z, ρ z.1 z.2 ∂(μ ⊗ₘ κ) = u ∧
+        mutualInfoMeasure (μ ⊗ₘ κ) < rateAtFidelity μ ρ u + ε := fun {u} hu ↦ by
+    have h1 := ENNReal.lt_add_right hu (ENNReal.coe_pos.2 hε).ne'
+    conv_lhs at h1 => rw [rateAtFidelity]
+    simp only [iInf_lt_iff] at h1
+    obtain ⟨κ, h2, h3, h4, h5⟩ := h1
+    exact ⟨κ, h2, h3, h4, h5⟩
+  obtain ⟨κ₁, hκ₁, hi₁, hv₁, hI₁⟩ := hex hv
+  obtain ⟨κ₂, hκ₂, hi₂, hv₂, hI₂⟩ := hex hw
+  have hκp := isMarkovKernel_mixKernel (κ₁ := κ₁) (κ₂ := κ₂) ha hb hab
+  have hP := compProd_mixKernel hκp μ
+  set κ := mixKernel a b κ₁ κ₂
+  have hi1 : Integrable (fun z ↦ ρ z.1 z.2) (ENNReal.ofReal a • (μ ⊗ₘ κ₁)) :=
+    hi₁.smul_measure ENNReal.ofReal_ne_top
+  have hi2 : Integrable (fun z ↦ ρ z.1 z.2) (ENNReal.ofReal b • (μ ⊗ₘ κ₂)) :=
+    hi₂.smul_measure ENNReal.ofReal_ne_top
+  calc rateAtFidelity μ ρ (a * v + b * w) ≤ mutualInfoMeasure (μ ⊗ₘ κ) := by
+        refine iInf_le_of_le κ <| iInf_le_of_le hκp <| iInf_le_of_le ?_ <| iInf_le_of_le ?_ le_rfl
+        · rw [hP]
+          exact hi1.add_measure hi2
+        · rw [hP, integral_add_measure hi1 hi2, integral_smul_measure, integral_smul_measure, hv₁,
+            hv₂, ENNReal.toReal_ofReal ha, ENNReal.toReal_ofReal hb, smul_eq_mul, smul_eq_mul]
+    _ ≤ ENNReal.ofReal a * mutualInfoMeasure (μ ⊗ₘ κ₁) +
+          ENNReal.ofReal b * mutualInfoMeasure (μ ⊗ₘ κ₂) := by
+        rw [hP]
+        exact mutualInfoMeasure_add_smul_le (by rw [Measure.fst_compProd, Measure.fst_compProd])
+          hab'
+    _ ≤ ENNReal.ofReal a * (rateAtFidelity μ ρ v + ε) +
+          ENNReal.ofReal b * (rateAtFidelity μ ρ w + ε) := by gcongr
+    _ = ENNReal.ofReal a * rateAtFidelity μ ρ v + ENNReal.ofReal b * rateAtFidelity μ ρ w +
+          (ENNReal.ofReal a + ENNReal.ofReal b) * ε := by ring
+    _ = _ := by rw [hab', one_mul]
 
 /-- **The rates near a fidelity, by convexity.** For any laws `ν n` of the source blocks and any
 block evaluations `ρ n`, of rate `R` per unit of time for the fidelity `v` and of finite rate `R₀`
@@ -197,9 +180,11 @@ theorem eventually_ofReal_le_rateAtFidelity_of_antitone {ν : (n : ℕ) → Meas
     rw [ha, hb, ← add_div, div_eq_one_iff_eq hw'.ne']; ring
   have hmean : a * v₀ + b * v' = v := by
     rw [ha, hb]; field_simp; ring
-  have h1 := rateAtFidelity_add_le ha0 hb0 hab (ν ⌊2 * W * T⌋₊) (ρ ⌊2 * W * T⌋₊)
-    (by positivity) (by positivity) hT₀ hcon
-  rw [hmean] at h1
+  have h1 : rateAtFidelity (ν ⌊2 * W * T⌋₊) (ρ ⌊2 * W * T⌋₊) v ≤
+      ENNReal.ofReal (a * ((R₀ + 1) * T) + b * ((R - ε) * T)) := by
+    rw [ENNReal.ofReal_add (by positivity) (by positivity), ENNReal.ofReal_mul ha0,
+      ENNReal.ofReal_mul hb0, ← hmean]
+    exact (rateAtFidelity_add_mul_le _ _ ha0 hb0 hab v₀ v').trans (by gcongr)
   have h2 := (ENNReal.ofReal_lt_ofReal_iff_of_nonneg
     (mul_nonneg (by linarith : 0 ≤ R - ε / 4) hT0.le)).1 (hT.trans_le h1)
   have h3 : a * (R₀ + 1) ≤ ε / 4 := by

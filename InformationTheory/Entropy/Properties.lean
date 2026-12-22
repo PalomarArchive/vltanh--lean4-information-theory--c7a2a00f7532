@@ -340,6 +340,25 @@ theorem condEntropy_nonneg {p : α × β → ℝ} (hp : ∀ ab, 0 ≤ p ab) : 0 
     (log_nonpos (div_nonneg (hp ab) ((hp ab).trans hm)) (div_le_one_of_le₀ hm ((hp ab).trans hm)))
   linarith
 
+/-- The mutual information is `H(x) + H(y) - H(x, y)`. -/
+theorem mutualInfo_eq_entropy_add {p : α × β → ℝ} (hp : ∀ ab, 0 ≤ p ab) :
+    mutualInfo p = entropy (marginalFst p) + entropy (marginalSnd p) - entropy p := by
+  rw [mutualInfo, condEntropy_eq_entropy_sub (p := swapDist p) fun ba ↦ hp ba.swap,
+    entropy_swapDist, marginalFst_swapDist]
+  ring
+
+/-- The mutual information of a joint law is nonnegative. -/
+theorem mutualInfo_nonneg {p : α × β → ℝ} (hp : (∀ ab, 0 ≤ p ab) ∧ ∑ ab, p ab = 1) :
+    0 ≤ mutualInfo p := by
+  rw [mutualInfo_eq_entropy_add hp.1]
+  linarith [(entropy_le_entropy_marginalFst_add hp).1]
+
+/-- The mutual information is at most the entropy of the first coordinate. -/
+theorem mutualInfo_le_entropy_marginalFst {p : α × β → ℝ} (hp : ∀ ab, 0 ≤ p ab) :
+    mutualInfo p ≤ entropy (marginalFst p) := by
+  rw [mutualInfo]
+  linarith [condEntropy_nonneg (p := swapDist p) fun ba ↦ hp ba.swap]
+
 section ThreeVariables
 
 variable {γ : Type*} [Fintype γ] {p : α × β × γ → ℝ}

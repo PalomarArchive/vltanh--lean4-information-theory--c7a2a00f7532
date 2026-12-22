@@ -97,12 +97,12 @@ theorem IsIndecomposable.exists_pow_pos_of_isStationary {ch : FiniteStateChannel
   set P := (ch.feedKernel K).stateMatrix with hP
   have hPs : P ∈ Matrix.rowStochastic ℝ (V × Q) := (ch.feedKernel K).stateMatrix_mem_rowStochastic
   have hM : ∀ (t : ℕ) x y, 0 ≤ (P ^ t) x y := (ch.feedKernel K).pow_nonneg_stateMatrix
-  obtain ⟨t₀, ht₀⟩ := hch.exists_sum_abs_vecMul_sub_le K (half_pos h)
+  obtain ⟨t₀, ht₀⟩ := hch.exists_sum_abs_vecMul_sub_le (half_pos h)
   -- the laws at time `t + t₀` from the two pairs
   have hsingle : ∀ (z₀ : V × Q), (∀ z, 0 ≤ (Pi.single z₀ (1 : ℝ) : V × Q → ℝ) z) ∧
       ∑ z, (Pi.single z₀ (1 : ℝ) : V × Q → ℝ) z = 1 := fun z₀ ↦
     ⟨fun z ↦ by by_cases hz : z = z₀ <;> simp [hz], by simp⟩
-  have hmerge := ht₀ (t + t₀) (Nat.le_add_left _ _) _ _ (hsingle (v₀, α)) (hsingle (v₀, α₀))
+  have hmerge := ht₀ (t + t₀) (Nat.le_add_left _ _) K _ _ (hsingle (v₀, α)) (hsingle (v₀, α₀))
     fun s ↦ by
       by_cases hs : s = v₀ <;> simp [Pi.single_apply, hs]
   simp only [Matrix.single_one_vecMul, Matrix.row_apply, ← hP] at hmerge

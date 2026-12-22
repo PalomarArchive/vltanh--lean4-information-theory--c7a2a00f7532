@@ -11,10 +11,17 @@ For a joint law `P` with first marginal `μ` and a probability measure `r` on th
 `D(P ‖ μ × r)`, attained when `r` is the second marginal. The inequality of Donsker and Varadhan
 bounds the average of a function `F` under `P` by `D(P ‖ M) + log ∫ e^F dM`.
 
+The divergence is jointly convex: of two pairs of laws, one is chosen by a coin; the divergence of
+the laws of the outcome and the coin is the mean of the two divergences, and forgetting the coin
+does not increase it. So the mutual information is convex in the system of transmission, for a given
+law of the message.
+
 ## Main statements
 
 * `InformationTheory.absolutelyContinuous_fst_prod_snd`
 * `InformationTheory.klDiv_fst_prod_eq_add`, `InformationTheory.mutualInfoMeasure_le_klDiv_prod`
+* `InformationTheory.klDiv_add_smul_le`, `InformationTheory.mutualInfoMeasure_add_smul_le`:
+  convexity.
 * `InformationTheory.integral_le_klDiv_add_log_integral_exp`: Donsker and Varadhan.
 -/
 
@@ -130,6 +137,116 @@ theorem mutualInfoMeasure_le_klDiv_prod (P : Measure (α × β)) [IsProbabilityM
     mutualInfoMeasure P ≤ klDiv P (P.fst.prod r) := by
   rw [klDiv_fst_prod_eq_add]
   exact le_self_add
+
+section Mixture
+
+/-- The law of density `f` with respect to an image measure. -/
+private theorem map_withDensity_comp {γ δ : Type*} [MeasurableSpace γ] [MeasurableSpace δ]
+    (ν : Measure γ) {g : γ → δ} (hg : Measurable g) {f : δ → ℝ≥0∞} (hf : Measurable f) :
+    (ν.map g).withDensity f = (ν.withDensity (f ∘ g)).map g := by
+  ext t ht
+  rw [withDensity_apply _ ht, Measure.map_apply hg ht, withDensity_apply _ (hg ht),
+    setLIntegral_map ht hf hg]
+  rfl
+
+/-- The image of a mixture. -/
+private theorem map_add_smul {γ δ : Type*} [MeasurableSpace γ] [MeasurableSpace δ]
+    (R₁ R₂ : Measure γ) (a b : ℝ≥0∞) {g : γ → δ} (hg : Measurable g) :
+    (a • R₁ + b • R₂).map g = a • R₁.map g + b • R₂.map g := by
+  rw [Measure.map_add _ _ hg, Measure.map_smul, Measure.map_smul]
+  all_goals exact hg.aemeasurable
+
+/-- **The divergence is jointly convex.** For weights `a + b = 1`,
+`D(a P₁ + b P₂ ‖ a Q₁ + b Q₂) ≤ a D(P₁ ‖ Q₁) + b D(P₂ ‖ Q₂)`. Proof with a coin `c` of probabilities
+`a` and `b` that chooses between the two pairs of laws: the divergence of the two laws of `(x, c)`
+is the right side, and forgetting `c` does not increase it. -/
+theorem klDiv_add_smul_le (P₁ P₂ Q₁ Q₂ : Measure α) [IsProbabilityMeasure P₁]
+    [IsProbabilityMeasure P₂] [IsProbabilityMeasure Q₁] [IsProbabilityMeasure Q₂] {a b : ℝ≥0∞}
+    (hab : a + b = 1) :
+    klDiv (a • P₁ + b • P₂) (a • Q₁ + b • Q₂) ≤ a * klDiv P₁ Q₁ + b * klDiv P₂ Q₂ := by
+  rcases eq_or_ne a 0 with rfl | ha
+  · rw [zero_add] at hab
+    simp [hab]
+  rcases eq_or_ne b 0 with rfl | hb
+  · rw [add_zero] at hab
+    simp [hab]
+  by_cases h1 : P₁ ≪ Q₁
+  swap
+  · rw [klDiv_of_not_ac h1, ENNReal.mul_top ha, top_add]
+    exact le_top
+  by_cases h2 : P₂ ≪ Q₂
+  swap
+  · rw [klDiv_of_not_ac h2, ENNReal.mul_top hb, add_top]
+    exact le_top
+  -- the pair `(x, c)`, with `c` the coin
+  set i : Bool → α → α × Bool := fun c x ↦ (x, c) with hi
+  have him : ∀ c, Measurable (i c) := fun c ↦ measurable_id.prodMk measurable_const
+  have hprob : ∀ (R₁ R₂ : Measure α) [IsProbabilityMeasure R₁] [IsProbabilityMeasure R₂],
+      IsProbabilityMeasure (a • R₁.map (i true) + b • R₂.map (i false)) := fun R₁ R₂ _ _ ↦ ⟨by
+    rw [add_apply, smul_apply, smul_apply, Measure.map_apply (him _) MeasurableSet.univ,
+      Measure.map_apply (him _) MeasurableSet.univ]
+    simp [hab]⟩
+  have hforget : ∀ R₁ R₂ : Measure α,
+      (a • R₁.map (i true) + b • R₂.map (i false)).map Prod.fst = a • R₁ + b • R₂ :=
+    fun R₁ R₂ ↦ by
+      have h3 : ∀ (R : Measure α) (c : Bool), (R.map (i c)).map Prod.fst = R := fun R c ↦ by
+        rw [Measure.map_map measurable_fst (him c)]
+        exact Measure.map_id
+      rw [map_add_smul _ _ _ _ measurable_fst, h3, h3]
+  have hPp := hprob P₁ P₂
+  have hQp := hprob Q₁ Q₂
+  rw [← hforget P₁ P₂, ← hforget Q₁ Q₂]
+  refine (klDiv_map_le _ _ measurable_fst).trans_eq ?_
+  set P := a • P₁.map (i true) + b • P₂.map (i false) with hP
+  set Q := a • Q₁.map (i true) + b • Q₂.map (i false) with hQ
+  -- the density of the law of the pair
+  set f : α × Bool → ℝ≥0∞ := fun z ↦
+    if z.2 = true then P₁.rnDeriv Q₁ z.1 else P₂.rnDeriv Q₂ z.1 with hf
+  have hfm : Measurable f :=
+    Measurable.ite (measurable_snd (measurableSet_singleton true))
+      ((Measure.measurable_rnDeriv _ _).comp measurable_fst)
+      ((Measure.measurable_rnDeriv _ _).comp measurable_fst)
+  have hft : f ∘ i true = P₁.rnDeriv Q₁ := by funext z; simp [hf, hi]
+  have hff : f ∘ i false = P₂.rnDeriv Q₂ := by funext z; simp [hf, hi]
+  have hPf : P = Q.withDensity f := by
+    rw [hQ, withDensity_add_measure, withDensity_smul_measure, withDensity_smul_measure,
+      map_withDensity_comp _ (him _) hfm, map_withDensity_comp _ (him _) hfm, hft, hff,
+      Measure.withDensity_rnDeriv_eq _ _ h1, Measure.withDensity_rnDeriv_eq _ _ h2]
+  have hac : P ≪ Q := hPf ▸ withDensity_absolutelyContinuous _ _
+  have hrn : P.rnDeriv Q =ᵐ[Q] f := by
+    conv_lhs => rw [hPf]
+    exact Measure.rnDeriv_withDensity _ hfm
+  have hkm : Measurable fun z ↦ ENNReal.ofReal (klFun (f z).toReal) := by fun_prop
+  have h3 : ∫⁻ z, ENNReal.ofReal (klFun (P.rnDeriv Q z).toReal) ∂Q =
+      ∫⁻ z, ENNReal.ofReal (klFun (f z).toReal) ∂Q :=
+    lintegral_congr_ae (hrn.mono fun z hz ↦ by simp only [hz])
+  rw [klDiv_eq_lintegral_klFun_of_ac hac, h3, hQ, lintegral_add_measure, lintegral_smul_measure,
+    lintegral_smul_measure, lintegral_map hkm (him _), lintegral_map hkm (him _),
+    klDiv_eq_lintegral_klFun_of_ac h1, klDiv_eq_lintegral_klFun_of_ac h2, ← hft, ← hff]
+  rfl
+
+/-- **The rate of a mixture of two systems.** For two joint laws `P₁`, `P₂` with the same first
+marginal and weights `a + b = 1`, `I(a P₁ + b P₂) ≤ a I(P₁) + b I(P₂)`: the products of the
+marginals mix in the same way, and the divergence is jointly convex. -/
+theorem mutualInfoMeasure_add_smul_le {P₁ P₂ : Measure (α × β)} [IsProbabilityMeasure P₁]
+    [IsProbabilityMeasure P₂] (hfst : P₁.fst = P₂.fst) {a b : ℝ≥0∞} (hab : a + b = 1) :
+    mutualInfoMeasure (a • P₁ + b • P₂) ≤ a * mutualInfoMeasure P₁ + b * mutualInfoMeasure P₂ := by
+  have h1 : (a • P₁ + b • P₂).fst = P₁.fst := by
+    rw [Measure.fst, map_add_smul _ _ _ _ measurable_fst, ← Measure.fst, ← Measure.fst, ← hfst,
+      ← add_smul, hab, one_smul]
+  have h2 : (a • P₁ + b • P₂).snd = a • P₁.snd + b • P₂.snd :=
+    map_add_smul _ _ _ _ measurable_snd
+  have hf1 : IsFiniteMeasure (a • P₁.snd) :=
+    Measure.smul_finite _ (ne_top_of_le_ne_top ENNReal.one_ne_top (hab ▸ le_self_add))
+  have hf2 : IsFiniteMeasure (b • P₂.snd) :=
+    Measure.smul_finite _ (ne_top_of_le_ne_top ENNReal.one_ne_top (hab ▸ le_add_self))
+  have h3 : P₁.fst.prod (a • P₁.snd + b • P₂.snd) =
+      a • P₁.fst.prod P₁.snd + b • P₂.fst.prod P₂.snd := by
+    rw [Measure.prod_add, Measure.prod_smul_right, Measure.prod_smul_right, ← hfst]
+  rw [mutualInfoMeasure, h1, h2, h3]
+  exact klDiv_add_smul_le _ _ _ _ hab
+
+end Mixture
 
 /-- **The inequality of Donsker and Varadhan.** For probability measures `P` and `M` of finite
 divergence, `∫ F dP ≤ D(P ‖ M) + log ∫ e^F dM`. -/

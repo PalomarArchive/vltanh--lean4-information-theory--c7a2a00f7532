@@ -516,7 +516,7 @@ theorem IsIndecomposable.exists_independentBlocks_ge {ch : FiniteStateChannel Q 
     rw [hm1] at this
     simp at this
   -- a length `N` for which the initial state of the channel has little effect
-  obtain ⟨N₀, hN₀⟩ := hch.exists_abs_mutualInfo_sub_le K hδ
+  obtain ⟨N₀, hN₀⟩ := hch.exists_abs_mutualInfo_sub_le hδ
   obtain ⟨N, hNR, hN⟩ := (hR.and_eventually (eventually_ge_atTop (max N₀ 1))).exists
   have hN1 : 0 < N := lt_of_lt_of_le one_pos ((le_max_right _ _).trans hN)
   have hNr : (0 : ℝ) < N := by exact_mod_cast hN1
@@ -534,7 +534,7 @@ theorem IsIndecomposable.exists_independentBlocks_ge {ch : FiniteStateChannel Q 
   have hone : ∀ ρ' : Q → ℝ, (∀ α, 0 ≤ ρ' α) ∧ ∑ α, ρ' α = 1 →
       N * (R - δ) ≤ mutualInfo fun xy : (Fin N → X) × (Fin N → Y) ↦
         m (List.ofFn xy.1) * ∑ α, ρ' α * ch.blockProb α xy.1 xy.2 := fun ρ' hρ' ↦ by
-    have h := hN₀ N ((le_max_left _ _).trans hN) _ _ (hprod ρ hρ) (hprod ρ' hρ') fun s ↦ by
+    have h := hN₀ N ((le_max_left _ _).trans hN) K _ _ (hprod ρ hρ) (hprod ρ' hρ') fun s ↦ by
       simp [← mul_sum, hρ.2, hρ'.2]
     rw [← hpair, abs_le] at *
     nlinarith [h.1, h.2]

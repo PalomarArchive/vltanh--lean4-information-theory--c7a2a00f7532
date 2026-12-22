@@ -36,10 +36,10 @@ and a received signal is decoded as the only message whose information density w
 threshold (Shannon 1948, 1957). This gives codes of `exp (RT)` codewords in `A n` with maximal error
 probability tending to `0`. Feinstein's lemma (Feinstein 1954), which chooses the codewords one
 after the other, is `InformationTheory.exists_codewords_of_testSet`. Memoryless channels with an
-additive cost on the codewords (Shannon 1948; Gallager 1968, Chapter 7) and channels adding a
-stationary Gaussian noise with a spectral density, under the power `∑ᵢ xᵢ² ≤ n P`, are information
-stable at their capacity. For memoryless channels the codes are obtained from those of a discrete
-channel, by the division of the samples into cells (Shannon 1948).
+additive cost on the codewords (Shannon 1948; Gallager 1968) and channels adding a stationary
+Gaussian noise with a spectral density, under the power `∑ᵢ xᵢ² ≤ n P`, are information stable at
+their capacity. For memoryless channels the codes are obtained from those of a discrete channel, by
+the division of the samples into cells (Shannon 1948).
 
 The minimum distance decoder chooses the codeword nearest to the received signal in Euclidean
 distance; for white Gaussian noise it chooses the most probable codeword a posteriori, the
@@ -458,9 +458,10 @@ theorem sum_sq_lt_iff_prod_gaussianPDFReal_lt {N : ℝ} (hN : 0 < N) (y c c' : F
   rw [h, h, mul_lt_mul_iff_right₀ hK, exp_lt_exp, neg_mul, neg_mul, neg_lt_neg_iff,
     mul_lt_mul_iff_right₀ (by positivity)]
 
-/-- **The strong converse for white Gaussian noise**, a theorem of Shannon (1959): at a rate `R`
-above `W log ((P + N) / N)` the frequency of errors tends to `1`, uniformly over the codes of
-`⌊2WT⌋` samples with at least `exp (RT)` codewords, each of mean squared sample at most `P`.
+/-- **The strong converse for white Gaussian noise** (Shannon, *Probability of error for optimal
+codes in a Gaussian channel*, 1959, Section X): at a rate `R` above `W log ((P + N) / N)` the
+frequency of errors tends to `1`, uniformly over the codes of `⌊2WT⌋` samples with at least
+`exp (RT)` codewords, each of mean squared sample at most `P`.
 
 Shannon bounds the error probability by the solid angles of the decoding sets, compared with
 circular cones. The proof here is by comparison of likelihoods. The probabilities of correct

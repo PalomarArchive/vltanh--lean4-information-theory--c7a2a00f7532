@@ -75,12 +75,6 @@ theorem measurable_sincSeries_prod (ha : ∀ n, Measurable (a n)) :
       ((continuous_sincPulse (W := W) n).measurable.comp
         measurable_snd)).stronglyMeasurable).measurable
 
-theorem measurable_sincSeries_apply (ha : ∀ n, Measurable (a n)) (t : ℝ) :
-    Measurable fun ω ↦ sincSeries W (fun n ↦ a n ω) t :=
-  (StronglyMeasurable.limUnder fun M : ℕ ↦ (Finset.measurable_fun_sum
-    (Finset.Icc (-(M : ℤ)) M) fun n _ ↦
-      (ha n).mul_const (sincPulse W n t)).stronglyMeasurable).measurable
-
 theorem measurable_windowSum_prod (ha : ∀ n, Measurable (a n)) (K : Finset ℤ) :
     Measurable fun p : Ω × ℝ ↦ windowSum W a K p.1 p.2 :=
   Finset.measurable_fun_sum K fun n _ ↦ ((ha n).comp measurable_fst).mul
@@ -110,20 +104,13 @@ section Gaussian
 
 variable [MeasurableSpace Ω] {P : Measure Ω} [IsProbabilityMeasure P] {a : ℤ → Ω → ℝ} {Q : ℝ}
 
-omit [IsProbabilityMeasure P] in
-theorem memLp_of_hasLaw_gaussian (ha : ∀ n, Measurable (a n))
-    (hlaw : ∀ n, HasLaw (a n) (gaussianReal 0 Q.toNNReal) P) (n : ℤ) : MemLp (a n) 2 P := by
-  have h : MemLp (fun x : ℝ ↦ x) 2 (P.map (a n)) := by
-    rw [(hlaw n).map_eq]; exact memLp_id_gaussianReal' 2 (by simp)
-  exact (memLp_map_measure_iff (by fun_prop) (ha n).aemeasurable).1 h
-
 /-- The coefficients are orthogonal, of mean square `Q`: `E (∑ⱼ βⱼ aⱼ)² = Q ∑ⱼ βⱼ²`. -/
 theorem integral_sum_mul_sq_gaussian (hQ : 0 ≤ Q) (ha : ∀ n, Measurable (a n))
     (hind : iIndepFun a P) (hlaw : ∀ n, HasLaw (a n) (gaussianReal 0 Q.toNNReal) P)
     (J : Finset ℤ) (β : ℤ → ℝ) :
     Integrable (fun ω ↦ (∑ j ∈ J, β j * a j ω) ^ 2) P ∧
       ∫ ω, (∑ j ∈ J, β j * a j ω) ^ 2 ∂P = Q * ∑ j ∈ J, β j ^ 2 := by
-  have hL := memLp_of_hasLaw_gaussian ha hlaw
+  have hL := memLp_of_hasLaw_gaussian hlaw
   have hmean : ∀ n, ∫ ω, a n ω ∂P = 0 := fun n ↦ by
     have h := integral_map (μ := P) (ha n).aemeasurable (f := fun x : ℝ ↦ x) (by fun_prop)
     rw [(hlaw n).map_eq, integral_id_gaussianReal] at h
@@ -156,7 +143,7 @@ private theorem integral_sub_sum_sq (hQ : 0 ≤ Q) (ha : ∀ n, Measurable (a n)
     (hFa : ∀ k, ∫ ω, F ω * a k ω ∂P = Q * c k) :
     Integrable (fun ω ↦ (F ω - ∑ k ∈ K, a k ω * c k) ^ 2) P ∧
       ∫ ω, (F ω - ∑ k ∈ K, a k ω * c k) ^ 2 ∂P = Q * (1 - ∑ k ∈ K, c k ^ 2) := by
-  have hL := memLp_of_hasLaw_gaussian ha hlaw
+  have hL := memLp_of_hasLaw_gaussian hlaw
   have hSL : MemLp (fun ω ↦ ∑ k ∈ K, a k ω * c k) 2 P :=
     memLp_finsetSum _ fun k _ ↦ (hL k).mul_const _
   have hS2 : ∫ ω, (∑ k ∈ K, a k ω * c k) ^ 2 ∂P = Q * ∑ k ∈ K, c k ^ 2 := by

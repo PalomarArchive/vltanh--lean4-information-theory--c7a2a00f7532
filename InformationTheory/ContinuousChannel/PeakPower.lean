@@ -21,9 +21,6 @@ to `1` at every time (the filter has unit gain at frequency `0`). So a sequence 
 by `√S` gives, after the filter, a function bounded by `√S` at all times. The mean over the band of
 the logarithm of the squared gain is `(1/W) ∫₀^W log ((W - f) / W)² df = -2`.
 
-Independent samples with a common density `f` have the product densities and the entropy `H(f)`
-per sample.
-
 In white Gaussian noise the capacity under a peak power limitation depends only on the ratio of the
 peak power to the noise power: multiplying the signals and the noise by `√r` multiplies both powers
 by `r` and is a bijection of the signals sent and received.
@@ -38,12 +35,10 @@ by `r` and is a bijection of the signals sent and received.
 * `InformationTheory.peakConstraint_subset_powerConstraint`
 * `InformationTheory.diffEntropy_le_of_sq_le`, `InformationTheory.diffEntropy_uniform_cube`
 * `InformationTheory.bandLimitedOfSpectrum_const`,
-  `InformationTheory.bandLimitedOfSpectrum_triangle`:
-  the pulse and its response.
+  `InformationTheory.bandLimitedOfSpectrum_triangle`: the pulse and its response.
 * `InformationTheory.hasSum_half_sinc_sq`, `InformationTheory.abs_tsum_triangle_pulse_le`: the
   peak limitation of the output.
 * `InformationTheory.integral_log_triangleGain_sq`
-* `InformationTheory.hasBlockDensities_of_iIndepFun`, `InformationTheory.hasDiffEntropyRate_prod`
 * `InformationTheory.channelCapacity_peakConstraint_mul`,
   `InformationTheory.channelCapacity_peakConstraint_eq_of_div_eq`: the dependence on the ratio of
   the powers.
@@ -297,35 +292,6 @@ theorem integral_log_triangleGain_sq (hW : 0 < W) :
   rw [intervalIntegral.integral_const_mul,
     intervalIntegral.integral_comp_sub_div (fun x ↦ log x) hW.ne', div_self hW.ne', integral_log]
   simp
-
-section Independent
-
-variable {Ω : Type*} [MeasurableSpace Ω] {prob : Measure Ω} [IsProbabilityMeasure prob]
-
-/-- Independent samples with the common density `f` have the product densities. -/
-theorem hasBlockDensities_of_iIndepFun {X : ℤ → Ω → ℝ} {f : ℝ → ℝ} (hf : ∀ x, 0 ≤ f x)
-    (hfm : AEMeasurable f) (hX : ∀ k, Measurable (X k)) (hind : iIndepFun X prob)
-    (hlaw : ∀ k, HasLaw (X k) (volume.withDensity fun x ↦ ENNReal.ofReal (f x)) prob) :
-    HasBlockDensities X prob fun _ x ↦ ∏ i, f (x i) :=
-  hasBlockDensities_of_iIndepFun_withDensity hf hfm hX hind fun k ↦ (hlaw k).map_eq
-
-/-- The product of `n` copies of a density `f` of finite entropy has the entropy `n H(f)`. -/
-theorem diffEntropy_prod (n : ℕ) {f : ℝ → ℝ} (hf : IsProbDensity f)
-    (hint : Integrable fun x ↦ negMulLog (f x)) :
-    diffEntropy (fun x : Fin n → ℝ ↦ ∏ i, f (x i)) = n * diffEntropy f :=
-  diffEntropy_fintype_prod n hf.2.1 hf.2.2 hint
-
-/-- Independent samples with a common density `f` of finite entropy have the entropy `H(f)` per
-sample. -/
-theorem hasDiffEntropyRate_prod {f : ℝ → ℝ} (hf : IsProbDensity f)
-    (hint : Integrable fun x ↦ negMulLog (f x)) :
-    HasDiffEntropyRate (fun _ x ↦ ∏ i, f (x i)) (diffEntropy f) := by
-  refine tendsto_const_nhds.congr' ?_
-  filter_upwards [eventually_gt_atTop 0] with n hn
-  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
-  rw [diffEntropy_prod n hf hint, mul_div_cancel_left₀ _ hn']
-
-end Independent
 
 section Scaling
 

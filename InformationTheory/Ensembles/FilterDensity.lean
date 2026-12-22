@@ -3,6 +3,7 @@ module
 public import InformationTheory.EntropyPower.SecondMoment
 public import InformationTheory.Ensembles.Filter
 public import Mathlib.Algebra.Polynomial.Roots
+public import Mathlib.Analysis.Matrix.PosDef
 public import Mathlib.LinearAlgebra.Matrix.ToLinearEquiv
 public import Mathlib.Probability.Independence.InfinitePi
 public import Mathlib.Probability.Independence.Integration
@@ -16,17 +17,23 @@ entropy (`exists_hasBlockDensities_of_isFilterOutput`): `m` successive samples o
 by the matrix of `m` successive samples of `X`, plus a variable that depends on the other samples of
 `X` and is independent of these.
 
-The matrices are invertible when the frequency response is a nonnegative function that is not zero
-almost everywhere (`det_toeplitz_impulseResponse_ne_zero`): their quadratic form is
-`∫ R(ν) |∑ᵢ vᵢ e^{2πiiν}|² dν`, and a trigonometric polynomial has finitely many zeros.
+The matrices are invertible when the frequency response `R` is a nonnegative function that is not
+zero almost everywhere (`det_toeplitz_impulseResponse_ne_zero`): their real parts are the covariance
+matrices of the spectral density `R` (`spectralToeplitz`), whose quadratic form is
+`∫ R(ν) |∑ₖ xₖ e^{2πikν}|² dν`, and a trigonometric polynomial has finitely many zeros.
 
 For white noise every square integrable frequency response has an output
 (`exists_isFilterOutput_whiteNoise`).
 
+## Main definitions
+
+* `InformationTheory.spectralCovariance`, `InformationTheory.spectralToeplitz`
+
 ## Main statements
 
 * `InformationTheory.exists_hasBlockDensities_of_isFilterOutput`
-* `InformationTheory.det_toeplitz_impulseResponse_ne_zero`
+* `InformationTheory.posDef_spectralToeplitz`,
+  `InformationTheory.det_toeplitz_impulseResponse_ne_zero`
 * `InformationTheory.exists_isFilterOutput_whiteNoise`,
   `InformationTheory.exists_hasSymbol_whiteNoise`
 -/
@@ -299,124 +306,135 @@ theorem eq_zero_of_infinite_zeros {m : ℕ} {v : Fin m → ℝ} {S : Set ℝ} (h
   rw [Finset.sum_eq_single i (fun j _ hj ↦ ite_eq_right fun h ↦ hj (Fin.ext h)) (by simp)] at h1
   simpa using h1
 
-private theorem norm_exp_int_mul (d : ℤ) (ν : ℝ) :
-    ‖Complex.exp (2 * π * Complex.I * (d : ℂ) * ν)‖ = 1 := by
-  rw [show 2 * π * Complex.I * (d : ℂ) * ν = ((2 * π * d * ν : ℝ) : ℂ) * Complex.I by
-      push_cast; ring,
-    Complex.norm_exp_ofReal_mul_I]
+/-- The covariance `∫_{-1/2}^{1/2} S(ν) cos 2πkν dν` at lag `k` of a stationary sequence with
+spectral density `S`. -/
+noncomputable def spectralCovariance (S : ℝ → ℝ) (k : ℤ) : ℝ :=
+  ∫ ν in (-1 / 2 : ℝ)..(1 / 2), S ν * cos (2 * π * k * ν)
 
-/-- The quadratic form of the matrices of an impulse response of nonnegative frequency response `r`
-is `∫ r(ν) |∑ᵢ vᵢ e^{2πiiν}|² dν`; so the matrices are invertible when `r` is not zero almost
-everywhere. -/
+/-- The covariance matrix `(R(i - j))ᵢⱼ` of `n` successive samples of a stationary sequence with
+spectral density `S`. -/
+noncomputable def spectralToeplitz (S : ℝ → ℝ) (n : ℕ) : Matrix (Fin n) (Fin n) ℝ :=
+  fun i j ↦ spectralCovariance S ((i : ℤ) - j)
+
+/-- For an integrable nonnegative spectral density `S` that is not zero almost everywhere, the
+covariance matrices are positive definite: their quadratic form is
+`∫ S(ν) |∑ₖ xₖ e^{2πikν}|² dν`, and a trigonometric polynomial has finitely many zeros. -/
+theorem posDef_spectralToeplitz_of_not_ae_eq_zero {S : ℝ → ℝ} (hS₀ : ∀ ν, 0 ≤ S ν)
+    (hS : IntervalIntegrable S volume (-1 / 2) (1 / 2))
+    (hS₁ : ¬ ∀ᵐ ν ∂(volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))), S ν = 0) (n : ℕ) :
+    (spectralToeplitz S n).PosDef := by
+  have hint : ∀ k : ℤ, IntervalIntegrable (fun ν ↦ S ν * cos (2 * π * k * ν)) volume
+      (-1 / 2) (1 / 2) := fun k ↦ hS.mul_continuousOn (by fun_prop : Continuous _).continuousOn
+  rw [Matrix.posDef_iff_dotProduct_mulVec]
+  refine ⟨Matrix.IsHermitian.ext fun i j ↦ ?_, fun x hx ↦ ?_⟩
+  · rw [star_trivial]
+    simp only [spectralToeplitz, spectralCovariance]
+    refine intervalIntegral.integral_congr fun ν _ ↦ ?_
+    rw [← cos_neg]
+    congr 2
+    push_cast
+    ring
+  set A : ℝ → ℝ := fun ν ↦ ∑ k : Fin n, x k * cos (2 * π * k * ν)
+  set B : ℝ → ℝ := fun ν ↦ ∑ k : Fin n, x k * sin (2 * π * k * ν)
+  have hQ : ∀ ν, ∑ i : Fin n, ∑ j : Fin n, x i * x j * (S ν * cos (2 * π * ((i : ℤ) - j : ℤ) * ν)) =
+      S ν * (A ν ^ 2 + B ν ^ 2) := fun ν ↦ by
+    have h1 : A ν ^ 2 + B ν ^ 2 = ∑ i : Fin n, ∑ j : Fin n,
+        x i * x j * cos (2 * π * ((i : ℤ) - j : ℤ) * ν) := by
+      simp only [A, B, sq, Finset.sum_mul_sum, ← Finset.sum_add_distrib]
+      refine Finset.sum_congr rfl fun i _ ↦ Finset.sum_congr rfl fun j _ ↦ ?_
+      push_cast
+      rw [show 2 * π * ((i : ℝ) - j) * ν = 2 * π * i * ν - 2 * π * j * ν by ring, cos_sub]
+      ring
+    rw [h1, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun i _ ↦ ?_
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun j _ ↦ ?_
+    ring
+  have hdot : dotProduct (star x) ((spectralToeplitz S n).mulVec x) =
+      ∫ ν in (-1 / 2 : ℝ)..(1 / 2), S ν * (A ν ^ 2 + B ν ^ 2) := by
+    have hij : ∀ i j : Fin n, IntervalIntegrable (fun ν ↦ x i * x j *
+        (S ν * cos (2 * π * ((i : ℤ) - j : ℤ) * ν))) volume (-1 / 2) (1 / 2) :=
+      fun i j ↦ (hint _).const_mul _
+    have hi : ∀ i : Fin n, IntervalIntegrable (fun ν ↦ ∑ j : Fin n, x i * x j *
+        (S ν * cos (2 * π * ((i : ℤ) - j : ℤ) * ν))) volume (-1 / 2) (1 / 2) := fun i ↦ by
+      have h := IntervalIntegrable.sum (Finset.univ : Finset (Fin n))
+        (f := fun j ν ↦ x i * x j * (S ν * cos (2 * π * ((i : ℤ) - j : ℤ) * ν)))
+        fun j _ ↦ hij i j
+      rwa [Finset.sum_fn] at h
+    simp_rw [← hQ]
+    rw [intervalIntegral.integral_finsetSum fun i _ ↦ hi i]
+    simp only [star_trivial, dotProduct, Matrix.mulVec, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun i _ ↦ ?_
+    rw [intervalIntegral.integral_finsetSum fun j _ ↦ hij i j]
+    refine Finset.sum_congr rfl fun j _ ↦ ?_
+    rw [intervalIntegral.integral_const_mul, spectralToeplitz, spectralCovariance]
+    ring
+  rw [hdot]
+  have hf0 : ∀ ν, 0 ≤ S ν * (A ν ^ 2 + B ν ^ 2) := fun ν ↦
+    mul_nonneg (hS₀ ν) (by positivity)
+  have hfi : IntervalIntegrable (fun ν ↦ S ν * (A ν ^ 2 + B ν ^ 2)) volume (-1 / 2) (1 / 2) :=
+    hS.mul_continuousOn (by fun_prop : Continuous fun ν ↦ A ν ^ 2 + B ν ^ 2).continuousOn
+  rw [intervalIntegral.integral_of_le (by norm_num)]
+  refine lt_of_le_of_ne (integral_nonneg hf0) fun h0 ↦ ?_
+  have h1 := (integral_eq_zero_iff_of_nonneg hf0
+    ((intervalIntegrable_iff_integrableOn_Ioc_of_le (by norm_num)).1 hfi)).1 h0.symm
+  -- the trigonometric polynomial vanishes where `S` does not
+  set Z : Set ℝ := {ν ∈ Set.Ioc (-1 / 2 : ℝ) (1 / 2) | A ν = 0 ∧ B ν = 0}
+  have hZ : Z.Infinite := fun hfin ↦ hS₁ <| by
+    filter_upwards [h1, ae_restrict_mem measurableSet_Ioc,
+      ae_restrict_of_ae (measure_eq_zero_iff_ae_notMem.1 (hfin.measure_zero volume))]
+      with ν a1 a2 a3
+    refine (mul_eq_zero.1 a1).resolve_right fun a4 ↦ a3 ⟨a2, ?_⟩
+    constructor <;> nlinarith [sq_nonneg (A ν), sq_nonneg (B ν)]
+  refine hx (eq_zero_of_infinite_zeros hZ (fun ν hν ↦ hν.1) fun ν hν ↦ ?_)
+  have he : ∀ k : Fin n, Complex.exp (2 * π * Complex.I * ((k : ℕ) : ℂ) * ν) =
+      (cos (2 * π * k * ν) : ℂ) + (sin (2 * π * k * ν) : ℂ) * Complex.I := fun k ↦ by
+    rw [show 2 * π * Complex.I * ((k : ℕ) : ℂ) * ν = ((2 * π * k * ν : ℝ) : ℂ) * Complex.I by
+      push_cast; ring, Complex.exp_mul_I, ← Complex.ofReal_cos, ← Complex.ofReal_sin]
+  have hA : ((A ν : ℝ) : ℂ) = 0 := by rw [hν.2.1, Complex.ofReal_zero]
+  have hB : ((B ν : ℝ) : ℂ) = 0 := by rw [hν.2.2, Complex.ofReal_zero]
+  simp only [A, B, Complex.ofReal_sum, Complex.ofReal_mul] at hA hB
+  simp_rw [he, mul_add, Finset.sum_add_distrib, ← mul_assoc, ← Finset.sum_mul]
+  rw [hA, hB, zero_mul, add_zero]
+
+/-- For an integrable spectral density, nonnegative and positive almost everywhere, the
+covariance matrices are positive definite. -/
+theorem posDef_spectralToeplitz {S : ℝ → ℝ} (hS₀ : ∀ ν, 0 ≤ S ν)
+    (hSpos : ∀ᵐ ν ∂(volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))), 0 < S ν)
+    (hS : IntervalIntegrable S volume (-1 / 2) (1 / 2)) (n : ℕ) :
+    (spectralToeplitz S n).PosDef := by
+  refine posDef_spectralToeplitz_of_not_ae_eq_zero hS₀ hS (fun h ↦ ?_) n
+  have h1 : ∀ᵐ _ν ∂(volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))), False := by
+    filter_upwards [h, hSpos] with ν a b using b.ne' a
+  rw [ae_iff] at h1
+  norm_num at h1
+
+/-- The matrices of the impulse response of a nonnegative frequency response `r` that is not zero
+almost everywhere are invertible: their real parts are the covariance matrices of the spectral
+density `r`. -/
 theorem det_toeplitz_impulseResponse_ne_zero {r : ℝ → ℝ} (hr0 : ∀ ν, 0 ≤ r ν)
     (hr : IntegrableOn r (Set.Ioc (-1 / 2 : ℝ) (1 / 2)))
     (hr1 : ¬ ∀ᵐ ν ∂(volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))), r ν = 0) (m : ℕ) :
     (Matrix.of fun i j : Fin m ↦ (impulseResponse (fun ν ↦ (r ν : ℂ))
       (((i : ℕ) : ℤ) - ((j : ℕ) : ℤ))).re).det ≠ 0 := by
-  intro hdet
-  obtain ⟨v, hv0, hv⟩ := Matrix.exists_mulVec_eq_zero_iff.2 hdet
-  set vol₀ := volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2)) with hvol
-  set U : ℝ → ℂ := fun ν ↦
-    ∑ i : Fin m, (v i : ℂ) * Complex.exp (2 * π * Complex.I * ((i : ℕ) : ℂ) * ν) with hU
-  have hUc : Continuous U := by fun_prop
-  -- the entries of the matrix as integrals
-  have hentry : ∀ i j : Fin m, (impulseResponse (fun ν ↦ (r ν : ℂ))
-      (((i : ℕ) : ℤ) - ((j : ℕ) : ℤ))).re = ∫ ν, r ν *
-        (Complex.exp
-          (2 * π * Complex.I * ((((i : ℕ) : ℤ) - ((j : ℕ) : ℤ) : ℤ) : ℂ) * ν)).re ∂vol₀ := by
-    intro i j
-    have hi : Integrable (fun ν ↦ (r ν : ℂ) *
-        Complex.exp (2 * π * Complex.I * ((((i : ℕ) : ℤ) - ((j : ℕ) : ℤ) : ℤ) : ℂ) * ν)) vol₀ := by
-      refine (Integrable.ofReal hr).mul_bdd (c := 1)
-        (by fun_prop : Continuous _).aestronglyMeasurable (ae_of_all _ fun ν ↦ ?_)
-      exact (norm_exp_int_mul _ ν).le
-    rw [impulseResponse, intervalIntegral.integral_of_le (by norm_num)]
-    have h1 := integral_re (𝕜 := ℂ) hi
-    simp only [RCLike.re_eq_complex_re, Complex.re_ofReal_mul] at h1
-    exact h1.symm
-  have hint : ∀ i j : Fin m, Integrable (fun ν ↦ v i * v j * (r ν *
-      (Complex.exp
-        (2 * π * Complex.I * ((((i : ℕ) : ℤ) - ((j : ℕ) : ℤ) : ℤ) : ℂ) * ν)).re)) vol₀ := by
-    intro i j
-    refine Integrable.const_mul (Integrable.mul_bdd (c := 1) hr
-      (Complex.continuous_re.comp (by fun_prop)).aestronglyMeasurable (ae_of_all _ fun ν ↦ ?_)) _
-    exact (Complex.abs_re_le_norm _).trans (norm_exp_int_mul _ ν).le
-  -- the quadratic form
-  have hnorm : ∀ ν : ℝ, ‖U ν‖ ^ 2 = ∑ i : Fin m, ∑ j : Fin m, v i * v j *
-      (Complex.exp (2 * π * Complex.I * ((((i : ℕ) : ℤ) - ((j : ℕ) : ℤ) : ℤ) : ℂ) * ν)).re := by
-    intro ν
-    have h1 : ((‖U ν‖ ^ 2 : ℝ) : ℂ) = U ν * (starRingEnd ℂ) (U ν) := by
-      rw [Complex.mul_conj, Complex.normSq_eq_norm_sq]
-    have h2 : U ν * (starRingEnd ℂ) (U ν) = ∑ i : Fin m, ∑ j : Fin m, ((v i * v j : ℝ) : ℂ) *
-        Complex.exp (2 * π * Complex.I * ((((i : ℕ) : ℤ) - ((j : ℕ) : ℤ) : ℤ) : ℂ) * ν) := by
-      simp only [hU]
-      rw [map_sum, Finset.sum_mul_sum]
-      refine Finset.sum_congr rfl fun i _ ↦ Finset.sum_congr rfl fun j _ ↦ ?_
-      rw [map_mul, Complex.conj_ofReal, ← Complex.exp_conj]
-      have h3 : 2 * π * Complex.I * ((((i : ℕ) : ℤ) - ((j : ℕ) : ℤ) : ℤ) : ℂ) * ν =
-          2 * π * Complex.I * ((i : ℕ) : ℂ) * ν +
-            (starRingEnd ℂ) (2 * π * Complex.I * ((j : ℕ) : ℂ) * ν) := by
-        simp only [map_mul, Complex.conj_ofReal, Complex.conj_I, map_ofNat, map_natCast]
-        push_cast
-        ring
-      rw [h3, Complex.exp_add]
-      push_cast
-      ring
-    have h3 := congrArg Complex.re (h1.trans h2)
-    rw [Complex.ofReal_re] at h3
-    rw [h3, Complex.re_sum]
-    refine Finset.sum_congr rfl fun i _ ↦ ?_
-    rw [Complex.re_sum]
-    exact Finset.sum_congr rfl fun j _ ↦ Complex.re_ofReal_mul _ _
-  have hform : ∫ ν, r ν * ‖U ν‖ ^ 2 ∂vol₀ = 0 := by
-    have h1 : ∀ ν, r ν * ‖U ν‖ ^ 2 = ∑ i : Fin m, ∑ j : Fin m, v i * v j * (r ν *
-        (Complex.exp (2 * π * Complex.I * ((((i : ℕ) : ℤ) - ((j : ℕ) : ℤ) : ℤ) : ℂ) * ν)).re) :=
-      fun ν ↦ by
-        rw [hnorm, Finset.mul_sum]
-        refine Finset.sum_congr rfl fun i _ ↦ ?_
-        rw [Finset.mul_sum]
-        exact Finset.sum_congr rfl fun j _ ↦ by ring
-    simp_rw [h1]
-    rw [integral_finsetSum _ fun i _ ↦ integrable_finsetSum _ fun j _ ↦ hint i j]
-    refine Finset.sum_eq_zero fun i _ ↦ ?_
-    rw [integral_finsetSum _ fun j _ ↦ hint i j]
-    have h2 := congrFun hv i
-    simp only [Matrix.mulVec, dotProduct, Matrix.of_apply, Pi.zero_apply] at h2
-    calc _ = v i * ∑ j : Fin m, (impulseResponse (fun ν ↦ (r ν : ℂ))
-          (((i : ℕ) : ℤ) - ((j : ℕ) : ℤ))).re * v j := by
-          rw [Finset.mul_sum]
-          refine Finset.sum_congr rfl fun j _ ↦ ?_
-          rw [integral_const_mul, hentry]
-          ring
-      _ = 0 := by rw [h2, mul_zero]
-  -- the trigonometric polynomial vanishes where `r` does not
-  have hbound : ∃ K, ∀ ν, ‖U ν‖ ^ 2 ≤ K := by
-    refine ⟨(∑ i : Fin m, |v i|) ^ 2, fun ν ↦ ?_⟩
-    refine pow_le_pow_left₀ (norm_nonneg _) ((norm_sum_le _ _).trans (le_of_eq ?_)) 2
-    refine Finset.sum_congr rfl fun i _ ↦ ?_
-    rw [norm_mul, Complex.norm_real, show 2 * π * Complex.I * ((i : ℕ) : ℂ) * ν =
-      ((2 * π * (i : ℕ) * ν : ℝ) : ℂ) * Complex.I by push_cast; ring,
-      Complex.norm_exp_ofReal_mul_I, mul_one, Real.norm_eq_abs]
-  obtain ⟨K, hK⟩ := hbound
-  have hi : Integrable (fun ν ↦ r ν * ‖U ν‖ ^ 2) vol₀ := by
-    refine Integrable.mul_bdd (c := K) hr (hUc.norm.pow 2).aestronglyMeasurable
-      (ae_of_all _ fun ν ↦ ?_)
-    rw [Real.norm_eq_abs, abs_of_nonneg (by positivity)]
-    exact hK ν
-  have h0 :=
-    (integral_eq_zero_iff_of_nonneg (fun ν ↦ mul_nonneg (hr0 ν) (by positivity)) hi).1 hform
-  set S : Set ℝ := {ν ∈ Set.Ioc (-1 / 2 : ℝ) (1 / 2) | U ν = 0} with hS
-  have hSinf : S.Infinite := by
-    intro hfin
-    refine hr1 ?_
-    have h1 : ∀ᵐ ν ∂vol₀, ν ∉ S :=
-      ae_restrict_of_ae (measure_eq_zero_iff_ae_notMem.1 (hfin.measure_zero volume))
-    filter_upwards [h0, h1, ae_restrict_mem measurableSet_Ioc] with ν a1 a2 a3
-    have a4 : U ν ≠ 0 := fun h ↦ a2 ⟨a3, h⟩
-    rcases mul_eq_zero.1 a1 with a5 | a5
-    · exact a5
-    · exact absurd (norm_eq_zero.1 (pow_eq_zero_iff two_ne_zero |>.1 a5)) a4
-  exact hv0 (eq_zero_of_infinite_zeros hSinf (fun ν hν ↦ hν.1) fun ν hν ↦ hν.2)
+  have hr' : IntervalIntegrable r volume (-1 / 2) (1 / 2) :=
+    (intervalIntegrable_iff_integrableOn_Ioc_of_le (by norm_num)).2 hr
+  convert (posDef_spectralToeplitz_of_not_ae_eq_zero hr0 hr' hr1 m).det_pos.ne' using 2
+  ext i j
+  rw [Matrix.of_apply, impulseResponse, spectralToeplitz, spectralCovariance]
+  set d : ℤ := ((i : ℕ) : ℤ) - ((j : ℕ) : ℤ)
+  have he : ∀ ν : ℝ, 2 * π * Complex.I * (d : ℂ) * ν =
+      ((2 * π * d * ν : ℝ) : ℂ) * Complex.I := fun ν ↦ by push_cast; ring
+  have hc : IntervalIntegrable (fun ν : ℝ ↦ (r ν : ℂ) *
+      Complex.exp (2 * π * Complex.I * (d : ℂ) * ν)) volume (-1 / 2) (1 / 2) :=
+    IntervalIntegrable.mul_continuousOn (f := fun ν ↦ (r ν : ℂ))
+      ((intervalIntegrable_iff_integrableOn_Ioc_of_le (by norm_num)).2 (Integrable.ofReal hr))
+      (by fun_prop : Continuous _).continuousOn
+  have h1 := Complex.reCLM.intervalIntegral_comp_comm hc
+  simp only [Complex.reCLM_apply, Complex.re_ofReal_mul] at h1
+  rw [← h1]
+  refine intervalIntegral.integral_congr fun ν _ ↦ ?_
+  rw [he, Complex.exp_ofReal_mul_I_re]
 
 end Toeplitz
 

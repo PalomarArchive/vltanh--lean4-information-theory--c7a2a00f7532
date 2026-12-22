@@ -128,41 +128,14 @@ private theorem exists_trigPoly_uniform {E : UnitAddCircle → ℂ} (hE : Contin
 private theorem norm_exp_sub_exp_le {u u' φ φ' M : ℝ} (hu : u ≤ M) (hu' : u' ≤ M) :
     ‖Complex.exp (u + φ * Complex.I) - Complex.exp (u' + φ' * Complex.I)‖ ≤
       exp M * (|u - u'| + |φ - φ'|) := by
-  have h1 : ∀ t : ℝ, ‖Complex.exp (t * Complex.I) - 1‖ ≤ |t| := fun t ↦ by
-    have := Real.norm_exp_I_mul_ofReal_sub_one_le (x := t)
-    rw [mul_comm] at this
-    simpa using this
-  have h2 : ∀ a b : ℝ, a ≤ M → b ≤ M → |exp a - exp b| ≤ exp M * |a - b| := by
-    have key : ∀ {a b : ℝ}, a ≤ M → b ≤ a → exp a - exp b ≤ exp M * (a - b) := by
-      intro a b ha hab
-      have h1 := add_one_le_exp (b - a)
-      have h2 : exp b = exp a * exp (b - a) := by rw [← exp_add]; congr 1; ring
-      rw [h2]
-      have h3 : exp a ≤ exp M := exp_le_exp.2 ha
-      have h4 := exp_pos a
-      nlinarith [mul_le_mul_of_nonneg_right h3 (sub_nonneg.2 hab)]
-    intro a b ha hb
-    rcases le_total b a with h | h
-    · rw [abs_of_nonneg (sub_nonneg.2 (exp_le_exp.2 h)), abs_of_nonneg (sub_nonneg.2 h)]
-      exact key ha h
-    · rw [abs_sub_comm, abs_sub_comm a, abs_of_nonneg (sub_nonneg.2 (exp_le_exp.2 h)),
-        abs_of_nonneg (sub_nonneg.2 h)]
-      exact key hb h
-  have h3 : Complex.exp (u + φ * Complex.I) - Complex.exp (u' + φ' * Complex.I) =
-      ((exp u - exp u' : ℝ) : ℂ) * Complex.exp (φ * Complex.I) +
-        (exp u' : ℂ) * (Complex.exp (φ' * Complex.I) *
-          (Complex.exp ((φ - φ' : ℝ) * Complex.I) - 1)) := by
-    rw [mul_sub, ← Complex.exp_add, Complex.exp_add, Complex.exp_add]
-    push_cast
-    rw [show (φ' : ℂ) * Complex.I + (φ - φ') * Complex.I = φ * Complex.I by ring]
-    ring
-  rw [h3]
-  refine (norm_add_le _ _).trans ?_
-  rw [norm_mul, norm_mul, norm_mul, Complex.norm_exp_ofReal_mul_I, Complex.norm_exp_ofReal_mul_I,
-    Complex.norm_real, Complex.norm_real, Real.norm_eq_abs, Real.norm_eq_abs,
-    abs_of_pos (exp_pos u'), mul_one, one_mul, mul_add]
-  refine add_le_add (h2 u u' hu hu') ?_
-  exact mul_le_mul (exp_le_exp.2 hu') (h1 _) (norm_nonneg _) (exp_pos _).le
+  have h := (convex_halfSpace_re_le M).norm_image_sub_le_of_norm_deriv_le (f := Complex.exp)
+    (x := u' + φ' * Complex.I) (y := u + φ * Complex.I)
+    (fun _ _ ↦ Complex.differentiableAt_exp)
+    (fun z hz ↦ by
+      rw [Complex.deriv_exp, Complex.norm_exp]
+      exact exp_le_exp.2 hz) (by simpa using hu') (by simpa using hu)
+  refine h.trans (mul_le_mul_of_nonneg_left ?_ (exp_pos M).le)
+  simpa using Complex.norm_le_abs_re_add_abs_im (u + φ * Complex.I - (u' + φ' * Complex.I))
 
 /-- The approximation for a function `e^{u + iφ}` with `u` and `φ` bounded, `u` even and `φ` odd. -/
 private theorem exists_trigPoly_close_of_bounded {ν : Measure UnitAddCircle} [IsFiniteMeasure ν]
@@ -173,8 +146,8 @@ private theorem exists_trigPoly_close_of_bounded {ν : Measure UnitAddCircle} [I
       eLpNorm (fun θ ↦ trigPoly c θ - Complex.exp (u θ + φ θ * Complex.I)) 2 ν ≤ ENNReal.ofReal ε ∧
       |meanLog (trigPoly c) - ∫ θ, u θ ∂circleMeasure| ≤ ε := by
   have hneg : Measurable fun θ : UnitAddCircle ↦ -θ := measurable_neg
-  set ρ : Measure UnitAddCircle := ν + ν.map (fun θ ↦ -θ) + (circleMeasure + circleMeasure.map fun θ ↦ -θ)
-    with hρ
+  set ρ : Measure UnitAddCircle :=
+    ν + ν.map (fun θ ↦ -θ) + (circleMeasure + circleMeasure.map fun θ ↦ -θ) with hρ
   have hρf : IsFiniteMeasure ρ := by rw [hρ]; infer_instance
   -- the parameters
   set V := (ν Set.univ).toReal with hV

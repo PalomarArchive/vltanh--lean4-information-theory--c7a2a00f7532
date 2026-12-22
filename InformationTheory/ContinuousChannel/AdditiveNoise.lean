@@ -51,15 +51,9 @@ Gaussian (Cramér 1936).
 For a stationary Gaussian noise sequence with an even spectral density `S` on `[-1/2, 1/2]`
 (covariances `E Z₀ Zₖ = ∫ S(ν) cos 2πkν dν`), positive almost everywhere with `log S` integrable,
 the entropy per sample is `(1/2) log 2πe + (1/2) ∫ log S` (Szegő's limit theorem for Toeplitz
-determinants, Szegő 1920, Kolmogorov 1941), so that its entropy power is the geometric mean
-`exp ∫ log S` of the spectral density. The covariances see only the even part of `S`, and `∫ log S`
-sees all of it: the spectral density of a real noise is even. Positivity almost everywhere is part
-of the hypothesis: the logarithm of `0` is `0` in this library, so the integrability of `log S`
-alone does not make `∫ log S` the finite integral of the theorem.
-
-## Main definitions
-
-* `InformationTheory.spectralCovariance`, `InformationTheory.spectralToeplitz`
+determinants, Szegő 1920: `hasDiffEntropyRate_gaussianDensity_spectralToeplitz`), so that its
+entropy power is the geometric mean `exp ∫ log S` of the spectral density, which is also the mean
+square error of the best linear prediction of a sample from all those before it (Kolmogorov 1941).
 
 ## Main statements
 
@@ -86,9 +80,8 @@ alone does not make `∫ log S` the finite integral of the theorem.
   `InformationTheory.HasCapacityPerTime.liminf_entropyPower_le_of_additiveNoise`: the growth of the
   capacity with the power.
 * `InformationTheory.channelCapacity_additiveNoiseKernel_map_add`: a known offset of the noise.
-* `InformationTheory.posDef_spectralToeplitz`,
-  `InformationTheory.hasDiffEntropyRate_gaussianDensity_spectralToeplitz`: Gaussian noise with a
-  spectral density.
+* `InformationTheory.entropyPowerOf_spectral`: the entropy power of Gaussian noise with a spectral
+  density.
 -/
 
 @[expose] public section
@@ -476,8 +469,9 @@ theorem integrable_negMulLog_integral_sub_of_mem (μ : Measure (Fin n → ℝ)) 
   filter_upwards [ae_integral_sub_congr μ hqq₀] with y hy
   simp only [hy]
 
-/-- The law of the received signal is the convolution of the input law and the noise law. -/
-theorem additiveNoiseKernel_comp_eq_conv_aux (μ ν : Measure (Fin n → ℝ)) [IsProbabilityMeasure μ]
+/-- The law of the received signal through the additive noise channel is the convolution of the
+input law and the noise law. -/
+theorem additiveNoiseKernel_comp_eq_conv (μ ν : Measure (Fin n → ℝ)) [IsProbabilityMeasure μ]
     [IsProbabilityMeasure ν] : additiveNoiseKernel ν ∘ₘ μ = μ ∗ ν := by
   rw [← Measure.snd_compProd, compProd_additiveNoiseKernel, Measure.snd,
     Measure.map_map measurable_snd (measurable_fst.prodMk measurable_add)]
@@ -638,7 +632,7 @@ theorem integral_sum_sq_mul_integral_sub_whiteNoise_le {N P : ℝ} (hN : 0 < N)
   have hlaw : volume.withDensity (fun y ↦ ENNReal.ofReal (∫ x, whiteNoiseDensity N (y - x) ∂μ)) =
       μ ∗ whiteNoise n N := by
     rw [← additiveNoiseKernel_comp_withDensity μ hqm hq,
-      ← whiteNoise_eq_withDensity_whiteNoiseDensity hN, additiveNoiseKernel_comp_eq_conv_aux]
+      ← whiteNoise_eq_withDensity_whiteNoiseDensity hN, additiveNoiseKernel_comp_eq_conv]
   have hcomm : (fun y ↦ (∑ i, (y i - (0 : Fin n → ℝ) i) ^ 2) *
       ∫ x, whiteNoiseDensity N (y - x) ∂μ) = fun y ↦ (∫ x, whiteNoiseDensity N (y - x) ∂μ) *
       ∑ i, (y i - (0 : Fin n → ℝ) i) ^ 2 := by funext y; ring
@@ -924,12 +918,6 @@ theorem channelCapacity_additiveNoiseKernel_eq_iSup_of_subset {q : (Fin n → �
       ⨆ μ ∈ S, ENNReal.ofReal (diffEntropy (fun y ↦ ∫ x, q (y - x) ∂μ) - diffEntropy q) :=
   channelCapacity_additiveNoiseKernel_eq_iSup hq hqint fun μ hμ ↦
     ⟨(hS hμ).1, integrable_negMulLog_integral_sub_of_mem μ (hS hμ) hq hqint hq₂⟩
-
-/-- The law of the received signal through the additive noise channel is the convolution of the
-input law and the noise law. -/
-theorem additiveNoiseKernel_comp_eq_conv (μ ν : Measure (Fin n → ℝ)) [IsProbabilityMeasure μ]
-    [IsProbabilityMeasure ν] : additiveNoiseKernel ν ∘ₘ μ = μ ∗ ν :=
-  additiveNoiseKernel_comp_eq_conv_aux μ ν
 
 /-- A known offset of the noise costs nothing: translating the noise by `c` does not change the
 rate of transmission. -/
@@ -1700,42 +1688,6 @@ theorem entropyPower_integral_sub_le_mul_exp_channelCapacity (hn : 0 < n)
 variable {Ω : Type*} [MeasurableSpace Ω] {prob : Measure Ω} [IsProbabilityMeasure prob]
   {Z : ℤ → Ω → ℝ} {q : (n : ℕ) → (Fin n → ℝ) → ℝ} {H : ℝ}
 
-/-- The block densities of a sequence of samples are probability densities. -/
-theorem HasBlockDensities.isProbDensity (hZ : ∀ k, Measurable (Z k))
-    (hq : HasBlockDensities Z prob q) (n : ℕ) : IsProbDensity (q n) := by
-  obtain ⟨hf, hfm, h⟩ := hq n
-  have h1 : ∫⁻ x, ENNReal.ofReal (q n x) = 1 := by
-    rw [← setLIntegral_univ, ← withDensity_apply _ MeasurableSet.univ, ← h,
-      Measure.map_apply (measurable_sampleBlock hZ n) MeasurableSet.univ, Set.preimage_univ,
-      measure_univ]
-  have h0 : 0 ≤ᵐ[volume] q n := Eventually.of_forall hf
-  refine ⟨hf, ⟨hfm.aestronglyMeasurable, ?_⟩, ?_⟩
-  · rw [hasFiniteIntegral_iff_ofReal h0, h1]; exact ENNReal.one_lt_top
-  · rw [integral_eq_lintegral_of_nonneg_ae h0 hfm.aestronglyMeasurable, h1, ENNReal.toReal_one]
-
-omit [IsProbabilityMeasure prob] in
-/-- The second moment of the block density of `n` samples is the sum of the mean squared samples. -/
-theorem HasBlockDensities.integrable_and_integral_sum_sq (hZ : ∀ k, Measurable (Z k))
-    (hq : HasBlockDensities Z prob q) (h₂ : ∀ k, Integrable (fun ω ↦ Z k ω ^ 2) prob) (n : ℕ) :
-    Integrable (fun x ↦ (∑ i, x i ^ 2) * q n x) ∧
-      ∫ x, (∑ i, x i ^ 2) * q n x = ∑ i : Fin n, ∫ ω, Z (i : ℕ) ω ^ 2 ∂prob := by
-  obtain ⟨h0, hm, hlaw⟩ := hq n
-  have hB := measurable_sampleBlock hZ n
-  have hF : Measurable fun x : Fin n → ℝ ↦ ∑ i, x i ^ 2 := by fun_prop
-  have h1 : Integrable (fun x : Fin n → ℝ ↦ ∑ i, x i ^ 2) (prob.map (sampleBlock Z n)) := by
-    rw [integrable_map_measure hF.aestronglyMeasurable hB.aemeasurable]
-    exact integrable_finsetSum _ fun i _ ↦ h₂ _
-  have h2 : ∫ x, ∑ i, x i ^ 2 ∂(prob.map (sampleBlock Z n)) =
-      ∑ i : Fin n, ∫ ω, Z (i : ℕ) ω ^ 2 ∂prob := by
-    rw [integral_map hB.aemeasurable hF.aestronglyMeasurable]
-    simp only [sampleBlock]
-    exact integral_finsetSum _ fun (i : Fin n) _ ↦ h₂ _
-  rw [hlaw] at h1 h2
-  rw [integrable_withDensity_ofReal_iff hm h0] at h1
-  rw [integral_withDensity_ofReal hm h0] at h2
-  exact ⟨h1.congr (Eventually.of_forall fun x ↦ mul_comm _ _),
-    (integral_congr_ae (Eventually.of_forall fun x ↦ mul_comm _ _)).trans h2⟩
-
 /-- `ofReal (n / 2 * L) / n = ofReal (L / 2)` for `n ≥ 1`. -/
 private theorem ofReal_div_two_mul_div {n : ℕ} (hn : 1 ≤ n) (L : ℝ) :
     ENNReal.ofReal (n / 2 * L) / n = ENNReal.ofReal (1 / 2 * L) := by
@@ -2107,170 +2059,6 @@ theorem HasCapacityPerTime.liminf_entropyPower_le_of_additiveNoise (hZ : ∀ k, 
 end Arbitrary
 
 section Spectral
-
-/-- The covariance `∫_{-1/2}^{1/2} S(ν) cos 2πkν dν` at lag `k` of a stationary sequence with
-spectral density `S`. -/
-noncomputable def spectralCovariance (S : ℝ → ℝ) (k : ℤ) : ℝ :=
-  ∫ ν in (-1 / 2 : ℝ)..(1 / 2), S ν * cos (2 * π * k * ν)
-
-/-- The covariance matrix `(R(i - j))ᵢⱼ` of `n` successive samples of a stationary sequence with
-spectral density `S`. -/
-noncomputable def spectralToeplitz (S : ℝ → ℝ) (n : ℕ) : Matrix (Fin n) (Fin n) ℝ :=
-  fun i j ↦ spectralCovariance S ((i : ℤ) - j)
-
-/-- The real numbers `ν` with `e^{2πiν} = z` form a countable set. -/
-private theorem countable_setOf_cexp_eq (z : ℂ) :
-    {ν : ℝ | Complex.exp (2 * π * ν * Complex.I) = z}.Countable := by
-  rcases Set.eq_empty_or_nonempty {ν : ℝ | Complex.exp (2 * π * ν * Complex.I) = z} with
-    h | ⟨ν₀, hν₀⟩
-  · rw [h]; exact Set.countable_empty
-  refine (Set.countable_range fun m : ℤ ↦ ν₀ + m).mono fun ν hν ↦ ?_
-  simp only [Set.mem_ofPred_eq] at hν hν₀
-  obtain ⟨m, hm⟩ := Complex.exp_eq_exp_iff_exists_int.1 (hν.trans hν₀.symm)
-  refine ⟨m, ?_⟩
-  have := congrArg Complex.im hm
-  simp only [Complex.mul_im, Complex.add_im, Complex.ofReal_re, Complex.ofReal_im,
-    Complex.I_re, Complex.I_im, Complex.re_ofNat, Complex.im_ofNat, Complex.intCast_re,
-    Complex.intCast_im, Complex.mul_re] at this
-  have hπ : (0 : ℝ) < π := pi_pos
-  simp only [mul_zero, zero_mul, sub_zero, add_zero, mul_one] at this
-  nlinarith [this]
-
-/-- A nonzero trigonometric polynomial `∑ₖ xₖ e^{2πikν}` vanishes on a countable set. -/
-private theorem countable_trig_zero {n : ℕ} {x : Fin n → ℝ} (hx : x ≠ 0) :
-    {ν : ℝ | ∑ k : Fin n, x k * cos (2 * π * k * ν) = 0 ∧
-      ∑ k : Fin n, x k * sin (2 * π * k * ν) = 0}.Countable := by
-  set p : Polynomial ℂ := ∑ k : Fin n, Polynomial.C (x k : ℂ) * Polynomial.X ^ (k : ℕ)
-  have hcoeff : ∀ k : Fin n, p.coeff k = x k := fun k ↦ by
-    simp only [p, Polynomial.finsetSum_coeff, Polynomial.coeff_C_mul_X_pow]
-    rw [Finset.sum_eq_single k (fun j _ hj ↦ by
-      rw [ite_eq_right_iff]; intro h; exact absurd (Fin.ext h.symm) hj) (by simp)]
-    simp
-  have hp0 : p ≠ 0 := fun h ↦ hx (funext fun k ↦ by
-    have := hcoeff k
-    rw [h, Polynomial.coeff_zero] at this
-    exact_mod_cast this.symm)
-  refine ((p.roots.toFinset.countable_toSet).biUnion fun z _ ↦ countable_setOf_cexp_eq z).mono
-    fun ν hν ↦ ?_
-  simp only [Set.mem_ofPred_eq] at hν
-  simp only [Set.mem_iUnion, Set.mem_ofPred_eq, Finset.mem_coe, Multiset.mem_toFinset,
-    exists_prop]
-  refine ⟨_, (Polynomial.mem_roots hp0).2 ?_, rfl⟩
-  simp only [Polynomial.IsRoot, p, Polynomial.eval_finsetSum, Polynomial.eval_mul,
-    Polynomial.eval_C, Polynomial.eval_pow, Polynomial.eval_X]
-  have he : ∀ k : Fin n, Complex.exp (2 * π * ν * Complex.I) ^ (k : ℕ) =
-      (cos (2 * π * k * ν) : ℂ) + (sin (2 * π * k * ν) : ℂ) * Complex.I := fun k ↦ by
-    rw [← Complex.exp_natCast_mul, show ((k : ℕ) : ℂ) * (2 * π * ν * Complex.I) =
-      ((2 * π * k * ν : ℝ) : ℂ) * Complex.I by push_cast; ring, Complex.exp_mul_I,
-      ← Complex.ofReal_cos, ← Complex.ofReal_sin]
-  simp_rw [he, mul_add, Finset.sum_add_distrib, ← mul_assoc, ← Finset.sum_mul]
-  have h1 : ∑ k : Fin n, (x k : ℂ) * (cos (2 * π * k * ν) : ℂ) = 0 := by
-    exact_mod_cast hν.1
-  have h2 : ∑ k : Fin n, (x k : ℂ) * (sin (2 * π * k * ν) : ℂ) = 0 := by
-    exact_mod_cast hν.2
-  rw [h1, h2]
-  simp
-
-/-- For an integrable spectral density, nonnegative and positive almost everywhere, the
-covariance matrices are positive definite. -/
-theorem posDef_spectralToeplitz {S : ℝ → ℝ} (hS₀ : ∀ ν, 0 ≤ S ν)
-    (hSpos : ∀ᵐ ν ∂(volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))), 0 < S ν)
-    (hS : IntervalIntegrable S volume (-1 / 2) (1 / 2)) (n : ℕ) :
-    (spectralToeplitz S n).PosDef := by
-  have hint : ∀ k : ℤ, IntervalIntegrable (fun ν ↦ S ν * cos (2 * π * k * ν)) volume
-      (-1 / 2) (1 / 2) := fun k ↦ hS.mul_continuousOn (by fun_prop : Continuous _).continuousOn
-  rw [Matrix.posDef_iff_dotProduct_mulVec]
-  refine ⟨Matrix.IsHermitian.ext fun i j ↦ ?_, fun x hx ↦ ?_⟩
-  · rw [star_trivial]
-    simp only [spectralToeplitz, spectralCovariance]
-    refine intervalIntegral.integral_congr fun ν _ ↦ ?_
-    rw [← cos_neg]
-    congr 2
-    push_cast
-    ring
-  set A : ℝ → ℝ := fun ν ↦ ∑ k : Fin n, x k * cos (2 * π * k * ν)
-  set B : ℝ → ℝ := fun ν ↦ ∑ k : Fin n, x k * sin (2 * π * k * ν)
-  have hQ : ∀ ν, ∑ i : Fin n, ∑ j : Fin n, x i * x j * (S ν * cos (2 * π * ((i : ℤ) - j : ℤ) * ν)) =
-      S ν * (A ν ^ 2 + B ν ^ 2) := fun ν ↦ by
-    have h1 : A ν ^ 2 + B ν ^ 2 = ∑ i : Fin n, ∑ j : Fin n,
-        x i * x j * cos (2 * π * ((i : ℤ) - j : ℤ) * ν) := by
-      simp only [A, B, sq, Finset.sum_mul_sum, ← Finset.sum_add_distrib]
-      refine Finset.sum_congr rfl fun i _ ↦ Finset.sum_congr rfl fun j _ ↦ ?_
-      push_cast
-      rw [show 2 * π * ((i : ℝ) - j) * ν = 2 * π * i * ν - 2 * π * j * ν by ring, cos_sub]
-      ring
-    rw [h1, Finset.mul_sum]
-    refine Finset.sum_congr rfl fun i _ ↦ ?_
-    rw [Finset.mul_sum]
-    refine Finset.sum_congr rfl fun j _ ↦ ?_
-    ring
-  have hdot : dotProduct (star x) ((spectralToeplitz S n).mulVec x) =
-      ∫ ν in (-1 / 2 : ℝ)..(1 / 2), S ν * (A ν ^ 2 + B ν ^ 2) := by
-    have hij : ∀ i j : Fin n, IntervalIntegrable (fun ν ↦ x i * x j *
-        (S ν * cos (2 * π * ((i : ℤ) - j : ℤ) * ν))) volume (-1 / 2) (1 / 2) :=
-      fun i j ↦ (hint _).const_mul _
-    have hi : ∀ i : Fin n, IntervalIntegrable (fun ν ↦ ∑ j : Fin n, x i * x j *
-        (S ν * cos (2 * π * ((i : ℤ) - j : ℤ) * ν))) volume (-1 / 2) (1 / 2) := fun i ↦ by
-      have h := IntervalIntegrable.sum (Finset.univ : Finset (Fin n))
-        (f := fun j ν ↦ x i * x j * (S ν * cos (2 * π * ((i : ℤ) - j : ℤ) * ν)))
-        fun j _ ↦ hij i j
-      rwa [Finset.sum_fn] at h
-    simp_rw [← hQ]
-    rw [intervalIntegral.integral_finsetSum fun i _ ↦ hi i]
-    simp only [star_trivial, dotProduct, Matrix.mulVec, Finset.mul_sum]
-    refine Finset.sum_congr rfl fun i _ ↦ ?_
-    rw [intervalIntegral.integral_finsetSum fun j _ ↦ hij i j]
-    refine Finset.sum_congr rfl fun j _ ↦ ?_
-    rw [intervalIntegral.integral_const_mul, spectralToeplitz, spectralCovariance]
-    ring
-  rw [hdot]
-  have hf0 : ∀ ν, 0 ≤ S ν * (A ν ^ 2 + B ν ^ 2) := fun ν ↦
-    mul_nonneg (hS₀ ν) (by positivity)
-  have hfi : IntervalIntegrable (fun ν ↦ S ν * (A ν ^ 2 + B ν ^ 2)) volume (-1 / 2) (1 / 2) :=
-    hS.mul_continuousOn (by fun_prop : Continuous fun ν ↦ A ν ^ 2 + B ν ^ 2).continuousOn
-  rw [intervalIntegral.integral_pos_iff_support_of_nonneg_ae' (ae_of_all _ hf0) hfi]
-  refine ⟨by norm_num, ?_⟩
-  -- the support has full measure in `(-1/2, 1/2]`
-  have hbad : volume {ν | ν ∈ Set.Ioc (-1 / 2 : ℝ) (1 / 2) ∧ ¬ 0 < S ν} = 0 := by
-    rw [ae_restrict_iff' measurableSet_Ioc] at hSpos
-    rw [ae_iff] at hSpos
-    refine measure_mono_null (fun ν hν ↦ ?_) hSpos
-    simp only [Set.mem_ofPred_eq, not_imp] at hν ⊢
-    exact hν
-  have hZ := (countable_trig_zero hx).measure_zero volume
-  refine pos_iff_ne_zero.2 fun h0 ↦ ?_
-  have hsub : Set.Ioc (-1 / 2 : ℝ) (1 / 2) ⊆
-      (Function.support (fun ν ↦ S ν * (A ν ^ 2 + B ν ^ 2)) ∩ Set.Ioc (-1 / 2) (1 / 2)) ∪
-        {ν | ν ∈ Set.Ioc (-1 / 2 : ℝ) (1 / 2) ∧ ¬ 0 < S ν} ∪
-        {ν : ℝ | A ν = 0 ∧ B ν = 0} := by
-    intro ν hν
-    by_cases hS' : 0 < S ν
-    · by_cases hAB : A ν = 0 ∧ B ν = 0
-      · exact Or.inr hAB
-      · refine Or.inl (Or.inl ⟨?_, hν⟩)
-        have : 0 < A ν ^ 2 + B ν ^ 2 := by
-          rcases not_and_or.1 hAB with h | h
-          · have := pow_pos (abs_pos.2 h) 2; rw [sq_abs] at this; positivity
-          · have := pow_pos (abs_pos.2 h) 2; rw [sq_abs] at this; positivity
-        exact (mul_pos hS' this).ne'
-    · exact Or.inl (Or.inr ⟨hν, hS'⟩)
-  have := measure_mono_null hsub (measure_union_null (measure_union_null h0 hbad) hZ)
-  simp at this
-  norm_num at this
-
-/-- **The entropy of a Gaussian sequence with a spectral density** (Szegő 1920; Kolmogorov 1941).
-The centred Gaussian densities with the covariance matrices of a spectral density `S`, even (the
-power spectrum of a real sequence), nonnegative, positive almost everywhere and integrable, with
-`log S` integrable, have the entropy `(1/2) log 2πe + (1/2) ∫_{-1/2}^{1/2} log S` per sample. The
-covariances `∫ S(ν) cos 2πkν dν` see only the even part of `S`, and `∫ log S` sees all of it, hence
-the evenness. -/
-theorem hasDiffEntropyRate_gaussianDensity_spectralToeplitz {S : ℝ → ℝ} (hS₀ : ∀ ν, 0 ≤ S ν)
-    (hSpos : ∀ᵐ ν ∂(volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))), 0 < S ν)
-    (hSeven : ∀ ν, S (-ν) = S ν) (hS : IntervalIntegrable S volume (-1 / 2) (1 / 2))
-    (hlog : IntervalIntegrable (fun ν ↦ log (S ν)) volume (-1 / 2) (1 / 2)) :
-    HasDiffEntropyRate (fun n ↦ gaussianDensity (spectralToeplitz S n)⁻¹)
-      (1 / 2 * log (2 * π * exp 1) + 1 / 2 * ∫ ν in (-1 / 2 : ℝ)..(1 / 2), log (S ν)) :=
-  hasDiffEntropyRate_gaussianDensity_toeplitz hS₀ hSpos hSeven hS hlog
 
 /-- The entropy power of the entropy `(1/2) log 2πe + (1/2) ∫ log S` per sample is the geometric
 mean `exp ∫_{-1/2}^{1/2} log S` of the spectral density. -/

@@ -29,10 +29,13 @@ values divided by `N`; they exist for every law `ν` of the pair, and do not dep
 pair has a unique stationary law.
 
 The capacity of the channel, its initial state having the law `ρ`, is the least upper bound of the
-rates of transmission of all unifilar sources, each started with a stationary law of its states
-independent of the state of the channel (Shannon 1948). The states of a source are taken in `Fin n`,
-which loses no source. When the channel is indecomposable, the pair has a unique stationary law for
-every irreducible source, and the capacity does not depend on `ρ`.
+rates of transmission of all finite-state sources, with any law of their initial state (Shannon
+1948; `FiniteStateChannel.IsCapacityFromAll`). `FiniteStateChannel.IsCapacityFrom` takes only the
+unifilar sources, each started with a stationary law of its states independent of the state of the
+channel; for an indecomposable channel the two are equal
+(`FiniteStateChannel.IsIndecomposable.isCapacityFromAll_iff`). The states of a source are taken in
+`Fin n`, which loses no source. When the channel is indecomposable, the pair has a unique stationary
+law for every irreducible source, and the capacity does not depend on `ρ`.
 
 ## Main definitions
 
@@ -647,7 +650,7 @@ theorem IsIndecomposable.existsUnique_isStationary (src : UnifilarSource S X) [N
     [Nonempty Q] (hch : ch.IsIndecomposable) (hirr : src.stateMatrix.IsIrreducible) :
     ∃! ν, MarkovChain.IsStationary (ch.jointMatrix src) ν :=
   IsIndecomposable.existsUnique_isStationary_of_unique ch hch src fun _ _ hπ hπ' ↦
-    hπ.eq_of_isIrreducible src.stateMatrix_mem_rowStochastic hirr hπ'
+    hπ.eq_of_isIrreducible hirr hπ'
 
 omit [DecidableEq X] in
 /-- The rates of transmission of a source from two laws of the initial state of an indecomposable
@@ -670,11 +673,11 @@ private theorem IsIndecomposable.tendsto_congr (hch : ch.IsIndecomposable)
       mutualInfo (ch.jointLaw src (indepLaw π ρ) N) / N) atTop (𝓝 0) := by
     rw [Metric.tendsto_atTop]
     intro ε hε
-    obtain ⟨N₀, hN₀⟩ := hch.exists_abs_mutualInfo_sub_le src.toFiniteStateSource.hmmKernel
-      (half_pos hε)
+    obtain ⟨N₀, hN₀⟩ := hch.exists_abs_mutualInfo_sub_le (half_pos hε)
     refine ⟨max N₀ 1, fun N hN ↦ ?_⟩
     have hN1 : (0 : ℝ) < N := by exact_mod_cast lt_of_lt_of_le one_pos ((le_max_right _ _).trans hN)
-    have h := hN₀ N ((le_max_left _ _).trans hN) _ _ (hprob ρ' hρ') (hprob ρ hρ) fun s ↦ by
+    have h := hN₀ N ((le_max_left _ _).trans hN) src.toFiniteStateSource.hmmKernel _ _
+      (hprob ρ' hρ') (hprob ρ hρ) fun s ↦ by
       simp [indepLaw, ← mul_sum, hρ.2, hρ'.2]
     rw [← hpair, ← hpair] at h
     rw [Real.dist_eq, sub_zero, ← sub_div, abs_div, abs_of_pos hN1, div_lt_iff₀ hN1]
