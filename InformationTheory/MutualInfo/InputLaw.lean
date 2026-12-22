@@ -33,20 +33,13 @@ namespace InformationTheory
 
 variable {X Y : Type*} [MeasurableSpace X] [MeasurableSpace Y]
 
-private theorem mutualInfo_eq_entropy_add_sub {α β : Type*} [Fintype α] [Fintype β]
-    {p : α × β → ℝ} (hp : ∀ z, 0 ≤ p z) :
-    mutualInfo p = entropy (marginalFst p) + entropy (marginalSnd p) - entropy p := by
-  rw [mutualInfo, condEntropy_eq_entropy_sub (p := swapDist p) fun z ↦ hp _, entropy_swapDist,
-    marginalFst_swapDist]
-  ring
-
 /-- The mutual information of the cells is a continuous function of their probabilities. -/
 theorem tendsto_partitionMutualInfo {ι : Type*} {F : Filter ι} {P : ι → Measure (X × Y)}
     {Q : Measure (X × Y)} {k l : ℕ} {f : X → Fin k} {g : Y → Fin l}
     (h : ∀ z, Tendsto (fun t ↦ cellDist (P t) f g z) F (𝓝 (cellDist Q f g z))) :
     Tendsto (fun t ↦ partitionMutualInfo (P t) f g) F (𝓝 (partitionMutualInfo Q f g)) := by
   have hnn : ∀ (P : Measure (X × Y)) z, 0 ≤ cellDist P f g z := fun P z ↦ measureReal_nonneg
-  simp only [partitionMutualInfo, mutualInfo_eq_entropy_add_sub (hnn _)]
+  simp only [partitionMutualInfo, mutualInfo_eq_entropy_add (hnn _)]
   have hent : ∀ {κ : Type} [Fintype κ] {A : ι → κ → ℝ} {B : κ → ℝ},
       (∀ i, Tendsto (fun t ↦ A t i) F (𝓝 (B i))) →
       Tendsto (fun t ↦ entropy (A t)) F (𝓝 (entropy B)) := fun h ↦
