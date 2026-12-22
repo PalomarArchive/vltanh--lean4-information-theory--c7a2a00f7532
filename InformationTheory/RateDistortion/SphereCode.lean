@@ -10,22 +10,22 @@ public import InformationTheory.RateDistortion.MoreError
 
 Let `x` be a block of `m` samples of a source whose block power settles at `Q` in the mean:
 `E |(1/m) ∑ᵢ xᵢ² - Q| → 0`. An ergodic source of finite power is of this kind, by the ergodic
-theorem. Let `0 < N ≤ Q`.
+theorem. Let `0 < N ≤ Q`, and let the mean power of each block be at most `Q`.
 
 For every `δ > 0` and every large `m` there is a code for the blocks of `m` samples, of at most
-`exp (m (½ log (Q / N) + δ))` points in the ball of squared radius `m (Q - N + δ)`, whose mean
-square error is at most `N` (`eventually_exists_sphereCode`). The points are those of the covering
-`eventually_exists_covering_of_power`, taken at random in the ball, and the point `0`, which
-represents the blocks that are far from all of them. So the rate of the source for the mean square
-error `N` is at most `m (½ log (Q / N) + ε)` for every `ε > 0` and every large `m`
-(`eventually_rateAtFidelity_meanSqError_le_of_power`): a code is a system of rate at most the
-logarithm of the number of its points, and a smaller error does not cost a smaller rate.
+`exp (m (½ log (Q / N) + δ))` points in the ball of squared radius `m (Q - N)`, whose mean square
+error is at most `N` (`eventually_exists_sphereCode`). For an error `D` slightly below `N`, the
+points are those of the covering `eventually_exists_covering_of_power`, taken at random in a ball of
+squared radius near `m (Q - D)`, and the point `0`, which represents the blocks that are far from
+all of them. Then all the points are multiplied by a number `s ≤ 1`, which brings them into the ball
+of squared radius `m (Q - N)`; the error is convex in the recovered message, so that it becomes at
+most `s D' + (1 - s) Q`, `D'` the error of the first code (`exists_scaling_meanSqError_le`).
 
 ## Main statements
 
 * `InformationTheory.tendsto_integral_abs_blockPower_sub`: ergodic sources.
+* `InformationTheory.exists_scaling_meanSqError_le`: the points in a smaller ball.
 * `InformationTheory.eventually_exists_sphereCode`
-* `InformationTheory.eventually_rateAtFidelity_meanSqError_le_of_power`
 -/
 
 @[expose] public section
@@ -63,11 +63,9 @@ theorem tendsto_integral_abs_blockPower_sub {Ω : Type*} [MeasurableSpace Ω] {p
 
 variable {Q N : ℝ} {μ : (m : ℕ) → Measure (Fin m → ℝ)} [∀ m, IsProbabilityMeasure (μ m)]
 
-/-- **Points at random in a sphere.** Let the power of the blocks of `m` samples of a source tend to
-`Q` in the mean, and let `0 < N ≤ Q`. For every `δ > 0` and every large `m` there is a code of `M`
-points, `M ≤ exp (m (½ log (Q / N) + δ))`, in the ball of squared radius `m (Q - N + δ)`, whose mean
-square error is at most `N`. -/
-theorem eventually_exists_sphereCode
+/-- The code of the points of a covering and the point `0`, in the ball of squared radius
+`m (Q - N + δ)`. -/
+private theorem eventually_exists_sphereCode_add
     (h₂ : ∀ m, Integrable (fun x : Fin m → ℝ ↦ ∑ i, x i ^ 2) (μ m))
     (hμ : Tendsto (fun m : ℕ ↦ ∫ x, |(∑ i, x i ^ 2) / m - Q| ∂(μ m)) atTop (𝓝 0))
     (hN : 0 < N) (hNQ : N ≤ Q) {δ : ℝ} (hδ : 0 < δ) :
@@ -192,24 +190,110 @@ theorem eventually_exists_sphereCode
     have h1 : (μ m).real U * Q ≤ η * Q := by gcongr
     linarith
 
-/-- **The rate by points at random in a sphere.** Let the power of the blocks of `m` samples of a
-source tend to `Q` in the mean, and let `0 < N ≤ Q`. For every `ε > 0` and every large `m`, the rate
-of the blocks of `m` samples for the mean square error `N` is at most `m (½ log (Q / N) + ε)`. -/
-theorem eventually_rateAtFidelity_meanSqError_le_of_power
+/-- **The points of a code in a smaller ball.** Let a code of mean square error at most `D` have its
+recovered messages in the ball of squared radius `m r`, for a source of power at most `Q` per
+sample, and let `(Q - N) r ≤ (Q - D)²`. Multiplied by `s = √((Q - N) / r)`, the recovered messages
+are in the ball of squared radius `m (Q - N)`, and the mean square error is at most `N`, since the
+error is a convex function of the recovered message. -/
+theorem exists_scaling_meanSqError_le {m : ℕ} {ν : Measure (Fin m → ℝ)} {Q N D r : ℝ}
+    (hNQ : N ≤ Q) (hDQ : D ≤ Q) (hr : 0 < r) (hNr : Q - N ≤ r) (hrD : (Q - N) * r ≤ (Q - D) ^ 2)
+    (h₂ : Integrable (fun x : Fin m → ℝ ↦ (∑ i, x i ^ 2) / m) ν)
+    (hQ : ∫ x, (∑ i, x i ^ 2) / m ∂ν ≤ Q) :
+    ∃ s : ℝ, 0 ≤ s ∧
+      (∀ c : Fin m → ℝ, ∑ i, c i ^ 2 ≤ m * r → ∑ i, (s * c i) ^ 2 ≤ m * (Q - N)) ∧
+      ∀ y : (Fin m → ℝ) → Fin m → ℝ, Measurable y →
+        Integrable (fun x ↦ meanSqError x (y x)) ν → ∫ x, meanSqError x (y x) ∂ν ≤ D →
+          Integrable (fun x ↦ meanSqError x fun i ↦ s * y x i) ν ∧
+            ∫ x, meanSqError x (fun i ↦ s * y x i) ∂ν ≤ N := by
+  have ha : 0 ≤ Q - N := sub_nonneg.2 hNQ
+  set s := √((Q - N) / r) with hs
+  have hs0 : 0 ≤ s := sqrt_nonneg _
+  have hs2 : s ^ 2 = (Q - N) / r := sq_sqrt (by positivity)
+  have hs1 : s ≤ 1 := by
+    rw [hs]
+    exact Real.sqrt_le_one.2 ((div_le_one hr).2 hNr)
+  -- `s (Q - D) ≥ Q - N`
+  have hsD : Q - N ≤ s * (Q - D) := by
+    have h1 : (Q - N) ^ 2 ≤ (s * (Q - D)) ^ 2 := by
+      rw [mul_pow, hs2, div_mul_eq_mul_div, le_div_iff₀ hr]
+      nlinarith
+    exact (abs_le_of_sq_le_sq' h1 (mul_nonneg hs0 (sub_nonneg.2 hDQ))).2
+  refine ⟨s, hs0, fun c hc ↦ ?_, fun y hy hi he ↦ ?_⟩
+  · simp_rw [mul_pow]
+    rw [← Finset.mul_sum, hs2]
+    calc (Q - N) / r * ∑ i, c i ^ 2 ≤ (Q - N) / r * (m * r) := by gcongr
+      _ = m * (Q - N) := by field_simp
+  · have hle : ∀ x : Fin m → ℝ, meanSqError x (fun i ↦ s * y x i) ≤
+        s * meanSqError x (y x) + (1 - s) * ((∑ i, x i ^ 2) / m) := fun x ↦ by
+      unfold meanSqError
+      rw [← mul_div_assoc, ← mul_div_assoc, ← add_div]
+      gcongr
+      rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
+      refine Finset.sum_le_sum fun i _ ↦ ?_
+      nlinarith [mul_nonneg (mul_nonneg hs0 (sub_nonneg.2 hs1)) (sq_nonneg (y x i))]
+    have h0 : ∀ x : Fin m → ℝ, 0 ≤ meanSqError x (fun i ↦ s * y x i) := fun x ↦ by
+      unfold meanSqError; positivity
+    have hint := (hi.const_mul s).add (h₂.const_mul (1 - s))
+    have hm : Measurable fun x : Fin m → ℝ ↦ meanSqError x fun i ↦ s * y x i := by
+      unfold meanSqError; fun_prop
+    have hi' : Integrable (fun x ↦ meanSqError x fun i ↦ s * y x i) ν :=
+      hint.mono' hm.aestronglyMeasurable (Eventually.of_forall fun x ↦ by
+        rw [Real.norm_of_nonneg (h0 x)]; exact hle x)
+    refine ⟨hi', (integral_mono hi' hint hle).trans ?_⟩
+    simp only [Pi.add_apply]
+    rw [integral_add (hi.const_mul s) (h₂.const_mul (1 - s)), integral_const_mul,
+      integral_const_mul]
+    have h3 := mul_le_mul_of_nonneg_left he hs0
+    have h4 := mul_le_mul_of_nonneg_left hQ (sub_nonneg.2 hs1)
+    linarith
+
+/-- An error `D` slightly below `N` and an allowance `ρ` for which a code of squared radius
+`Q - D + ρ` and error `D + ρ` per sample can be brought into the ball of squared radius `Q - N`. -/
+theorem exists_error_allowance {Q N δ : ℝ} (hN : 0 < N) (hNQ : N ≤ Q) (hδ : 0 < δ) :
+    ∃ D ρ : ℝ, 0 < D ∧ D < N ∧ 1 / 2 * log (Q / D) < 1 / 2 * log (Q / N) + δ ∧ 0 < ρ ∧ ρ ≤ δ ∧
+      D + ρ ≤ N ∧ (Q - N) * (Q - D + ρ) ≤ (Q - (D + ρ)) ^ 2 := by
+  have hQ : 0 < Q := hN.trans_le hNQ
+  obtain ⟨D, hD1, hDN, hD0⟩ : ∃ D, 1 / 2 * log (Q / D) < 1 / 2 * log (Q / N) + δ ∧ D < N ∧
+      0 < D := by
+    have h1 : ContinuousAt (fun D ↦ 1 / 2 * log (Q / D)) N :=
+      ((continuousAt_const.div continuousAt_id hN.ne').log (div_pos hQ hN).ne').const_mul _
+    have h3 := h1.eventually_lt_const (u := 1 / 2 * log (Q / N) + δ) (by linarith)
+    have h4 : ∀ᶠ D in 𝓝[<] N, D < N := eventually_mem_nhdsWithin
+    have h5 : ∀ᶠ D in 𝓝[<] N, 0 < D := nhdsWithin_le_nhds (lt_mem_nhds hN)
+    exact ((h3.filter_mono nhdsWithin_le_nhds).and (h4.and h5)).exists
+  have hb : 0 < Q - D := by linarith
+  have h1 : ContinuousAt (fun ρ : ℝ ↦ (Q - N) * (Q - D + ρ) - (Q - (D + ρ)) ^ 2) 0 := by fun_prop
+  have h2 := h1.eventually_lt_const (u := 0) (by nlinarith)
+  have h3 : ∀ᶠ ρ : ℝ in 𝓝[>] 0, 0 < ρ := eventually_mem_nhdsWithin
+  have h4 : ∀ᶠ ρ : ℝ in 𝓝[>] 0, ρ < min δ (N - D) :=
+    nhdsWithin_le_nhds (gt_mem_nhds (lt_min hδ (sub_pos.2 hDN)))
+  obtain ⟨ρ, h5, h6, h7⟩ := ((h2.filter_mono nhdsWithin_le_nhds).and (h3.and h4)).exists
+  have h8 := lt_min_iff.1 h7
+  exact ⟨D, ρ, hD0, hDN, hD1, h6, h8.1.le, by linarith [h8.2], by linarith⟩
+
+/-- **Points at random in a sphere.** Let the power of the blocks of `m` samples of a source tend to
+`Q` in the mean, with a mean at most `Q`, and let `0 < N ≤ Q`. For every `δ > 0` and every large `m`
+there is a code of `M` points, `M ≤ exp (m (½ log (Q / N) + δ))`, in the ball of squared radius
+`m (Q - N)`, whose mean square error is at most `N`. -/
+theorem eventually_exists_sphereCode
     (h₂ : ∀ m, Integrable (fun x : Fin m → ℝ ↦ ∑ i, x i ^ 2) (μ m))
     (hμ : Tendsto (fun m : ℕ ↦ ∫ x, |(∑ i, x i ^ 2) / m - Q| ∂(μ m)) atTop (𝓝 0))
-    (hN : 0 < N) (hNQ : N ≤ Q) {ε : ℝ} (hε : 0 < ε) :
-    ∀ᶠ m : ℕ in atTop, rateAtFidelity (μ m) meanSqError N ≤
-      ENNReal.ofReal (m * (1 / 2 * log (Q / N) + ε)) := by
-  filter_upwards [eventually_exists_sphereCode h₂ hμ hN hNQ hε, eventually_gt_atTop 0]
-    with m ⟨M, c, f, hf, hM, _, hi, hv⟩ hm
-  have hρ : Measurable (Function.uncurry (meanSqError (n := m))) := by
-    unfold meanSqError Function.uncurry
-    fun_prop
-  refine (rateAtFidelity_meanSqError_anti hm (μ m) hv).trans <|
-    (rateAtFidelity_integral_sourceCode_le (μ m) hρ hf c hi).trans <| ENNReal.ofReal_le_ofReal ?_
-  have hM0 : 0 < M := Fin.pos (f 0)
-  rw [← log_exp (m * (1 / 2 * log (Q / N) + ε))]
-  exact log_le_log (Nat.cast_pos.2 hM0) hM
+    (hQ : ∀ m, 0 < m → ∫ x, (∑ i, x i ^ 2) / m ∂(μ m) ≤ Q)
+    (hN : 0 < N) (hNQ : N ≤ Q) {δ : ℝ} (hδ : 0 < δ) :
+    ∀ᶠ m : ℕ in atTop, ∃ (M : ℕ) (c : Fin M → Fin m → ℝ) (f : (Fin m → ℝ) → Fin M),
+      Measurable f ∧ (M : ℝ) ≤ exp (m * (1 / 2 * log (Q / N) + δ)) ∧
+        (∀ j, ∑ i, c j i ^ 2 ≤ m * (Q - N)) ∧
+        Integrable (fun x ↦ meanSqError x (c (f x))) (μ m) ∧
+        ∫ x, meanSqError x (c (f x)) ∂(μ m) ≤ N := by
+  obtain ⟨D, ρ, hD0, hDN, hD1, hρ, hρδ, hρN, hcond⟩ :=
+    exists_error_allowance hN hNQ (half_pos hδ)
+  filter_upwards [eventually_exists_sphereCode_add h₂ hμ hD0 (hDN.le.trans hNQ) hρ,
+    eventually_gt_atTop 0] with m ⟨M, c, f, hf, hM, hc, hi, he⟩ hm
+  obtain ⟨s, -, hsc, hsy⟩ := exists_scaling_meanSqError_le (ν := μ m) (D := D + ρ) hNQ
+    (hρN.trans hNQ) (by linarith) (by linarith) hcond ((h₂ m).div_const _) (hQ m hm)
+  obtain ⟨h1, h2⟩ := hsy (fun x ↦ c (f x)) ((measurable_of_finite c).comp hf) hi (by linarith)
+  exact ⟨M, fun j i ↦ s * c j i, f, hf,
+    hM.trans (exp_le_exp.2 (mul_le_mul_of_nonneg_left (by linarith) (Nat.cast_nonneg m))),
+    fun j ↦ hsc _ (hc j), h1, h2⟩
 
 end InformationTheory

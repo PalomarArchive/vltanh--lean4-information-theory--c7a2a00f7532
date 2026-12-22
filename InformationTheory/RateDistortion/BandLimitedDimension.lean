@@ -1,13 +1,14 @@
 module
 
-public import InformationTheory.RateDistortion.StationaryInterpolation
+public import InformationTheory.RateDistortion.BandLimitedInterpolation
 public import InformationTheory.RateDistortion.WhiteNoiseCovering
 
-/-! # The dimension rate of a stationary band limited ensemble
+/-! # The dimension rate of a band limited ensemble of bounded power
 
-A stationary ensemble of finite power whose functions are the sums of their cardinal series for the
-band `W` has a dimension rate at most `2W` for the root mean square discrepancy, when it has one
-(`dimensionRate_le_of_bandLimited`).
+An ensemble of functions which are the sums of their cardinal series for the band `W`, with
+`E f(t)² ≤ S` at every time `t`, has a dimension rate at most `2W` for the root mean square
+discrepancy, when it has one (`dimensionRate_le_of_bandLimited`). A stationary ensemble of finite
+power is one (`lintegral_sq_apply_eq`).
 
 Proof. Let `W' > W`. The functions are recovered on `[0, T]`, up to a small error, from the
 `2W'T + O(1)` samples at the points `i / 2W'` near `[0, T]` (`lintegral_sub_interpolation_sq_le`).
@@ -132,14 +133,14 @@ private theorem rmsDistance_le_of_near {T ε : ℝ} (hT : 0 < T) (hε : 0 < ε) 
 variable {Ω : Type*} [MeasurableSpace Ω] {P : Measure Ω} [IsProbabilityMeasure P] {W : ℝ}
   {f : Ω → ℝ → ℝ}
 
-/-- **Covering a stationary band limited ensemble.** For `W < W'` and `δ > 0` there is a constant
-`C ≥ 0` such that, for every `ε ∈ (0, 1)` and every large `T`, at most
+/-- **Covering a band limited ensemble of bounded power.** For `W < W'` and `δ > 0` there is a
+constant `C ≥ 0` such that, for every `ε ∈ (0, 1)` and every large `T`, at most
 `exp (T · 2W' (log (1/ε) + C))` functions of the ensemble suffice for all its functions apart from a
 set of measure at most `δ` to be within the root mean square distance `ε` of one of them. -/
 theorem exists_eventually_covering_of_bandLimited (hW : 0 < W) (hf : ∀ t, Measurable fun ω ↦ f ω t)
     (hband : ∀ᵐ ω ∂P, ∀ t, Tendsto (fun M : ℕ ↦ ∑ n ∈ Finset.Icc (-(M : ℤ)) M,
-      f ω (n / (2 * W)) * sinc (π * (2 * W * t - n))) atTop (𝓝 (f ω t)))
-    (hstat : IsStationaryEnsemble (P.map f)) (hpow : Integrable (fun ω ↦ f ω 0 ^ 2) P)
+      f ω (n / (2 * W)) * sinc (π * (2 * W * t - n))) atTop (𝓝 (f ω t))) {S : ℝ}
+    (hpow : ∀ t, ∫⁻ ω, ENNReal.ofReal (f ω t ^ 2) ∂P ≤ ENNReal.ofReal S)
     {W' : ℝ} (hWW' : W < W') {W'' : ℝ} (hW'' : W' < W'') {δ : ℝ} (hδ : 0 < δ) :
     ∃ C : ℝ, 0 ≤ C ∧ ∀ ε ∈ Set.Ioo (0 : ℝ) 1, ∀ᶠ T : ℝ in atTop, ∃ s : Finset Ω,
       P {β | ∀ α ∈ s, ENNReal.ofReal ε < rmsDistance T (f α) (f β)} ≤ ENNReal.ofReal δ ∧
@@ -147,8 +148,10 @@ theorem exists_eventually_covering_of_bandLimited (hW : 0 < W) (hf : ∀ t, Meas
   have hW' : 0 < W' := hW.trans hWW'
   set R := 2 * W' with hR
   have hR0 : 0 < R := by positivity
-  set Q := ∫ ω, f ω 0 ^ 2 ∂P with hQ
-  have hQ0 : 0 ≤ Q := integral_nonneg fun _ ↦ sq_nonneg _
+  set Q := max S 0 with hQ
+  have hQ0 : 0 ≤ Q := le_max_right _ _
+  replace hpow : ∀ t, ∫⁻ ω, ENNReal.ofReal (f ω t ^ 2) ∂P ≤ ENNReal.ofReal Q := fun t ↦
+    (hpow t).trans (ENNReal.ofReal_le_ofReal (le_max_left _ _))
   -- the kernels of the interpolation
   obtain ⟨g, Cg, hCg, hgc, hgle, hint⟩ := exists_interpolation hW hWW'
   set ψ : ℤ → ℝ → ℝ := fun i t ↦ g (t - i / R) * sincPulse W' i t with hψ
@@ -274,8 +277,9 @@ theorem exists_eventually_covering_of_bandLimited (hW : 0 < W) (hf : ∀ t, Meas
           have hs' : Summable fun i ↦ |if i ∈ I then 0 else ψ i t| :=
             Summable.of_nonneg_of_le (fun _ ↦ abs_nonneg _) (fun i ↦ by
               by_cases hi : i ∈ I <;> simp [hi]) hs
-          have h1 := lintegral_sub_interpolation_sq_le hf hband hstat hpow (t := t) (R := R)
-            (ψ := fun i ↦ ψ i t) (fun k ↦ hint k t) I hs' (htail I r hr0 (hfar t ht))
+          have h1 := lintegral_sub_interpolation_sq_le hW hf hband hpow (t := t) hR0
+            (ψ := fun i ↦ ψ i t) (fun k ↦ hint k t) (fun i ↦ hψle i t) I hs'
+            (htail I r hr0 (hfar t ht))
           refine le_trans (le_of_eq (lintegral_congr_ae (hfX.mono fun ω hω ↦ ?_)))
             (h1.trans (ENNReal.ofReal_le_ofReal hr))
           simp only [hY, hω t]
@@ -297,16 +301,21 @@ theorem exists_eventually_covering_of_bandLimited (hW : 0 < W) (hf : ∀ t, Meas
       rw [ENNReal.ofReal_mul (by positivity : 0 ≤ T * (ε ^ 2 / 16))] at h2
       exact (ENNReal.mul_le_mul_iff_right h3 ENNReal.ofReal_ne_top).1 h2
     have h2 : P B₂ ≤ ENNReal.ofReal (δ / 2) := by
-      have h3 := fun t ↦ integral_sq_apply_eq hf hstat hpow t
+      have h3 : ∀ t, Integrable (fun ω ↦ f ω t ^ 2) P ∧ ∫ ω, f ω t ^ 2 ∂P ≤ Q := fun t ↦ by
+        have hm := ((hf t).pow_const 2).aestronglyMeasurable (μ := P)
+        have h0 : 0 ≤ᵐ[P] fun ω ↦ f ω t ^ 2 := Eventually.of_forall fun ω ↦ sq_nonneg _
+        refine ⟨⟨hm, (hasFiniteIntegral_iff_ofReal h0).2 ((hpow t).trans_lt ENNReal.ofReal_lt_top)⟩,
+          ?_⟩
+        rw [integral_eq_lintegral_of_nonneg_ae h0 hm]
+        exact ENNReal.toReal_le_of_le_ofReal hQ0 (hpow t)
       have hi : Integrable (fun ω ↦ ∑ i : Fin m, f ω ((p + (i : ℕ) : ℤ) / R) ^ 2) P :=
-        integrable_finsetSum _ fun i _ ↦ (h3 _).1.integrable_sq
-      have h4 : ∫ ω, ∑ i : Fin m, f ω ((p + (i : ℕ) : ℤ) / R) ^ 2 ∂P = m * Q := by
-        rw [integral_finsetSum _ fun i _ ↦ (h3 _).1.integrable_sq,
-          Finset.sum_congr rfl fun i _ ↦ (h3 _).2]
-        simp [hQ]
-      have h5 := mul_meas_ge_le_integral_of_nonneg (μ := P) (Eventually.of_forall fun ω ↦
-        Finset.sum_nonneg fun i _ ↦ sq_nonneg (f ω ((p + ((i : Fin m) : ℕ) : ℤ) / R))) hi (m * A)
-      rw [h4] at h5
+        integrable_finsetSum _ fun i _ ↦ (h3 _).1
+      have h4 : ∫ ω, ∑ i : Fin m, f ω ((p + (i : ℕ) : ℤ) / R) ^ 2 ∂P ≤ m * Q := by
+        rw [integral_finsetSum _ fun i _ ↦ (h3 _).1]
+        exact (Finset.sum_le_sum fun i _ ↦ (h3 _).2).trans (by simp)
+      have h5 := (mul_meas_ge_le_integral_of_nonneg (μ := P) (Eventually.of_forall fun ω ↦
+        Finset.sum_nonneg fun i _ ↦ sq_nonneg (f ω ((p + ((i : Fin m) : ℕ) : ℤ) / R))) hi
+        (m * A)).trans h4
       have h6 : P.real B₂ ≤ δ / 2 := by
         have h7 : m * A * P.real B₂ ≤ m * A * (δ / 2) := by
           refine h5.trans ?_
@@ -404,16 +413,16 @@ theorem exists_eventually_covering_of_bandLimited (hW : 0 < W) (hf : ∀ t, Meas
           calc m * (log (1 / ε) + C) ≤ 2 * W'' * T * (log (1 / ε) + C) := by gcongr
             _ = _ := by ring
 
-/-- **The dimension rate of a stationary band limited ensemble** of finite power is at most `2W`,
-when it exists. White noise of the band `W` is such an ensemble, of dimension rate `2W`
+/-- **The dimension rate of a band limited ensemble of bounded power** is at most `2W`, when it
+exists. White noise of the band `W` is such an ensemble, of dimension rate `2W`
 (`hasDimensionRate_whiteNoise`). -/
 theorem dimensionRate_le_of_bandLimited (hW : 0 < W) (hf : ∀ t, Measurable fun ω ↦ f ω t)
     (hband : ∀ᵐ ω ∂P, ∀ t, Tendsto (fun M : ℕ ↦ ∑ n ∈ Finset.Icc (-(M : ℤ)) M,
-      f ω (n / (2 * W)) * sinc (π * (2 * W * t - n))) atTop (𝓝 (f ω t)))
-    (hstat : IsStationaryEnsemble (P.map f)) (hpow : Integrable (fun ω ↦ f ω 0 ^ 2) P) {dim : ℝ}
+      f ω (n / (2 * W)) * sinc (π * (2 * W * t - n))) atTop (𝓝 (f ω t))) {S : ℝ}
+    (hpow : ∀ t, ∫⁻ ω, ENNReal.ofReal (f ω t ^ 2) ∂P ≤ ENNReal.ofReal S) {dim : ℝ}
     (hdim : HasDimensionRate P (fun T α β ↦ rmsDistance T (f α) (f β)) dim) : dim ≤ 2 * W := by
   refine hdim.le_of_eventually_covering (by positivity) fun δ hδ η hη ↦ ?_
-  obtain ⟨C, hC, h⟩ := exists_eventually_covering_of_bandLimited hW hf hband hstat hpow
+  obtain ⟨C, hC, h⟩ := exists_eventually_covering_of_bandLimited hW hf hband hpow
     (W' := W + η / 4) (by linarith) (W'' := W + η / 2) (by linarith) hδ
   refine ⟨2 * (W + η / 2) * C, ?_⟩
   filter_upwards [Ioo_mem_nhdsGT (one_pos : (0 : ℝ) < 1)] with ε hε

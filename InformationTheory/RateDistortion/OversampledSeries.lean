@@ -13,15 +13,8 @@ function of the band `W' - W` and `g(0) = 1` (`exists_interpolation`). So the in
 bounded, and the samples far from a time interval contribute little to the values in it, for any
 bounded sequence of samples.
 
-The averages `(1/J) ∑_{j, l < J} a_{j-l}` are the means of the symmetric partial sums of a series
-(`sum_range_sub_eq`), and the corresponding means of the series `∑ₖ sₖ(t) e^{2πikθ}` are bounded by
-`1` (`norm_fejer_sincPulse_le`), being averages of numbers of modulus `1` against the kernel of
-Fejér.
-
 ## Main statements
 
-* `InformationTheory.sum_range_sub_eq`
-* `InformationTheory.norm_fejer_sincPulse_le`
 * `InformationTheory.exists_interpolation`
 -/
 
@@ -51,122 +44,7 @@ theorem sinc_pi_eq_integral (x : ℝ) :
     push_cast
     field_simp
 
-/-- The double sum of `a_{j-l}` over `j, l < J` is the sum of the symmetric partial sums of `a`. -/
-theorem sum_range_sub_eq {E : Type*} [AddCommGroup E] (b : ℤ → E) (J : ℕ) :
-    ∑ j ∈ Finset.range J, ∑ l ∈ Finset.range J, b ((j : ℤ) - l) =
-      ∑ M ∈ Finset.range J, ∑ k ∈ Finset.Icc (-(M : ℤ)) M, b k := by
-  induction J with
-  | zero => simp
-  | succ J ih =>
-    rw [Finset.sum_range_succ, Finset.sum_range_succ (fun M ↦ ∑ k ∈ Finset.Icc (-(M : ℤ)) M, b k),
-      ← ih]
-    simp only [Finset.sum_range_succ (fun l ↦ b (_ - (l : ℤ)))]
-    rw [Finset.sum_add_distrib, add_assoc]
-    congr 1
-    -- the new terms are the symmetric partial sum of order `J`
-    have hsplit : Finset.Icc (-(J : ℤ)) J =
-        (Finset.range J).image (fun j : ℕ ↦ (j : ℤ) - J) ∪
-          (Finset.range (J + 1)).image (fun l : ℕ ↦ (J : ℤ) - l) := by
-      ext k
-      simp only [Finset.mem_Icc, Finset.mem_union, Finset.mem_image, Finset.mem_range]
-      constructor
-      · intro h
-        by_cases hk : k < 0
-        · exact Or.inl ⟨(k + J).toNat, by omega, by omega⟩
-        · exact Or.inr ⟨(J - k).toNat, by omega, by omega⟩
-      · rintro (⟨j, hj, rfl⟩ | ⟨l, hl, rfl⟩) <;> omega
-    have hdisj : Disjoint ((Finset.range J).image fun j : ℕ ↦ (j : ℤ) - J)
-        ((Finset.range (J + 1)).image fun l : ℕ ↦ (J : ℤ) - l) := by
-      rw [Finset.disjoint_left]
-      simp only [Finset.mem_image, Finset.mem_range]
-      rintro _ ⟨j, hj, rfl⟩ ⟨l, hl, h⟩
-      omega
-    rw [hsplit, Finset.sum_union hdisj, Finset.sum_image (fun x _ y _ h ↦ by omega),
-      Finset.sum_image (fun x _ y _ h ↦ by omega), Finset.sum_range_succ]
-
 variable {W : ℝ}
-
-/-- The means of order `J` of the series `∑ₖ sₖ(t) e^{2πikθ}` are bounded by `1`. -/
-theorem norm_fejer_sincPulse_le {J : ℕ} (hJ : 0 < J) (t θ : ℝ) :
-    ‖(J : ℂ)⁻¹ * ∑ j ∈ Finset.range J, ∑ l ∈ Finset.range J,
-      (sincPulse W ((j : ℤ) - l) t : ℂ) *
-        Complex.exp ((2 * π * ((j : ℝ) - l) * θ : ℝ) * Complex.I)‖ ≤ 1 := by
-  have hJ' : (0 : ℝ) < J := Nat.cast_pos.2 hJ
-  set x := 2 * W * t with hx
-  -- the kernel
-  set S : ℝ → ℂ := fun φ ↦ ∑ j ∈ Finset.range J, Complex.exp ((2 * π * j * (θ - φ) : ℝ) * Complex.I)
-    with hS
-  have hSc : Continuous S := by fun_prop
-  have hsq : ∀ φ, ((‖S φ‖ ^ 2 : ℝ) : ℂ) = ∑ j ∈ Finset.range J, ∑ l ∈ Finset.range J,
-      Complex.exp ((2 * π * ((j : ℝ) - l) * (θ - φ) : ℝ) * Complex.I) := fun φ ↦ by
-    rw [← Complex.normSq_eq_norm_sq, Complex.normSq_eq_conj_mul_self, hS]
-    simp only [map_sum]
-    rw [Finset.sum_mul_sum, Finset.sum_comm]
-    refine Finset.sum_congr rfl fun j _ ↦ Finset.sum_congr rfl fun l _ ↦ ?_
-    rw [← Complex.exp_conj, ← Complex.exp_add]
-    congr 1
-    simp only [map_mul, Complex.conj_ofReal, Complex.conj_I]
-    push_cast
-    ring
-  -- the mean as an integral against the kernel
-  have h1 : ∑ j ∈ Finset.range J, ∑ l ∈ Finset.range J, (sincPulse W ((j : ℤ) - l) t : ℂ) *
-      Complex.exp ((2 * π * ((j : ℝ) - l) * θ : ℝ) * Complex.I) =
-      ∫ φ in (-(1 / 2) : ℝ)..(1 / 2), Complex.exp ((2 * π * x * φ : ℝ) * Complex.I) *
-        ((‖S φ‖ ^ 2 : ℝ) : ℂ) := by
-    simp only [hsq, Finset.mul_sum]
-    have hc : ∀ j l : ℕ, Continuous fun φ : ℝ ↦ Complex.exp ((2 * π * x * φ : ℝ) * Complex.I) *
-        Complex.exp ((2 * π * ((j : ℝ) - l) * (θ - φ) : ℝ) * Complex.I) := fun j l ↦ by fun_prop
-    rw [intervalIntegral.integral_finsetSum fun j _ ↦
-      (continuous_finsetSum _ fun l _ ↦ hc j l).intervalIntegrable _ _]
-    refine Finset.sum_congr rfl fun j _ ↦ ?_
-    rw [intervalIntegral.integral_finsetSum fun l _ ↦ (hc j l).intervalIntegrable _ _]
-    refine Finset.sum_congr rfl fun l _ ↦ ?_
-    rw [sincPulse, sinc_pi_eq_integral, ← intervalIntegral.integral_mul_const]
-    refine intervalIntegral.integral_congr fun φ _ ↦ ?_
-    rw [← Complex.exp_add, ← Complex.exp_add]
-    congr 1
-    rw [hx]
-    push_cast
-    ring
-  -- the kernel has the integral `J`
-  have h2 : ∫ φ in (-(1 / 2) : ℝ)..(1 / 2), ‖S φ‖ ^ 2 = J := by
-    have h3 : ((∫ φ in (-(1 / 2) : ℝ)..(1 / 2), ‖S φ‖ ^ 2 : ℝ) : ℂ) = J := by
-      rw [← intervalIntegral.integral_ofReal]
-      simp only [hsq]
-      have hc : ∀ j l : ℕ, Continuous fun φ : ℝ ↦
-          Complex.exp ((2 * π * ((j : ℝ) - l) * (θ - φ) : ℝ) * Complex.I) := fun j l ↦ by fun_prop
-      rw [intervalIntegral.integral_finsetSum fun j _ ↦
-        (continuous_finsetSum _ fun l _ ↦ hc j l).intervalIntegrable _ _]
-      have h4 : ∀ j ∈ Finset.range J, ∫ φ in (-(1 / 2) : ℝ)..(1 / 2), ∑ l ∈ Finset.range J,
-          Complex.exp ((2 * π * ((j : ℝ) - l) * (θ - φ) : ℝ) * Complex.I) = 1 := by
-        intro j hj
-        rw [intervalIntegral.integral_finsetSum fun l _ ↦ (hc j l).intervalIntegrable _ _]
-        have h5 : ∀ l : ℕ, ∫ φ in (-(1 / 2) : ℝ)..(1 / 2),
-            Complex.exp ((2 * π * ((j : ℝ) - l) * (θ - φ) : ℝ) * Complex.I) =
-            Complex.exp ((2 * π * ((j : ℝ) - l) * θ : ℝ) * Complex.I) *
-              (sinc (π * ((l : ℤ) - (j : ℤ) : ℤ)) : ℂ) := fun l ↦ by
-          rw [sinc_pi_eq_integral, ← intervalIntegral.integral_const_mul]
-          refine intervalIntegral.integral_congr fun φ _ ↦ ?_
-          rw [← Complex.exp_add]
-          congr 1
-          push_cast
-          ring
-        simp only [h5]
-        rw [Finset.sum_eq_single_of_mem j hj fun l _ hl ↦ ?_]
-        · simp
-        · have h6 : ((l : ℤ) - (j : ℤ) : ℤ) ≠ 0 := by omega
-          have h7 : π * (((l : ℤ) - (j : ℤ) : ℤ) : ℝ) ≠ 0 :=
-            mul_ne_zero pi_pos.ne' (by exact_mod_cast h6)
-          rw [sinc_of_ne_zero h7, mul_comm π, Real.sin_int_mul_pi]
-          simp
-      rw [Finset.sum_congr rfl h4]
-      simp
-    exact_mod_cast h3
-  rw [h1, norm_mul, norm_inv, Complex.norm_natCast, inv_mul_le_iff₀ hJ', mul_one, ← h2]
-  refine intervalIntegral.norm_integral_le_of_norm_le (by norm_num)
-    (ae_of_all _ fun φ _ ↦ ?_) ((hSc.norm.pow 2).intervalIntegrable _ _)
-  rw [norm_mul, Complex.norm_exp_ofReal_mul_I, one_mul, Complex.norm_real,
-    Real.norm_of_nonneg (sq_nonneg _)]
 
 /-- **Interpolation with a fast decreasing kernel.** For `W < W'` there is a continuous function
 `g`, bounded by a multiple of `(1 + u²)⁻²`, such that the pulses of the band `W` are recovered from

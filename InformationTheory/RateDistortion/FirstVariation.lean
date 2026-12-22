@@ -7,9 +7,10 @@ public import Mathlib.Probability.Kernel.Composition.WithDensity
 /-! # The first variation of the rate
 
 To find the systems of least rate for a given fidelity, Shannon (1948) applies Lagrange's method to
-`∬ [P(x, y) log (P(x, y) / (P(x) P(y))) + λ P(x, y) ρ(x, y) + ν(x) P(x, y)] dx dy`, and the first
-variation on `P(x, y)` leads to `P_y(x) = B(x) e^{-λ ρ(x, y)}`. This file carries out the variation,
-for any source law `μ` and any system `κ`.
+`∬ [P(x, y) log (P(x, y) / (P(x) P(y))) + μ P(x, y) ρ(x, y) + ν(x) P(x, y)] dx dy`, and the first
+variation on `P(x, y)` leads to `P_y(x) = B(x) e^{-λ ρ(x, y)}`, where `λ` is the multiplier `μ` when
+the logarithms are natural. This file carries out the variation, for any source law and any system
+`κ`; in it the multiplier is `λ`, and `μ` is the law of the source.
 
 **The variations.** The system `κ` is varied into `κ_t(x, dy) = (1 + t η(x, y)) κ(x, dy)`, for a
 bounded `η` with `∫ η(x, y) κ(x, dy) = 0` for every `x` (`IsSystemVariation`, `variedSystem`). This
@@ -24,7 +25,8 @@ constraint keeps the total probability `1` at every `x`; it is the one of the mu
 `I(P') = D(P' ‖ μ × q) - D(q' ‖ q)` and `D(P' ‖ μ × q) = D(P' ‖ P) + ∫ (1 + η) log f dP`; the bounds
 follow from `0 ≤ D(q' ‖ q) ≤ D(P' ‖ P) ≤ ∫ η² dP`, the last one by `log (1 + u) ≤ u`. So the
 derivative of `I(κ_t)` at `t = 0` is `∫ η log f dP`, with no derivative taken under an integral.
- **The variational equation.** The first variation of `I + λ ∫ ρ` is zero for every `η` exactly when
+
+**The variational equation.** The first variation of `I + λ ∫ ρ` is zero for every `η` exactly when
 `f(x, y) = B(x) e^{-λ ρ(x, y)}` where `f > 0` (`forall_variation_iff_exists_exp_form`): a function
 orthogonal to every `η` is a function of `x`, as one sees with `η` its sign less the mean of the
 sign over `y`. This gives the form of a system that minimizes the Lagrangian, and that of a system
