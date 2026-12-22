@@ -339,7 +339,7 @@ theorem maximal_source_unique (ch : Channel Q A) (hsc : ch.IsStronglyConnected)
       field_simp [(hB l).ne', (hB i).ne']
   have hsum := (ch.toLib.lineSource hline).stateMatrix_mem_rowStochastic
   rw [ch.toLib.lineSource_stateMatrix hline] at hsum
-  refine ⟨rfl, hP'.eq_of_isIrreducible hsum ?_ hst⟩
+  refine ⟨rfl, hP'.eq_of_isIrreducible ?_ hst⟩
   have hirr := (ch.toLib.isStronglyConnected_iff_isIrreducible hW).1 hsc'
   rw [Matrix.isIrreducible_iff_exists_pow_pos (Matrix.mem_rowStochastic_iff_sum.1 hsum).1]
   intro i j

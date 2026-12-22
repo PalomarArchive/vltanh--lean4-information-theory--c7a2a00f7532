@@ -214,36 +214,15 @@ open scoped Matrix
 
 variable {S : ℝ → ℝ}
 
-theorem toeplitz_eq (S : ℝ → ℝ) (n : ℕ) : toeplitz S n = Matrix.of fun i j : Fin n ↦
-    ∫ ν in (-1 / 2 : ℝ)..(1 / 2), S ν * cos (2 * π * ((i : ℤ) - j : ℤ) * ν) := by
+theorem toeplitz_eq (S : ℝ → ℝ) (n : ℕ) :
+    toeplitz S n = InformationTheory.spectralToeplitz S n := by
   ext i j
-  simp [toeplitz]
+  simp [toeplitz, InformationTheory.spectralToeplitz, InformationTheory.spectralCovariance]
 
 theorem posDef_toeplitz (hS₀ : ∀ ν, 0 ≤ S ν)
     (hSpos : ∀ᵐ ν ∂(volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))), 0 < S ν)
-    (hSeven : ∀ ν, S (-ν) = S ν) (hS : IntervalIntegrable S volume (-1 / 2) (1 / 2)) (n : ℕ) :
-    (toeplitz S n).PosDef := by
-  have hle : (-1 / 2 : ℝ) ≤ 1 / 2 := by norm_num
-  have hS' := (intervalIntegrable_iff_integrableOn_Ioc_of_le hle).1 hS
-  have hsq : ∀ ν, ‖((√(S ν) : ℝ) : ℂ)‖ ^ 2 = S ν := fun ν ↦ by
-    rw [Complex.norm_real, norm_eq_abs, sq_abs, sq_sqrt (hS₀ ν)]
-  have h := InformationTheory.posDef_toeplitz_frequencyResponse (R := fun ν ↦ ((√(S ν) : ℝ) : ℂ))
-    ?_ (fun ν ↦ by simp [hSeven]) ?_ n
-  · simpa only [hsq, ← toeplitz_eq] using h
-  · have hm : AEStronglyMeasurable (fun ν ↦ ((√(S ν) : ℝ) : ℂ))
-        (volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))) :=
-      Complex.continuous_ofReal.comp_aestronglyMeasurable
-        (continuous_sqrt.comp_aestronglyMeasurable hS'.aestronglyMeasurable)
-    rw [← memLp_norm_iff hm, memLp_two_iff_integrable_sq hm.norm]
-    exact hS'.congr (.of_forall fun ν ↦ (hsq ν).symm)
-  · intro h0
-    have h1 : ∀ᵐ ν ∂(volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))), False := by
-      filter_upwards [h0, hSpos] with ν h2 h3
-      rw [Complex.ofReal_eq_zero] at h2
-      exact (sqrt_pos.2 h3).ne' h2
-    have h2 := Measure.restrict_eq_zero.1 (ae_eq_bot.1 (eventually_false_iff_eq_bot.1 h1))
-    rw [volume_Ioc] at h2
-    norm_num at h2
+    (hS : IntervalIntegrable S volume (-1 / 2) (1 / 2)) (n : ℕ) : (toeplitz S n).PosDef :=
+  toeplitz_eq S n ▸ InformationTheory.posDef_spectralToeplitz hS₀ hSpos hS n
 
 theorem diffEntropy_gaussianDensity_toeplitz {n : ℕ} {A : Matrix (Fin n) (Fin n) ℝ}
     (hA : A.PosDef) :
@@ -415,7 +394,7 @@ theorem hasEntropyRate_of_iIndepFun (hT : MeasurePreserving T μ μ) (hx : Measu
   · refine tendsto_const_nhds.congr' ?_
     filter_upwards [eventually_gt_atTop 0] with n hn
     have : (n : ℝ) ≠ 0 := by positivity
-    rw [InformationTheory.diffEntropy_fintype_prod n hfp.2.1 hfp.2.2 hfint,
+    rw [InformationTheory.diffEntropy_prod n hfp hfint,
       entropy_eq_of_density hfp hlaw1]
     field_simp
 
@@ -456,9 +435,10 @@ theorem tendsto_log_det_toeplitz (hS0 : ∀ ν, 0 ≤ S ν)
     (∀ n, (toeplitz S n).PosDef) ∧
       Tendsto (fun n : ℕ ↦ log (toeplitz S n).det / n) atTop
         (𝓝 (∫ ν in (-1 / 2 : ℝ)..(1 / 2), log (S ν))) := by
-  have hpos := posDef_toeplitz hS0 hSpos hSeven hS
+  have hpos := posDef_toeplitz hS0 hSpos hS
   refine ⟨hpos, ?_⟩
-  have h := InformationTheory.hasDiffEntropyRate_gaussianDensity_toeplitz hS0 hSpos hSeven hS hlog
+  have h := InformationTheory.hasDiffEntropyRate_gaussianDensity_spectralToeplitz hS0 hSpos hSeven
+    hS hlog
   simp only [InformationTheory.HasDiffEntropyRate, ← toeplitz_eq,
     diffEntropy_gaussianDensity_toeplitz (hpos _)] at h
   have h2 := (h.sub_const (1 / 2 * log (2 * π * exp 1))).const_mul 2
@@ -485,7 +465,7 @@ theorem hasEntropyRate_of_isGaussianProcess (hS0 : ∀ ν, 0 ≤ S ν)
       ∫ ν in (-1 / 2 : ℝ)..(1 / 2), S ν * cos (2 * π * k * ν)) :
     HasEntropyRate T x μ
       (1 / 2 * log (2 * π * exp 1) + 1 / 2 * ∫ ν in (-1 / 2 : ℝ)..(1 / 2), log (S ν)) := by
-  have hpos := posDef_toeplitz hS0 hSpos hSeven hS
+  have hpos := posDef_toeplitz hS0 hSpos hS
   have hYm : ∀ k : ℕ, Measurable fun ω ↦ x (T^[k] ω) := fun k ↦ hx.comp (hT.measurable.iterate k)
   -- the covariances of two samples depend on the difference of the times
   have hle : ∀ i j : ℕ, j ≤ i → cov[fun ω ↦ x (T^[i] ω), fun ω ↦ x (T^[j] ω); μ] =
@@ -522,7 +502,8 @@ theorem hasEntropyRate_of_isGaussianProcess (hS0 : ∀ ν, 0 ≤ S ν)
   · rw [hlaw, hasFiniteEntropy_map_iff _ (hadd n _), hasFiniteEntropy_iff_of_density (hd n) rfl]
     exact InformationTheory.integrable_negMulLog_gaussianDensity (hpos n).inv
   · refine Tendsto.congr (fun n ↦ ?_)
-      (InformationTheory.hasDiffEntropyRate_gaussianDensity_toeplitz hS0 hSpos hSeven hS hlog)
+      (InformationTheory.hasDiffEntropyRate_gaussianDensity_spectralToeplitz hS0 hSpos hSeven hS
+        hlog)
     rw [hlaw, entropy_map _ (hadd n _) (withDensity_absolutelyContinuous _ _),
       entropy_eq_of_density (hd n) rfl, toeplitz_eq]
 
