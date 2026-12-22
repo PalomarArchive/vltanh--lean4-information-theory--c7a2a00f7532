@@ -9,6 +9,7 @@ public import InformationTheory.Channels.CodingExistence
 public import InformationTheory.Channels.CodingFans
 public import InformationTheory.Channels.CodingRandomCodebook
 public import InformationTheory.Channels.CodingRandomSource
+public import InformationTheory.Channels.CodingTransducer
 public import InformationTheory.Channels.CodingZeroEntropy
 public import InformationTheory.Channels.Fano
 public import InformationTheory.Channels.HiddenMarkov

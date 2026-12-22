@@ -169,7 +169,8 @@ theorem hasBlockDensities_of_iIndepFun {P : Measure Ω} [IsProbabilityMeasure P]
   have hfi : Integrable f := by
     refine ⟨hfm.aestronglyMeasurable, (hasFiniteIntegral_iff_ofReal (ae_of_all _ hf)).2 ?_⟩
     have h : (volume.withDensity fun x ↦ ENNReal.ofReal (f x)) Set.univ = 1 := by
-      rw [← (hlaw 0).map_eq, Measure.map_apply (hX 0) MeasurableSet.univ, Set.preimage_univ, measure_univ]
+      rw [← (hlaw 0).map_eq, Measure.map_apply (hX 0) MeasurableSet.univ, Set.preimage_univ,
+        measure_univ]
     rw [withDensity_apply _ MeasurableSet.univ, setLIntegral_univ] at h
     rw [h]
     exact ENNReal.one_lt_top

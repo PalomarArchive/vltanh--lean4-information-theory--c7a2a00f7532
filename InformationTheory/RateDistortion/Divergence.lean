@@ -12,9 +12,9 @@ For a joint law `P` with first marginal `μ` and a probability measure `r` on th
 bounds the average of a function `F` under `P` by `D(P ‖ M) + log ∫ e^F dM`.
 
 The divergence is jointly convex: of two pairs of laws, one is chosen by a coin; the divergence of
-the laws of the outcome and the coin is the mean of the two divergences, and forgetting the coin does
-not increase it. So the mutual information is convex in the system of transmission, for a given law
-of the message.
+the laws of the outcome and the coin is the mean of the two divergences, and forgetting the coin
+does not increase it. So the mutual information is convex in the system of transmission, for a given
+law of the message.
 
 ## Main statements
 
@@ -226,8 +226,8 @@ theorem klDiv_add_smul_le (P₁ P₂ Q₁ Q₂ : Measure α) [IsProbabilityMeasu
   rfl
 
 /-- **The rate of a mixture of two systems.** For two joint laws `P₁`, `P₂` with the same first
-marginal and weights `a + b = 1`, `I(a P₁ + b P₂) ≤ a I(P₁) + b I(P₂)`: the products of the marginals
-mix in the same way, and the divergence is jointly convex. -/
+marginal and weights `a + b = 1`, `I(a P₁ + b P₂) ≤ a I(P₁) + b I(P₂)`: the products of the
+marginals mix in the same way, and the divergence is jointly convex. -/
 theorem mutualInfoMeasure_add_smul_le {P₁ P₂ : Measure (α × β)} [IsProbabilityMeasure P₁]
     [IsProbabilityMeasure P₂] (hfst : P₁.fst = P₂.fst) {a b : ℝ≥0∞} (hab : a + b = 1) :
     mutualInfoMeasure (a • P₁ + b • P₂) ≤ a * mutualInfoMeasure P₁ + b * mutualInfoMeasure P₂ := by

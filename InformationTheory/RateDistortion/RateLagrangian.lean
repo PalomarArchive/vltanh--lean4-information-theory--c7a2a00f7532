@@ -17,8 +17,8 @@ determined to give the required fidelity and `B(x)` is chosen to satisfy
 * The partial solution is a solution: if the joint law of a system has the form
   `B(x) e^{-λ ρ(x, y)}` with `∫ B(x) e^{-λ ρ(x, y)} dx ≤ 1` for every `y`, the system minimizes the
   Lagrangian, so it attains the rate for its fidelity.
-* The rate `R(v)` is a convex function of the fidelity `v`, since the mutual information is convex in
-  the system (`rateAtFidelity_add_mul_le`).
+* The rate `R(v)` is a convex function of the fidelity `v`, since the mutual information is convex
+  in the system (`rateAtFidelity_add_mul_le`).
 * So the multiplier exists. If a system attains `R(v₁)`, `R` is finite at some `v₀ < v₁` and
   `R(v₂) < R(v₁)` for some `v₂ > v₁`, then a supporting line of `R` at `v₁` has a slope `-λ < 0`,
   and the system minimizes the Lagrangian for this `λ`. Both conditions are needed. For a fair bit

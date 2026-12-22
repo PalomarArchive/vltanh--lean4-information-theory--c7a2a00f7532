@@ -132,7 +132,8 @@ theorem map_add_whiteNoise_eq_withDensity {A : Type*} [MeasurableSpace A] {β : 
   · refine lintegral_congr fun u ↦ ?_
     by_cases hu : u ∈ s
     · simp only [Set.indicator_of_mem hu]
-      rw [mixtureDensity, ofReal_integral_eq_lintegral_ofReal (integrable_whiteNoiseDensity_sub hv hN u)
+      rw [mixtureDensity,
+        ofReal_integral_eq_lintegral_ofReal (integrable_whiteNoiseDensity_sub hv hN u)
         (ae_of_all _ fun a ↦ (whiteNoiseDensity_pos hN _).le)]
     · simp only [Set.indicator_of_notMem hu, lintegral_zero]
   · exact ((hm2.comp measurable_swap).indicator (measurable_snd hs)).aemeasurable

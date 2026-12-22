@@ -51,9 +51,9 @@ Gaussian (Cramér 1936).
 For a stationary Gaussian noise sequence with an even spectral density `S` on `[-1/2, 1/2]`
 (covariances `E Z₀ Zₖ = ∫ S(ν) cos 2πkν dν`), positive almost everywhere with `log S` integrable,
 the entropy per sample is `(1/2) log 2πe + (1/2) ∫ log S` (Szegő's limit theorem for Toeplitz
-determinants, Szegő 1920: `hasDiffEntropyRate_gaussianDensity_spectralToeplitz`), so that its entropy
-power is the geometric mean `exp ∫ log S` of the spectral density, which is also the mean square
-error of the best linear prediction of a sample from all those before it (Kolmogorov 1941).
+determinants, Szegő 1920: `hasDiffEntropyRate_gaussianDensity_spectralToeplitz`), so that its
+entropy power is the geometric mean `exp ∫ log S` of the spectral density, which is also the mean
+square error of the best linear prediction of a sample from all those before it (Kolmogorov 1941).
 
 ## Main statements
 

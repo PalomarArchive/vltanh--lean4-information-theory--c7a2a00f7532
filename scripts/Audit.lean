@@ -12,6 +12,7 @@ import all InformationTheory.Channels.CodingExistence
 import all InformationTheory.Channels.CodingFans
 import all InformationTheory.Channels.CodingRandomCodebook
 import all InformationTheory.Channels.CodingRandomSource
+import all InformationTheory.Channels.CodingTransducer
 import all InformationTheory.Channels.CodingZeroEntropy
 import all InformationTheory.Channels.Fano
 import all InformationTheory.Channels.HiddenMarkov
