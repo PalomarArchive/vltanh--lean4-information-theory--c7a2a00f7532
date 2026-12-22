@@ -26,6 +26,9 @@ large but fixed.
 
 * `InformationTheory.le_capacityPerTimeLiminf`, `InformationTheory.capacityPerTimeLimsup_le`
 * `InformationTheory.capacityPerTimeLimsup_peakConstraint_le`
+* `InformationTheory.diffEntropy_received_le_log_integral_exp_add`,
+  `InformationTheory.log_volume_le_diffEntropy_received_uniform`: an upper bound for the entropy of
+  the received signal by a cross entropy, and a lower bound for the uniform law on a set.
 * `InformationTheory.eventually_diffEntropy_received_le`,
   `InformationTheory.eventually_diffEntropy_received_le_uniform_cube_add`: the entropy of the
   received signal under the limitation of the samples.
@@ -118,6 +121,116 @@ theorem capacityPerTimeLimsup_peakConstraint_le (hW : 0 < W) (hS : 0 ≤ S) (hN 
   ring
 
 section Large
+
+/-- **The entropy of the received signal is at most a cross entropy.** Let `φ ≥ 0` be a function
+such that `exp (-φ)` is integrable, and let `φ (x + z) ≤ ψ z` for almost all signals `x` and all
+values `z` of the noise. Then the entropy of the signal received through white Gaussian noise is at
+most `log ∫ exp (-φ)` plus the mean of `ψ` over the noise. Proof: Gibbs's inequality with the
+density proportional to `exp (-φ)`. -/
+theorem diffEntropy_received_le_log_integral_exp_add (hN : 0 < N) {μ : Measure (Fin n → ℝ)}
+    [IsProbabilityMeasure μ] (hμ₂ : ∀ i, Integrable (fun x ↦ x i ^ 2) μ) {φ ψ : (Fin n → ℝ) → ℝ}
+    (hφ : Measurable φ) (hφ₀ : ∀ y, 0 ≤ φ y) (hφi : Integrable fun y ↦ exp (-φ y))
+    (hψ : Integrable ψ (whiteNoise n N)) (h : ∀ᵐ x ∂μ, ∀ z, φ (x + z) ≤ ψ z) :
+    diffEntropy (fun y : Fin n → ℝ ↦ ∫ x, whiteNoiseDensity N (y - x) ∂μ) ≤
+      log (∫ y, exp (-φ y)) + ∫ z, ψ z ∂(whiteNoise n N) := by
+  set c := ∫ y, exp (-φ y) with hc
+  have hc0 : 0 < c := integral_exp_pos hφi
+  set m := mixtureDensity (whiteNoiseDensity (n := n) N) id μ with hm
+  change diffEntropy m ≤ _
+  have hid : Measurable (id : (Fin n → ℝ) → Fin n → ℝ) := measurable_id
+  have hd : IsProbDensity m := isProbDensity_mixtureDensity hid hN
+  have hmm : AEMeasurable m volume := hd.2.1.1.aemeasurable
+  -- the comparison density
+  have hgd : IsProbDensity fun y ↦ exp (-φ y) / c :=
+    ⟨fun y ↦ (div_pos (exp_pos _) hc0).le, hφi.div_const c, by
+      rw [integral_div, ← hc, div_self hc0.ne']⟩
+  have hlogg : ∀ y, log (exp (-φ y) / c) = -(log c + φ y) := fun y ↦ by
+    rw [log_div (exp_pos _).ne' hc0.ne', log_exp]; ring
+  have hloggm : Measurable fun y ↦ log (exp (-φ y) / c) := by
+    simp_rw [hlogg]; exact (measurable_const.add hφ).neg
+  -- expectations under the joint law of signal and noise
+  have hlaw := map_add_whiteNoise_eq_withDensity (β := μ) hN hid
+  rw [← hm] at hlaw
+  have hms : Measurable fun p : (Fin n → ℝ) × (Fin n → ℝ) ↦ id p.1 + p.2 :=
+    measurable_fst.add measurable_snd
+  have hle : ∀ᵐ p ∂(μ.prod (whiteNoise n N)), φ (id p.1 + p.2) ≤ ψ p.2 := by
+    filter_upwards [Measure.quasiMeasurePreserving_fst.ae h] with p hp using hp p.2
+  have hi0 : Integrable (fun p : (Fin n → ℝ) × (Fin n → ℝ) ↦ φ (id p.1 + p.2))
+      (μ.prod (whiteNoise n N)) :=
+    (hψ.comp_snd μ).mono' (hφ.comp hms).aestronglyMeasurable
+      (hle.mono fun p hp ↦ by rwa [norm_of_nonneg (hφ₀ _)])
+  have hle' : ∫ p, φ (id p.1 + p.2) ∂(μ.prod (whiteNoise n N)) ≤ ∫ z, ψ z ∂(whiteNoise n N) := by
+    refine (integral_mono_ae hi0 (hψ.comp_snd μ) hle).trans (le_of_eq ?_)
+    rw [integral_prod _ (hψ.comp_snd μ)]
+    simp
+  have hi2 : Integrable fun y ↦ m y * log (exp (-φ y) / c) := by
+    rw [← integrable_withDensity_ofReal_iff hmm hd.1, ← hlaw,
+      integrable_map_measure hloggm.aestronglyMeasurable hms.aemeasurable]
+    change Integrable (fun p : (Fin n → ℝ) × (Fin n → ℝ) ↦ log (exp (-φ (id p.1 + p.2)) / c))
+      (μ.prod (whiteNoise n N))
+    simp_rw [hlogg]
+    exact ((integrable_const _).add hi0).neg
+  refine (diffEntropy_le_neg_integral_mul_log hd hgd
+    (ae_of_all _ fun y h ↦ absurd h (div_pos (exp_pos _) hc0).ne')
+    (integrable_negMulLog_mixtureDensity hid hN hμ₂) hi2).trans ?_
+  rw [← integral_withDensity_ofReal hmm hd.1, ← hlaw,
+    integral_map hms.aemeasurable hloggm.aestronglyMeasurable]
+  simp_rw [hlogg]
+  rw [integral_neg, neg_neg, integral_add (integrable_const _) hi0]
+  simp only [integral_const, probReal_univ, one_smul]
+  linarith
+
+/-- **The entropy of the signal received from the uniform law on a set.** When the signal is
+uniform on a bounded set `Q` of positive volume, the entropy of the signal received through white
+Gaussian noise is at least the entropy `log (volume Q)` of the signal: independent noise does not
+decrease the entropy. -/
+theorem log_volume_le_diffEntropy_received_uniform (hN : 0 < N) {Q : Set (Fin n → ℝ)}
+    (hQ : MeasurableSet Q) (h₀ : volume Q ≠ 0) (hQb : Bornology.IsBounded Q) :
+    log (volume Q).toReal ≤
+      diffEntropy (fun y : Fin n → ℝ ↦ ∫ x, whiteNoiseDensity N (y - x)
+        ∂(volume.withDensity fun x ↦ ENNReal.ofReal
+          (Q.indicator (fun _ ↦ ((volume Q).toReal)⁻¹) x))) := by
+  have hQt : volume Q ≠ ⊤ := hQb.measure_lt_top.ne
+  have hv : 0 < (volume Q).toReal := ENNReal.toReal_pos h₀ hQt
+  set p : (Fin n → ℝ) → ℝ := Q.indicator fun _ ↦ ((volume Q).toReal)⁻¹ with hp
+  have hpm : Measurable p := measurable_const.indicator hQ
+  have hpd : IsProbDensity p := by
+    refine ⟨Set.indicator_nonneg fun _ _ ↦ by positivity,
+      (integrableOn_const hQt).integrable_indicator hQ, ?_⟩
+    rw [hp, integral_indicator_const _ hQ, measureReal_def, smul_eq_mul, mul_inv_cancel₀ hv.ne']
+  have hpint : Integrable fun x ↦ negMulLog (p x) := by
+    have : (fun x ↦ negMulLog (p x)) = Q.indicator fun _ ↦ negMulLog ((volume Q).toReal)⁻¹ := by
+      funext x
+      by_cases hx : x ∈ Q <;> simp [hp, hx]
+    rw [this]
+    exact (integrableOn_const hQt).integrable_indicator hQ
+  have hp₂ : Integrable fun x : Fin n → ℝ ↦ (∑ i, x i ^ 2) * p x := by
+    obtain ⟨R, hR⟩ := hQb.exists_norm_le
+    refine (hpd.2.1.const_mul (n * R ^ 2)).mono'
+      ((Measurable.aestronglyMeasurable (by fun_prop)).mul hpd.2.1.1) (ae_of_all _ fun x ↦ ?_)
+    by_cases hx : x ∈ Q
+    · rw [norm_mul, norm_of_nonneg (hpd.1 x), norm_of_nonneg (by positivity)]
+      refine mul_le_mul_of_nonneg_right ?_ (hpd.1 x)
+      have h : ∀ i, x i ^ 2 ≤ R ^ 2 := fun i ↦ by
+        have := (norm_le_pi_norm x i).trans (hR x hx)
+        rw [norm_eq_abs] at this
+        exact sq_le_sq' (neg_le_of_abs_le this) (le_of_abs_le this)
+      simpa using Finset.sum_le_sum fun i (_ : i ∈ Finset.univ) ↦ h i
+    · simp [hp, hx]
+  have hsw : (fun y ↦ ∫ x, whiteNoiseDensity N (y - x) ∂(volume.withDensity fun x ↦
+      ENNReal.ofReal (p x))) = fun y ↦ ∫ z, p (y - z) ∂(whiteNoise n N) := by
+    funext y
+    rw [integral_withDensity_ofReal hpm.aemeasurable hpd.1,
+      whiteNoise_eq_withDensity_whiteNoiseDensity hN, integral_withDensity_ofReal
+        (measurable_whiteNoiseDensity N).aemeasurable (isProbDensity_whiteNoiseDensity hN).1,
+      ← integral_sub_left_eq_self (fun x ↦ p x * whiteNoiseDensity N (y - x)) volume y]
+    refine integral_congr_ae (ae_of_all _ fun z ↦ ?_)
+    simp only [sub_sub_cancel]
+    ring
+  have hlow := diffEntropy_le_diffEntropy_integral_sub (whiteNoise n N) hpd hpint
+    (integrable_negMulLog_integral_sub (whiteNoise n N)
+      (integrable_and_integral_sum_sq_whiteNoise hN.le).1 hpm hpd hpint hp₂)
+  rwa [diffEntropy_uniform hQ h₀ hQt, ← hsw] at hlow
 
 /-- The squared excess of `|y|` over `A`. -/
 private noncomputable def excess (A y : ℝ) : ℝ := max (|y| - A) 0 ^ 2
@@ -218,37 +331,8 @@ private theorem diffEntropy_received_le (hN : 0 < N) {A B : ℝ} (hA : 0 ≤ A) 
       n * (log (2 * (A + B) + 2 * √(2 * π * N)) +
         (2 * N)⁻¹ * ∫ z, excess B z ∂(gaussianReal 0 N.toNNReal)) := by
   obtain ⟨hPi, hP0, hPle⟩ := integral_plateau_le hN (add_nonneg hA hB)
-  set c := ∫ y, plateau N (A + B) y with hc
-  set m := mixtureDensity (whiteNoiseDensity (n := n) N) id μ with hm
-  have hid : Measurable (id : (Fin n → ℝ) → Fin n → ℝ) := measurable_id
-  have hd : IsProbDensity m := isProbDensity_mixtureDensity hid hN
-  have hmm : AEMeasurable m volume := hd.2.1.1.aemeasurable
-  -- the comparison density
-  set g : (Fin n → ℝ) → ℝ := fun y ↦ ∏ i, plateau N (A + B) (y i) / c with hg
-  have hg1 : ∀ y, 0 < plateau N (A + B) y / c := fun y ↦ div_pos (plateau_pos _ _ _) hP0
-  have hgpos : ∀ y, 0 < g y := fun y ↦ Finset.prod_pos fun i _ ↦ hg1 _
-  have hgd : IsProbDensity g := by
-    refine ⟨fun y ↦ (hgpos y).le, Integrable.fintype_prod fun _ ↦ hPi.div_const c, ?_⟩
-    rw [hg, integral_fintype_prod_volume_eq_prod fun (_ : Fin n) y ↦ plateau N (A + B) y / c]
-    simp [integral_div, ← hc, div_self hP0.ne']
-  have hlogg : ∀ y, log (g y) = -(n * log c + (2 * N)⁻¹ * ∑ i, excess (A + B) (y i)) := fun y ↦ by
-    rw [hg, log_prod fun i _ ↦ (hg1 _).ne']
-    have h1 : ∀ i, log (plateau N (A + B) (y i) / c) =
-        -((2 * N)⁻¹ * excess (A + B) (y i)) - log c := fun i ↦ by
-      rw [log_div (plateau_pos _ _ _).ne' hP0.ne', plateau, log_exp]
-    simp_rw [h1]
-    rw [Finset.sum_sub_distrib, Finset.sum_neg_distrib, ← Finset.mul_sum, Finset.sum_const,
-      Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
-    ring
-  -- expectations under the joint law of signal and noise
-  have hlaw := map_add_whiteNoise_eq_withDensity (β := μ) hN hid
-  rw [← hm] at hlaw
-  have hms : Measurable fun p : (Fin n → ℝ) × (Fin n → ℝ) ↦ id p.1 + p.2 :=
-    measurable_fst.add measurable_snd
   have hexm : ∀ (C : ℝ) i, Measurable fun y : Fin n → ℝ ↦ excess C (y i) := fun C i ↦
     (continuous_excess C).measurable.comp (measurable_pi_apply i)
-  have hμ' : ∀ᵐ p ∂(μ.prod (whiteNoise n N)), ∀ k, |p.1 k| ≤ A :=
-    Measure.quasiMeasurePreserving_fst.ae hμ
   have hz : ∀ i : Fin n, Integrable (fun z : Fin n → ℝ ↦ excess B (z i)) (whiteNoise n N) ∧
       ∫ z, excess B (z i) ∂(whiteNoise n N) = ∫ z, excess B z ∂(gaussianReal 0 N.toNNReal) :=
     fun i ↦ by
@@ -259,54 +343,32 @@ private theorem diffEntropy_received_le (hN : 0 < N) {A B : ℝ} (hA : 0 ≤ A) 
         rw [← h, integral_map (measurable_pi_apply i).aemeasurable
           (continuous_excess B).aestronglyMeasurable]
         rfl
-  have hle : ∀ i, ∀ᵐ p ∂(μ.prod (whiteNoise n N)),
-      excess (A + B) ((id p.1 + p.2) i) ≤ excess B (p.2 i) := fun i ↦ by
-    filter_upwards [hμ'] with p hp
-    exact excess_add_le (hp i)
-  have hze : ∀ i, Integrable (fun p : (Fin n → ℝ) × (Fin n → ℝ) ↦
-      excess (A + B) ((id p.1 + p.2) i)) (μ.prod (whiteNoise n N)) := fun i ↦
-    ((hz i).1.comp_snd μ).mono' ((hexm _ i).comp hms).aestronglyMeasurable
-      ((hle i).mono fun p hp ↦ by rwa [norm_of_nonneg (excess_nonneg _ _)])
-  have hle' : ∀ i, ∫ p, excess (A + B) ((id p.1 + p.2) i) ∂(μ.prod (whiteNoise n N)) ≤
-      ∫ z, excess B z ∂(gaussianReal 0 N.toNNReal) := fun i ↦ by
-    refine (integral_mono_ae (hze i) ((hz i).1.comp_snd μ) (hle i)).trans (le_of_eq ?_)
-    rw [integral_prod _ ((hz i).1.comp_snd μ)]
-    simp [(hz i).2]
-  have hloggm : Measurable fun y ↦ log (g y) := by
-    simp_rw [hlogg]
-    exact (measurable_const.add ((Finset.measurable_fun_sum _ fun i _ ↦
-      hexm (A + B) i).const_mul _)).neg
-  have hi0 : Integrable (fun p : (Fin n → ℝ) × (Fin n → ℝ) ↦
-      (2 * N)⁻¹ * ∑ i, excess (A + B) ((id p.1 + p.2) i)) (μ.prod (whiteNoise n N)) :=
-    (integrable_finsetSum _ fun i _ ↦ hze i).const_mul _
-  have hi1 : Integrable (fun p : (Fin n → ℝ) × (Fin n → ℝ) ↦ log (g (id p.1 + p.2)))
-      (μ.prod (whiteNoise n N)) := by
-    simp_rw [hlogg]
-    exact ((integrable_const _).add hi0).neg
-  have hi2 : Integrable fun y ↦ m y * log (g y) := by
-    rw [← integrable_withDensity_ofReal_iff hmm hd.1, ← hlaw,
-      integrable_map_measure hloggm.aestronglyMeasurable hms.aemeasurable]
-    exact hi1
-  have hsq : ∀ i, Integrable (fun x : Fin n → ℝ ↦ id x i ^ 2) μ := fun i ↦
+  have hsq : ∀ i, Integrable (fun x : Fin n → ℝ ↦ x i ^ 2) μ := fun i ↦
     Integrable.of_bound ((measurable_pi_apply i).pow_const 2).aestronglyMeasurable (A ^ 2)
       (hμ.mono fun x hx ↦ by
         rw [norm_of_nonneg (sq_nonneg _)]
         exact sq_le_sq' (neg_le_of_abs_le (hx i)) (le_of_abs_le (hx i)))
-  refine (diffEntropy_le_neg_integral_mul_log hd hgd
-    (ae_of_all _ fun y h ↦ absurd h (hgpos y).ne')
-    (integrable_negMulLog_mixtureDensity hid hN hsq) hi2).trans ?_
-  rw [← integral_withDensity_ofReal hmm hd.1, ← hlaw,
-    integral_map hms.aemeasurable hloggm.aestronglyMeasurable]
-  simp_rw [hlogg]
-  rw [integral_neg, neg_neg, integral_add (integrable_const _) hi0,
-    integral_const_mul (2 * N)⁻¹ fun p : (Fin n → ℝ) × (Fin n → ℝ) ↦
-      ∑ i, excess (A + B) ((id p.1 + p.2) i), integral_finsetSum _ fun i _ ↦ hze i]
-  have h1 := Finset.sum_le_sum fun i (_ : i ∈ (Finset.univ : Finset (Fin n))) ↦ hle' i
-  rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul] at h1
-  have h2 : log c ≤ log (2 * (A + B) + 2 * √(2 * π * N)) := log_le_log hP0 hPle
-  have h3 := mul_le_mul_of_nonneg_left h1 (by positivity : 0 ≤ (2 * N)⁻¹)
-  have h4 := mul_le_mul_of_nonneg_left h2 (Nat.cast_nonneg n : (0 : ℝ) ≤ n)
-  simp only [integral_const, probReal_univ, one_smul]
+  -- the comparison density has independent samples
+  have hexp : (fun y : Fin n → ℝ ↦ exp (-((2 * N)⁻¹ * ∑ i, excess (A + B) (y i)))) =
+      fun y ↦ ∏ i, plateau N (A + B) (y i) := by
+    funext y
+    simp only [plateau]
+    rw [← exp_sum, Finset.sum_neg_distrib, ← Finset.mul_sum]
+  have h := diffEntropy_received_le_log_integral_exp_add hN hsq
+    (φ := fun y ↦ (2 * N)⁻¹ * ∑ i, excess (A + B) (y i))
+    (ψ := fun z ↦ (2 * N)⁻¹ * ∑ i, excess B (z i))
+    ((Finset.measurable_fun_sum _ fun i _ ↦ hexm (A + B) i).const_mul _)
+    (fun y ↦ mul_nonneg (by positivity) (Finset.sum_nonneg fun i _ ↦ excess_nonneg _ _))
+    (by rw [hexp]; exact Integrable.fintype_prod fun _ ↦ hPi)
+    ((integrable_finsetSum _ fun i _ ↦ (hz i).1).const_mul _)
+    (hμ.mono fun x hx z ↦ mul_le_mul_of_nonneg_left
+      (Finset.sum_le_sum fun i _ ↦ excess_add_le (hx i)) (by positivity))
+  rw [hexp, integral_fintype_prod_volume_eq_prod fun (_ : Fin n) y ↦ plateau N (A + B) y,
+    integral_const_mul, integral_finsetSum _ fun i _ ↦ (hz i).1] at h
+  simp only [(hz _).2, Finset.prod_const, Finset.sum_const, Finset.card_univ, Fintype.card_fin,
+    nsmul_eq_mul, log_pow] at h
+  have h2 := mul_le_mul_of_nonneg_left (log_le_log hP0 hPle) (Nat.cast_nonneg n : (0 : ℝ) ≤ n)
+  refine h.trans ?_
   linarith
 
 /-- **The entropy of the received signal for a limitation of the samples.** For `ε > 0`, for all
@@ -374,54 +436,20 @@ theorem eventually_diffEntropy_received_le_uniform_cube_add (hN : 0 < N) {ε : �
     eventually_gt_atTop 0] with S hS hS1 hS0 n μ hμp hμ
   have hs : 0 < √S := sqrt_pos.2 hS0
   set Q := Set.univ.pi fun _ : Fin n ↦ Set.Icc (-√S) √S with hQ
-  set p : (Fin n → ℝ) → ℝ := Q.indicator fun _ ↦ (1 / (2 * √S)) ^ n with hp
-  -- the uniform density on the cube
+  -- the received signal has at least the entropy of the uniform samples
   have hQm : MeasurableSet Q := .univ_pi fun _ ↦ measurableSet_Icc
   have hQv : volume Q = ENNReal.ofReal ((2 * √S) ^ n) := by
     rw [hQ, volume_pi_pi]
     simp only [volume_Icc, Finset.prod_const, Finset.card_univ, Fintype.card_fin]
     rw [← ENNReal.ofReal_pow (by linarith)]
     congr 2; ring
-  have hQt : volume Q ≠ ⊤ := by rw [hQv]; exact ENNReal.ofReal_ne_top
-  have hpm : Measurable p := measurable_const.indicator hQm
-  have hpd : IsProbDensity p := by
-    refine ⟨Set.indicator_nonneg fun _ _ ↦ by positivity,
-      (integrableOn_const hQt).integrable_indicator hQm, ?_⟩
-    rw [hp, integral_indicator_const _ hQm, measureReal_def, hQv,
-      ENNReal.toReal_ofReal (by positivity), smul_eq_mul, ← mul_pow,
-      mul_one_div_cancel (by positivity), one_pow]
-  have hpint : Integrable fun x ↦ negMulLog (p x) := by
-    have : (fun x ↦ negMulLog (p x)) = Q.indicator fun _ ↦ negMulLog ((1 / (2 * √S)) ^ n) := by
-      funext x
-      by_cases hx : x ∈ Q <;> simp [hp, hx]
-    rw [this]
-    exact (integrableOn_const hQt).integrable_indicator hQm
-  have hp₂ : Integrable fun x : Fin n → ℝ ↦ (∑ i, x i ^ 2) * p x := by
-    refine (hpd.2.1.const_mul (n * S)).mono'
-      ((Measurable.aestronglyMeasurable (by fun_prop)).mul hpd.2.1.1) (ae_of_all _ fun x ↦ ?_)
-    by_cases hx : x ∈ Q
-    · rw [norm_mul, norm_of_nonneg (hpd.1 x), norm_of_nonneg (by positivity)]
-      refine mul_le_mul_of_nonneg_right ?_ (hpd.1 x)
-      have h : ∀ i, x i ^ 2 ≤ S := fun i ↦ by
-        rw [← sq_sqrt hS0.le]
-        exact sq_le_sq' (hx i trivial).1 (hx i trivial).2
-      simpa using Finset.sum_le_sum fun i (_ : i ∈ Finset.univ) ↦ h i
-    · simp [hp, hx]
-  -- the received signal has at least the entropy of the signal
-  have hsw : (fun y ↦ ∫ x, whiteNoiseDensity N (y - x) ∂(volume.withDensity fun x ↦
-      ENNReal.ofReal (p x))) = fun y ↦ ∫ z, p (y - z) ∂(whiteNoise n N) := by
-    funext y
-    rw [integral_withDensity_ofReal hpm.aemeasurable hpd.1,
-      whiteNoise_eq_withDensity_whiteNoiseDensity hN, integral_withDensity_ofReal
-        (measurable_whiteNoiseDensity N).aemeasurable (isProbDensity_whiteNoiseDensity hN).1,
-      ← integral_sub_left_eq_self (fun x ↦ p x * whiteNoiseDensity N (y - x)) volume y]
-    refine integral_congr_ae (ae_of_all _ fun z ↦ ?_)
-    simp only [sub_sub_cancel]
-    ring
-  have hlow := diffEntropy_le_diffEntropy_integral_sub (whiteNoise n N) hpd hpint
-    (integrable_negMulLog_integral_sub (whiteNoise n N)
-      (integrable_and_integral_sum_sq_whiteNoise hN.le).1 hpm hpd hpint hp₂)
-  rw [diffEntropy_uniform_cube hS0, ← hsw] at hlow
+  have hQi : ((volume Q).toReal)⁻¹ = (1 / (2 * √S)) ^ n := by
+    rw [hQv, ENNReal.toReal_ofReal (by positivity), one_div, inv_pow]
+  have hlow := log_volume_le_diffEntropy_received_uniform hN hQm
+    (by rw [hQv, Ne, ENNReal.ofReal_eq_zero, not_le]; positivity)
+    (Bornology.IsBounded.pi fun _ ↦ Metric.isBounded_Icc _ _)
+  rw [← diffEntropy_uniform hQm (by rw [hQv, Ne, ENNReal.ofReal_eq_zero, not_le]; positivity)
+    (by rw [hQv]; exact ENNReal.ofReal_ne_top), hQi, diffEntropy_uniform_cube hS0] at hlow
   refine (hS n μ hμp hμ).trans ((le_of_eq ?_).trans (add_le_add hlow
     (mul_le_mul_of_nonneg_left (show 1 / 2 * (log (1 + 2 * π * exp 1 * N / (4 * S)) + ε) ≤ ε by
       linarith) (Nat.cast_nonneg n))))

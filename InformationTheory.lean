@@ -66,6 +66,7 @@ public import InformationTheory.ContinuousChannel.PeakPowerBlocks
 public import InformationTheory.ContinuousChannel.PeakPowerLower
 public import InformationTheory.ContinuousChannel.PeakPowerPulse
 public import InformationTheory.ContinuousChannel.PeakPowerSmall
+public import InformationTheory.ContinuousChannel.PeakPowerUniform
 public import InformationTheory.ContinuousChannel.PeakPowerUpper
 public import InformationTheory.Differential.Basic
 public import InformationTheory.Differential.ChangeOfVariables

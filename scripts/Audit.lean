@@ -69,6 +69,7 @@ import all InformationTheory.ContinuousChannel.PeakPowerBlocks
 import all InformationTheory.ContinuousChannel.PeakPowerLower
 import all InformationTheory.ContinuousChannel.PeakPowerPulse
 import all InformationTheory.ContinuousChannel.PeakPowerSmall
+import all InformationTheory.ContinuousChannel.PeakPowerUniform
 import all InformationTheory.ContinuousChannel.PeakPowerUpper
 import all InformationTheory.Differential.Basic
 import all InformationTheory.Differential.ChangeOfVariables
@@ -249,6 +250,7 @@ meta def mainResults : List Name :=
    ``InformationTheory.le_capacityPerTimeLiminf_peakConstraint,
    ``InformationTheory.capacityPerTimeLimsup_peakConstraint_le,
    ``InformationTheory.capacityPerTimeLimsup_peakConstraint_le_of_large,
+   ``InformationTheory.exists_diffEntropy_received_le_uniform_add,
    ``InformationTheory.tendsto_capacityPerTimeLiminf_div,
    ``InformationTheory.tendsto_capacityPerTimeLimsup_div,
    ``InformationTheory.diffEntropy_le_diffEntropy_gaussianDensity,
