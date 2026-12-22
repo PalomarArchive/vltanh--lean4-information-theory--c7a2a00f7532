@@ -172,14 +172,6 @@ theorem fst_averagePair {n : ℕ} (hn : 0 < n) {P : Measure ((Fin n → α) × (
   rw [← mul_assoc, ENNReal.inv_mul_cancel (by simpa using hn.ne') (ENNReal.natCast_ne_top n),
     one_mul]
 
-private theorem integral_comp_fin (μ : Measure α) [IsProbabilityMeasure μ] {ι : Type*} [Fintype ι]
-    [MeasurableSpace ι] [MeasurableSingletonClass ι] {f : α → ι} (hf : Measurable f)
-    (h : ι → ℝ) : ∫ a, h (f a) ∂μ = ∑ i, μ.real (f ⁻¹' {i}) * h i := by
-  rw [← integral_map (φ := f) (f := h) hf.aemeasurable
-      (measurable_of_finite h).aestronglyMeasurable,
-    integral_fintype .of_finite]
-  simp [map_measureReal_apply hf]
-
 /-- Among the systems on blocks of independent samples, the average pair has at most the mutual
 information per sample: `n I(P̄) ≤ I(P)`. -/
 theorem mul_mutualInfoMeasure_averagePair_le {n : ℕ} (hn : 0 < n)
@@ -230,7 +222,7 @@ theorem mul_mutualInfoMeasure_averagePair_le {n : ℕ} (hn : 0 < n)
   set ρ : Fin k × Fin l → ℝ := fun z ↦ c z / (u z.1 * w z.2) with hρ
   have hρ0 : ∀ z, 0 ≤ ρ z := fun z ↦ div_nonneg (hc0 z) (mul_nonneg (hu0 _) (hw0 _))
   have hsum1 : ∑ i, u i = 1 := by
-    have h3 := integral_comp_fin μ₀ hf (fun _ ↦ (1 : ℝ))
+    have h3 := integral_comp_fintype μ₀ hf (fun _ ↦ (1 : ℝ))
     simp only [integral_const, probReal_univ, smul_eq_mul, mul_one, hu'] at h3
     exact h3.symm
   have key : ∀ ε : ℝ, 0 < ε →
@@ -242,7 +234,7 @@ theorem mul_mutualInfoMeasure_averagePair_le {n : ℕ} (hn : 0 < n)
       (hf.comp measurable_fst).prodMk (hg.comp measurable_snd)
     -- the average of `L` over the cells is at least the mutual information of the cells
     have h1 : partitionMutualInfo A f g ≤ ∫ z, L (f z.1, g z.2) ∂A := by
-      rw [integral_comp_fin A hfgA L, partitionMutualInfo_eq_sum A hf hg]
+      rw [integral_comp_fintype A hfgA L, partitionMutualInfo_eq_sum A hf hg]
       refine Finset.sum_le_sum fun z _ ↦ ?_
       have h2 : A.real ((fun z : α × β ↦ (f z.1, g z.2)) ⁻¹' {z}) = c z := by
         rw [hc, cellDist]; congr 1; ext y; simp [Prod.ext_iff]
@@ -289,7 +281,7 @@ theorem mul_mutualInfoMeasure_averagePair_le {n : ℕ} (hn : 0 < n)
         rw [integral_fintype_prod_eq_prod (fun i a ↦ max (ρ (f a, g (y i))) ε)]
         refine (Finset.prod_le_prod₀ (fun i _ ↦ integral_nonneg fun a ↦ (hm0 _).le)
           (g := fun _ : Fin n ↦ 1 + ε) fun i _ ↦ ?_).trans_eq (by simp)
-        rw [integral_comp_fin μ₀ hf (fun j ↦ max (ρ (j, g (y i))) ε)]
+        rw [integral_comp_fintype μ₀ hf (fun j ↦ max (ρ (j, g (y i))) ε)]
         calc ∑ j, μ₀.real (f ⁻¹' {j}) * max (ρ (j, g (y i))) ε
             ≤ ∑ j, (c (j, g (y i)) / w (g (y i)) + u j * ε) := by
               refine Finset.sum_le_sum fun j _ ↦ ?_

@@ -61,15 +61,6 @@ theorem fst_measureReal_mul_cellKernel (hf : Measurable f) (i : Fin k) (j : Fin 
     exact measureReal_mono fun z hz ↦ hz.1
   · rw [cellKernel, mul_div_cancel₀ _ h]
 
-/-- The integral of a function of finitely many cells is a finite sum. -/
-theorem integral_comp_fintype {γ : Type*} [MeasurableSpace γ] (ν : Measure γ)
-    [IsFiniteMeasure ν] {ι : Type*} [Fintype ι] [MeasurableSpace ι] [MeasurableSingletonClass ι]
-    {h : γ → ι} (hh : Measurable h) (H : ι → ℝ) :
-    ∫ x, H (h x) ∂ν = ∑ i, ν.real (h ⁻¹' {i}) * H i := by
-  rw [← integral_map (f := H) hh.aemeasurable (measurable_of_finite H).aestronglyMeasurable,
-    integral_fintype .of_finite]
-  simp only [map_measureReal_apply hh (measurableSet_singleton _), smul_eq_mul]
-
 /-- The average over the discrete system is the average over the cells of the joint law. -/
 theorem integral_sum_cellKernel_mul (hf : Measurable f) (hg : Measurable g)
     (H : Fin k → Fin l → ℝ) :

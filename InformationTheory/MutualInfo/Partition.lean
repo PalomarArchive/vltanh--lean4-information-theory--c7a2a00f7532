@@ -70,6 +70,15 @@ noncomputable def iSupPartitionMutualInfo (P : Measure (α × β)) : ℝ≥0∞ 
   ⨆ (k : ℕ) (l : ℕ) (f : α → Fin k) (g : β → Fin l) (_ : Measurable f) (_ : Measurable g),
     ENNReal.ofReal (partitionMutualInfo P f g)
 
+/-- The integral of a function of finitely many cells is a finite sum. -/
+theorem integral_comp_fintype {γ : Type*} [MeasurableSpace γ] (ν : Measure γ)
+    [IsFiniteMeasure ν] {ι : Type*} [Fintype ι] [MeasurableSpace ι] [MeasurableSingletonClass ι]
+    {h : γ → ι} (hh : Measurable h) (H : ι → ℝ) :
+    ∫ x, H (h x) ∂ν = ∑ i, ν.real (h ⁻¹' {i}) * H i := by
+  rw [← integral_map (f := H) hh.aemeasurable (measurable_of_finite H).aestronglyMeasurable,
+    integral_fintype .of_finite]
+  simp only [map_measureReal_apply hh (measurableSet_singleton _), smul_eq_mul]
+
 private theorem sum_filter_fst {ι κ : Type*} [Fintype ι] [Fintype κ] [DecidableEq ι]
     (a : ι × κ → ℝ) (i : ι) : ∑ z with z.1 = i, a z = ∑ j, a (i, j) := by
   rw [Finset.sum_filter, Fintype.sum_prod_type, Finset.sum_eq_single i]
@@ -422,10 +431,8 @@ private theorem IsCellFun.hasBound (P : Measure (α × β)) [IsProbabilityMeasur
     (ENNReal.ofReal_le_iff_le_toReal hS).1 (ofReal_partitionMutualInfo_le_iSup P hf hg)
   refine le_trans ?_ hI
   have key : ∀ (R : Measure (α × β)) [IsProbabilityMeasure R] (K : Fin k × Fin l → ℝ),
-      ∫ z, K (Prod.map f g z) ∂R = ∑ z, R.real (Prod.map f g ⁻¹' {z}) * K z := fun R _ K ↦ by
-    rw [← integral_map hh.aemeasurable (measurable_of_finite K).aestronglyMeasurable,
-      integral_fintype .of_finite]
-    simp only [map_measureReal_apply hh (measurableSet_singleton _), smul_eq_mul]
+      ∫ z, K (Prod.map f g z) ∂R = ∑ z, R.real (Prod.map f g ⁻¹' {z}) * K z := fun R _ K ↦
+    integral_comp_fintype R hh K
   have hq : ∀ z, (P.fst.prod P.snd).real (Prod.map f g ⁻¹' {z}) =
       P.real ((f ⁻¹' {z.1}) ×ˢ Set.univ) * P.real (Set.univ ×ˢ (g ⁻¹' {z.2})) := fun z ↦ by
     have h1 : Prod.map f g ⁻¹' {z} = (f ⁻¹' {z.1}) ×ˢ (g ⁻¹' {z.2}) := by
