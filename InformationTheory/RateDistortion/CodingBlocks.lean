@@ -18,8 +18,8 @@ blocks of `n` samples with the phase `s`: the block `(s, l)` starts at the time
 `blockStart n K (s, l) = s n (K + 1) + s + l n`. The average of `φ` over all these blocks converges
 in `L¹` to the average of `φ` over the source (`tendsto_integral_abs_blockAverage_sub`), for the
 same division of the message for all the functions `φ`. This replaces the decomposition of the
-source into the ergodic components of the shift by `n` samples (Gallager 1968, Section 9.8; Berger
-1971, Chapter 7).
+source into the ergodic components of the shift by `n` samples (Nedoma 1963; Gallager 1968, Section
+9.8; Berger 1971).
 
 ## Main definitions
 

@@ -18,8 +18,9 @@ of capacity `C` per unit of time carries one of `exp (CT)` messages in the time 
 **Coding theorem.** For a stationary ergodic source with a continuous nonnegative distance `d` and a
 reference letter `y₀`, `∫ d(x₀, y₀) < ∞`, of rate `R` per unit of time for the fidelity `v`, and
 `0 < C` with `R ≤ C`: codes of every large duration with at most `exp (CT)` messages reach a
-fidelity at most `v + δ`, for every `δ > 0` (Shannon 1959; Berger 1971, Chapter 7; Gray and Davisson
-1974). When `R = C` the rate is first lowered below `C` by mixing the system of fidelity `v` with
+fidelity at most `v + δ`, for every `δ > 0` (Shannon 1959 and Gallager 1968, Section 9.8, for finite
+alphabets; Berger 1971, with the correction of Dunham 1978, and Gray and Davisson 1974 for abstract
+ones). When `R = C` the rate is first lowered below `C` by mixing the system of fidelity `v` with
 the reference letter. The same holds through noisy channels, for which codes with an arbitrarily
 small probability of error exist at every rate below `C`, when the distance `∫ d(x₀, y)` from every
 letter `y` is finite: the recovered letters of the source codes lie in a finite set that does not
@@ -29,9 +30,9 @@ letter is not enough: through a channel all of whose outputs have a positive pro
 sent, every word that the decoder can give is recovered with a positive probability for every
 message (`InformationTheory.exists_channel_lt_integral`).
 
-**Converse.** For any laws of the source blocks and any block evaluations, a system of transmission
-of mutual information `I` has a fidelity `v'` with `R_n(v') ≤ I`, by the definition of the rate.
-Hence, if the rates at the fidelities near `v` stay near `R` (for every `ε` a `δ` with
+**Converse.** For any laws of the messages, in any spaces, and any evaluations, a system of
+transmission of mutual information `I` has a fidelity `v'` with `R_n(v') ≤ I`, by the definition of
+the rate. Hence, if the rates at the fidelities near `v` stay near `R` (for every `ε` a `δ` with
 `R_n(v') ≥ (R - ε) T` for all `v' ≤ v + δ` and large `T`), and `C < R`, the fidelity of every system
 of information at most `C T` stays above `v + δ`. The information of a code with `M` messages is at
 most `log M`, and that of a system through a channel is at most the capacity of the channel block
@@ -46,14 +47,19 @@ most `log M`, and that of a system through a channel is at most the capacity of 
 
 ## Proof of the coding theorem
 
-Take, for one long block of `n` samples, a system of transmission of evaluation `v` whose rate is
-near the greatest lower bound. Its space of pairs `(x, y)` is divided into small cells, which
-changes the evaluation little by the continuity of `d` and gives a discrete system
-(`exists_discreteSystem`). For `L` blocks, about `exp (L (I + ε))` words are chosen at random, their
-blocks being drawn from the law of the recovered blocks of the discrete system; almost all the
-messages are in the fan of one of the words (`eventually_exists_words`). The encoder transmits the
-number of such a word, and the decoder reconstructs the word
-(`eventually_exists_code_of_kernel`). Three points need care:
+The theorem holds at every rate above `R` for any family of messages and any nonnegative evaluations
+with systems of transmission that are concentrated, the information density being at most
+`(R + ε) T`, and the evaluation at most `v + ε`, with a probability near `1`, and with reference
+messages whose evaluation has a small integral over the sets of small probability. About
+`exp ((R + 2ε) T)` points are chosen at random from the law of the recovered messages; almost all
+the messages are in the fan of one of the points. The encoder transmits the number of such a point,
+and the decoder reconstructs the point (`eventually_exists_sourceCode_of_concentrated`).
+
+A stationary ergodic source has such systems (`eventually_exists_concentrated_system`). Take, for
+one long block of `n` samples, a system of evaluation `v` whose rate is near the greatest lower
+bound. Its space of pairs `(x, y)` is divided into small cells, which changes the evaluation little
+by the continuity of `d` and gives a discrete system (`exists_discreteSystem`). This system is used
+on the successive blocks of a long message. Three points need care:
 
 * the shift by `n` samples of an ergodic source need not be ergodic, so the blocks of a message are
   taken in every phase (`tendsto_integral_abs_blockAverage_sub`);
@@ -64,7 +70,8 @@ number of such a word, and the decoder reconstructs the word
 
 ## Main statements
 
-* `InformationTheory.eventually_exists_sourceCode_of_le`: stationary ergodic sources.
+* `InformationTheory.eventually_exists_sourceCode_of_le`: stationary ergodic sources; the general
+  form is `InformationTheory.eventually_exists_sourceCode_of_concentrated`.
 * `InformationTheory.eventually_exists_system_of_le`: transmission through noisy channels.
 * `InformationTheory.exists_pos_lt_integral_of_mutualInfoMeasure_le`: the converse for any system,
   with `InformationTheory.exists_pos_lt_integral_sourceCode_of_lt` for codes and
@@ -85,12 +92,12 @@ section Ergodic
 variable {Ω : Type*} [MeasurableSpace Ω] {prob : Measure Ω} [IsProbabilityMeasure prob]
   {X : ℤ → Ω → ℝ} {d : ℝ → ℝ → ℝ} {W v R C : ℝ}
 
-/-- **The coding theorem for a source and a fidelity criterion** (Shannon 1959; Berger 1971,
-Chapter 7; Gray and Davisson 1974). For a stationary ergodic sequence of samples with a continuous
-nonnegative distance `d` and a reference letter `y₀` of finite average distance, of rate `R` per
-unit of time for the fidelity `v`, and a capacity `C ≥ R` with `C > 0`: for every `δ > 0`, for all
-large `T`, there is a code of the blocks of `⌊2WT⌋` samples into at most `exp (CT)` messages whose
-fidelity is at most `v + δ`. -/
+/-- **The coding theorem for a source and a fidelity criterion** (Shannon 1959; Gallager 1968,
+Section 9.8; Berger 1971, with the correction of Dunham 1978; Gray and Davisson 1974). For a
+stationary ergodic sequence of samples with a continuous nonnegative distance `d` and a reference
+letter `y₀` of finite average distance, of rate `R` per unit of time for the fidelity `v`, and a
+capacity `C ≥ R` with `C > 0`: for every `δ > 0`, for all large `T`, there is a code of the blocks
+of `⌊2WT⌋` samples into at most `exp (CT)` messages whose fidelity is at most `v + δ`. -/
 theorem eventually_exists_sourceCode_of_le (hX : ∀ k, Measurable (X k))
     (herg : IsErgodicSequence X prob) (hd : Continuous (Function.uncurry d))
     (hd₀ : ∀ x y, 0 ≤ d x y) (href : ∃ y₀, Integrable (fun ω ↦ d (X 0 ω) y₀) prob) (hW : 0 < W)
@@ -297,22 +304,21 @@ section Converse
 variable {ν : (n : ℕ) → Measure (Fin n → ℝ)} [∀ n, IsProbabilityMeasure (ν n)]
   {ρ : (n : ℕ) → (Fin n → ℝ) → (Fin n → ℝ) → ℝ} {W v R C : ℝ}
 
-omit [∀ n, IsProbabilityMeasure (ν n)] in
-/-- **The converse for any system of transmission.** For any laws `ν n` of the source blocks and any
-block evaluations `ρ n` whose rates at the fidelities near `v` stay near `R`, and `0 ≤ C < R`: there
-is `δ > 0` such that, for all large `T`, every system of transmission of the blocks of `⌊2WT⌋`
-samples whose mutual information is at most `C T` has a fidelity above `v + δ`. This is the
-definition of the rate: a system of fidelity `v'` has at least the information of the rate at `v'`.
--/
-theorem exists_pos_lt_integral_of_mutualInfoMeasure_le (hcont : ∀ ε > 0, ∃ δ > 0, ∀ᶠ T in atTop,
-      ∀ v' ≤ v + δ, ENNReal.ofReal ((R - ε) * T) ≤
-        rateAtFidelity (ν ⌊2 * W * T⌋₊) (ρ ⌊2 * W * T⌋₊) v')
+/-- **The converse for any system of transmission.** For any laws `μ T` of the messages of duration
+`T`, in any spaces, and any evaluations `ρ T` whose rates at the fidelities near `v` stay near `R`,
+and `0 ≤ C < R`: there is `δ > 0` such that, for all large `T`, every system of transmission of the
+messages of duration `T` whose mutual information is at most `C T` has a fidelity above `v + δ`.
+This is the definition of the rate: a system of fidelity `v'` has at least the information of the
+rate at `v'`. -/
+theorem exists_pos_lt_integral_of_mutualInfoMeasure_le {α β : ℝ → Type*}
+    [∀ T, MeasurableSpace (α T)] [∀ T, MeasurableSpace (β T)] {μ : (T : ℝ) → Measure (α T)}
+    {ρ : (T : ℝ) → α T → β T → ℝ}
+    (hcont : ∀ ε > 0, ∃ δ > 0, ∀ᶠ T in atTop, ∀ v' ≤ v + δ,
+      ENNReal.ofReal ((R - ε) * T) ≤ rateAtFidelity (μ T) (ρ T) v')
     (hC : 0 ≤ C) (hRC : C < R) :
-    ∃ δ > 0, ∀ᶠ T in atTop, ∀ κ : Kernel (Fin ⌊2 * W * T⌋₊ → ℝ) (Fin ⌊2 * W * T⌋₊ → ℝ),
-      IsMarkovKernel κ →
-      mutualInfoMeasure (ν ⌊2 * W * T⌋₊ ⊗ₘ κ) ≤ ENNReal.ofReal (C * T) →
-      Integrable (fun z ↦ ρ ⌊2 * W * T⌋₊ z.1 z.2) (ν ⌊2 * W * T⌋₊ ⊗ₘ κ) →
-      v + δ < ∫ z, ρ ⌊2 * W * T⌋₊ z.1 z.2 ∂(ν ⌊2 * W * T⌋₊ ⊗ₘ κ) := by
+    ∃ δ > 0, ∀ᶠ T in atTop, ∀ κ : Kernel (α T) (β T), IsMarkovKernel κ →
+      mutualInfoMeasure (μ T ⊗ₘ κ) ≤ ENNReal.ofReal (C * T) →
+      Integrable (fun z ↦ ρ T z.1 z.2) (μ T ⊗ₘ κ) → v + δ < ∫ z, ρ T z.1 z.2 ∂(μ T ⊗ₘ κ) := by
   obtain ⟨δ, hδ, h⟩ := hcont ((R - C) / 2) (by linarith)
   refine ⟨δ, hδ, ?_⟩
   filter_upwards [h, eventually_gt_atTop 0] with T hT hT0 κ hκ hI hint
@@ -322,47 +328,44 @@ theorem exists_pos_lt_integral_of_mutualInfoMeasure_le (hcont : ∀ ε > 0, ∃ 
   rw [ENNReal.ofReal_le_ofReal_iff (by positivity)] at h1
   nlinarith
 
-/-- **The converse for a source and a fidelity criterion.** For any laws `ν n` of the source blocks
-and any measurable block evaluations `ρ n`, of rate `R` per unit of time for the fidelity `v`, whose
-rates at the fidelities near `v` stay near `R`, and `C < R`: there is `δ > 0` such that, for all
-large `T`, every code of the blocks of `⌊2WT⌋` samples into at most `exp (CT)` messages has a
-fidelity above `v + δ`. A code is a system of transmission whose mutual information is at most the
-logarithm of the number of its messages. -/
-theorem exists_pos_lt_integral_sourceCode_of_lt (hρ : ∀ n, Measurable (Function.uncurry (ρ n)))
-    (hR : HasRatePerTime ν ρ W v R)
+/-- **The converse for a source and a fidelity criterion.** For any laws `μ T` of the messages of
+duration `T`, in any spaces, and any measurable evaluations `ρ T` whose rates at the fidelities near
+`v` stay near `R`, and `C < R`: there is `δ > 0` such that, for all large `T`, every code of the
+messages of duration `T` into at most `exp (CT)` numbers has a fidelity above `v + δ`. A code is a
+system of transmission whose mutual information is at most the logarithm of the number of its
+messages. -/
+theorem exists_pos_lt_integral_sourceCode_of_lt {α β : ℝ → Type*} [∀ T, MeasurableSpace (α T)]
+    [∀ T, MeasurableSpace (β T)] {μ : (T : ℝ) → Measure (α T)} [∀ T, IsProbabilityMeasure (μ T)]
+    {ρ : (T : ℝ) → α T → β T → ℝ} (hρ : ∀ T, Measurable (Function.uncurry (ρ T)))
     (hcont : ∀ ε > 0, ∃ δ > 0, ∀ᶠ T in atTop, ∀ v' ≤ v + δ,
-      ENNReal.ofReal ((R - ε) * T) ≤ rateAtFidelity (ν ⌊2 * W * T⌋₊) (ρ ⌊2 * W * T⌋₊) v')
+      ENNReal.ofReal ((R - ε) * T) ≤ rateAtFidelity (μ T) (ρ T) v')
     (hRC : C < R) :
-    ∃ δ > 0, ∀ᶠ T in atTop, ∀ (M : ℕ) (f : (Fin ⌊2 * W * T⌋₊ → ℝ) → Fin M)
-      (g : Fin M → Fin ⌊2 * W * T⌋₊ → ℝ),
-      (M : ℝ) ≤ exp (C * T) → Measurable f →
-      Integrable (fun x ↦ ρ ⌊2 * W * T⌋₊ x (g (f x))) (ν ⌊2 * W * T⌋₊) →
-      v + δ < ∫ x, ρ ⌊2 * W * T⌋₊ x (g (f x)) ∂(ν ⌊2 * W * T⌋₊) := by
+    ∃ δ > 0, ∀ᶠ T in atTop, ∀ (M : ℕ) (f : α T → Fin M) (g : Fin M → β T),
+      (M : ℝ) ≤ exp (C * T) → Measurable f → Integrable (fun x ↦ ρ T x (g (f x))) (μ T) →
+      v + δ < ∫ x, ρ T x (g (f x)) ∂(μ T) := by
   rcases lt_or_ge C 0 with hC | hC
   · -- a code has at least one message
     refine ⟨1, one_pos, ?_⟩
     filter_upwards [eventually_gt_atTop 0] with T hT0 M f g hM hf hint
-    have hM0 : 0 < M := (f fun _ ↦ 0).pos
+    have hM0 : 0 < M := (f (nonempty_of_isProbabilityMeasure (μ T)).some).pos
     have h1 : (1 : ℝ) ≤ M := by exact_mod_cast hM0
     have h2 : exp (C * T) < 1 := exp_lt_one_iff.2 (mul_neg_of_neg_of_pos hC hT0)
     linarith
   obtain ⟨δ, hδ, h⟩ := exists_pos_lt_integral_of_mutualInfoMeasure_le hcont hC hRC
   refine ⟨δ, hδ, ?_⟩
   filter_upwards [h] with T hT M f g hM hf hint
-  obtain ⟨κ, hκ, hI, hκi, hκv⟩ := exists_kernel_of_sourceCode (ν ⌊2 * W * T⌋₊) (hρ _) hf g hint
-  have hM0 : 0 < M := (f fun _ ↦ 0).pos
+  obtain ⟨κ, hκ, hI, hκi, hκv⟩ := exists_kernel_of_sourceCode (μ T) (hρ T) hf g hint
+  have hM0 : 0 < M := (f (nonempty_of_isProbabilityMeasure (μ T)).some).pos
   have h2 : log M ≤ C * T := (log_le_iff_le_exp (Nat.cast_pos.2 hM0)).2 hM
   exact hκv ▸ hT κ hκ (hI.trans (ENNReal.ofReal_le_ofReal h2)) hκi
 
 /-- **The converse through any channel** (data processing). For any laws `ν n` of the source
-blocks, `2W₁` samples per unit of time, and measurable block evaluations `ρ n`, of rate `R` per unit
-of time for the fidelity `v`, whose rates at the fidelities near `v` stay near `R`, and a family of
-channels on the blocks of `⌊2WT⌋` samples of capacity `C < R` per unit of time under the constraints
-`S n`: there is `δ > 0` such that, for all large `T`, every system made of an encoder `enc` whose
-input law satisfies the constraint, the channel, and a decoder `dec` has a fidelity above
-`v + δ`. -/
-theorem exists_pos_lt_integral_system_of_lt (hρ : ∀ n, Measurable (Function.uncurry (ρ n)))
-    {W₁ : ℝ} (hR : HasRatePerTime ν ρ W₁ v R)
+blocks, `2W₁` samples per unit of time, and any block evaluations `ρ n` whose rates at the
+fidelities near `v` stay near `R`, and a family of channels on the blocks of `⌊2WT⌋` samples of
+capacity `C < R` per unit of time under the constraints `S n`: there is `δ > 0` such that, for all
+large `T`, every system made of an encoder `enc` whose input law satisfies the constraint, the
+channel, and a decoder `dec` has a fidelity above `v + δ`. -/
+theorem exists_pos_lt_integral_system_of_lt {W₁ : ℝ}
     (hcont : ∀ ε > 0, ∃ δ > 0, ∀ᶠ T in atTop, ∀ v' ≤ v + δ,
       ENNReal.ofReal ((R - ε) * T) ≤ rateAtFidelity (ν ⌊2 * W₁ * T⌋₊) (ρ ⌊2 * W₁ * T⌋₊) v')
     {κ : (n : ℕ) → Kernel (Fin n → ℝ) (Fin n → ℝ)} [∀ n, IsMarkovKernel (κ n)]
@@ -374,7 +377,8 @@ theorem exists_pos_lt_integral_system_of_lt (hρ : ∀ n, Measurable (Function.u
         (ν ⌊2 * W₁ * T⌋₊ ⊗ₘ (dec ∘ₖ (κ ⌊2 * W * T⌋₊ ∘ₖ enc))) →
       v + δ < ∫ z, ρ ⌊2 * W₁ * T⌋₊ z.1 z.2
         ∂(ν ⌊2 * W₁ * T⌋₊ ⊗ₘ (dec ∘ₖ (κ ⌊2 * W * T⌋₊ ∘ₖ enc))) := by
-  obtain ⟨δ, hδ, h⟩ := exists_pos_lt_integral_of_mutualInfoMeasure_le hcont
+  obtain ⟨δ, hδ, h⟩ := exists_pos_lt_integral_of_mutualInfoMeasure_le
+    (μ := fun T ↦ ν ⌊2 * W₁ * T⌋₊) (ρ := fun T ↦ ρ ⌊2 * W₁ * T⌋₊) hcont
     (C := (C + R) / 2) (by linarith [hC.1]) (by linarith)
   refine ⟨δ, hδ, ?_⟩
   have hlt : ENNReal.ofReal C < ENNReal.ofReal ((C + R) / 2) :=
