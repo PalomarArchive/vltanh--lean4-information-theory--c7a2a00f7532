@@ -11,6 +11,7 @@ public import InformationTheory.Channels.CodingRandomCodebook
 public import InformationTheory.Channels.CodingRandomSource
 public import InformationTheory.Channels.CodingTransducer
 public import InformationTheory.Channels.CodingZeroEntropy
+public import InformationTheory.Channels.EquivocationLine
 public import InformationTheory.Channels.Fano
 public import InformationTheory.Channels.HiddenMarkov
 public import InformationTheory.Channels.HiddenMarkovAEP
@@ -27,6 +28,7 @@ public import InformationTheory.Channels.MemoryCodeTheorem
 public import InformationTheory.Channels.Memoryless
 public import InformationTheory.Channels.MemorylessProduct
 public import InformationTheory.Channels.MemorylessRandomCode
+public import InformationTheory.Channels.ShortBlocks
 public import InformationTheory.Channels.SourceChannel
 public import InformationTheory.Channels.StrongConverse
 public import InformationTheory.Channels.Windows
@@ -34,6 +36,7 @@ public import InformationTheory.Coding.BlockCode
 public import InformationTheory.Coding.EntropyMap
 public import InformationTheory.Coding.ShannonBlockCode
 public import InformationTheory.Coding.ShannonCode
+public import InformationTheory.Coding.ShortBlocks
 public import InformationTheory.Coding.Transducer
 public import InformationTheory.Coding.Transmitter
 public import InformationTheory.Coding.WordSums
