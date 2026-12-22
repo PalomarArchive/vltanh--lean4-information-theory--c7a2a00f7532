@@ -29,6 +29,7 @@ name = "Palomar"
 srcDir = "palomar"
 globs = [
   "ConstrainedChannels.+",
+  "EntropyPowerInequality.+",
   "MemorylessCapacity.+",
   "RateDistortion.+",
 ]
