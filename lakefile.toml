@@ -29,4 +29,5 @@ name = "Palomar"
 srcDir = "palomar"
 globs = [
   "ConstrainedChannels.+",
+  "MemorylessCapacity.+",
 ]

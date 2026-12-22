@@ -1,0 +1,23 @@
+{
+  "challenge_module": "MemorylessCapacity.Challenge",
+  "solution_module": "MemorylessCapacity.Solution",
+  "theorem_names": [
+    "MemorylessCapacityChallenge.mutualInfo_eq_sub",
+    "MemorylessCapacityChallenge.isGreatest_capacity",
+    "MemorylessCapacityChallenge.capacity_iff_kkt",
+    "MemorylessCapacityChallenge.capacity_of_symmetric",
+    "MemorylessCapacityChallenge.capacity_binarySymmetric",
+    "MemorylessCapacityChallenge.exp_capacity_blockDiagonal",
+    "MemorylessCapacityChallenge.capacity_block",
+    "MemorylessCapacityChallenge.exists_code",
+    "MemorylessCapacityChallenge.strong_converse",
+    "MemorylessCapacityChallenge.tendsto_random_code"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}
