@@ -30,4 +30,5 @@ srcDir = "palomar"
 globs = [
   "ConstrainedChannels.+",
   "MemorylessCapacity.+",
+  "RateDistortion.+",
 ]
