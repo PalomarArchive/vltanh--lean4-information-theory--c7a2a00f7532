@@ -5,7 +5,7 @@ public import InformationTheory.RateDistortion.CodingReplacement
 
 /-! # Limits of the coding theorem for a source and a fidelity criterion
 
-The examples have independent samples and a continuous nonnegative distance.
+The examples for an average distance have independent samples and a continuous nonnegative distance.
 
 **A reference letter is needed.** For the standard Gaussian law and the distance
 `d(x, y) = (x - y)² + exp (exp x²) max(0, 1 - x y)`, the system that recovers the sign of `x` when
@@ -38,11 +38,11 @@ word, whose average distance is `1` (`hasRatePerTime_bumpDistance`,
 `integral_blockDistortion_bumpDistance`).
 
 **The general coding theorem needs a rate below the capacity.** Of about `2 exp T` equally likely
-numbers, with the frequency of errors as evaluation, the system that recovers the number itself is
-concentrated at the rate `1` and the evaluation `0`, while a code into `exp T` messages is wrong at
-least half of the time (`exists_concentrated_half_le_integral`). For a stationary source and an
-average distance the rate can be equal to the capacity, since a part of the samples can be recovered
-as the reference letter.
+numbers, with an evaluation that is `0` when the number is recovered and `1` otherwise, the system
+that recovers the number itself is concentrated at the rate `1` and the evaluation `0`, while a code
+into `exp T` messages is wrong at least half of the time (`exists_concentrated_half_le_integral`).
+For a stationary source and an average distance the rate can be equal to the capacity, since a part
+of the samples can be recovered as the reference letter.
 
 ## Main definitions
 
@@ -969,10 +969,11 @@ end ZeroCapacity
 section RateEqualToCapacity
 
 /-- **The general coding theorem fails when the rate is equal to the capacity.** The message of
-duration `T` is one of about `2 exp T` equally likely numbers, and the evaluation is the frequency
-of errors. Recovering the number itself has an information density at most `T + log 4` and no error,
-so that the systems are concentrated at the rate `1` and the evaluation `0`; but a code into at most
-`exp T` messages is in error with a probability at least `1/2`. -/
+duration `T` is one of about `2 exp T` equally likely numbers, and the evaluation is `0` when the
+number is recovered and `1` otherwise, so that the fidelity is the probability of a wrong message.
+Recovering the number itself has an information density at most `T + log 4` and no error, so that
+the systems are concentrated at the rate `1` and the evaluation `0`; but a code into at most `exp T`
+messages is wrong with a probability at least `1/2`. -/
 theorem exists_concentrated_half_le_integral :
     ∃ m : ℝ → ℕ, (∀ T, IsProbabilityMeasure (uniformMessage (m T))) ∧
       (∀ ε > 0, ∀ᶠ T : ℝ in atTop, ∃ κ : Kernel (Fin (m T)) (Fin (m T)), IsMarkovKernel κ ∧

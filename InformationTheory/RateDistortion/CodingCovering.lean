@@ -288,13 +288,59 @@ theorem exists_measurable_encoder {X : Type*} [MeasurableSpace X] {M : ℕ} (A :
     rw [h] at h1
     exact absurd m.isLt (not_lt.2 h1)
 
+/-- The logarithm of the density of a law `P` with respect to a law `Q` is at most `t` with a
+`P`-probability at most `e^t`. -/
+private theorem measureReal_llr_le {γ : Type*} [MeasurableSpace γ] {P Q : Measure γ}
+    [IsProbabilityMeasure P] [IsProbabilityMeasure Q] (hac : P ≪ Q) (t : ℝ) :
+    P.real {z | llr P Q z ≤ t} ≤ exp t := by
+  refine ENNReal.toReal_le_of_le_ofReal (exp_pos _).le ?_
+  calc P {z | llr P Q z ≤ t} = ∫⁻ z in {z | llr P Q z ≤ t}, P.rnDeriv Q z ∂Q :=
+        (Measure.setLIntegral_rnDeriv hac _).symm
+    _ ≤ ∫⁻ _ in {z | llr P Q z ≤ t}, ENNReal.ofReal (exp t) ∂Q := by
+        refine lintegral_mono_ae ?_
+        filter_upwards [ae_restrict_of_ae (Measure.rnDeriv_lt_top P Q),
+          ae_restrict_mem (measurableSet_le (measurable_llr P Q) measurable_const)] with z hz hzL
+        rcases eq_or_ne (P.rnDeriv Q z) 0 with h0 | h0
+        · rw [h0]; exact bot_le
+        · have hpos := ENNReal.toReal_pos h0 hz.ne
+          rw [← ENNReal.ofReal_toReal hz.ne]
+          exact ENNReal.ofReal_le_ofReal ((log_le_iff_le_exp hpos).1 hzL)
+    _ ≤ ENNReal.ofReal (exp t) := by
+        rw [setLIntegral_const]
+        exact mul_le_of_le_one_right' prob_le_one
+
+/-- If, for every `ε > 0` and long durations `τ`, the logarithm of some density of a law with
+respect to another is at most `(R + ε) τ` up to a probability `ε`, then `R ≥ 0`. -/
+private theorem nonneg_of_eventually_llr {ι : Type*} {l : Filter ι} [l.NeBot] {τ : ι → ℝ}
+    (hτ : Tendsto τ l atTop) {γ : ι → Type*} [∀ i, MeasurableSpace (γ i)] {R : ℝ}
+    (h : ∀ ε > 0, ∀ᶠ i in l, ∃ P Q : Measure (γ i), IsProbabilityMeasure P ∧
+      IsProbabilityMeasure Q ∧ P ≪ Q ∧ P.real {z | (R + ε) * τ i < llr P Q z} ≤ ε) : 0 ≤ R := by
+  by_contra! hR
+  set ε := min (1 / 4) (-R / 2) with hε
+  have hε0 : 0 < ε := lt_min (by norm_num) (by linarith)
+  have hlim : Tendsto (fun i ↦ exp (R / 2 * τ i)) l (𝓝 0) :=
+    tendsto_exp_atBot.comp (hτ.const_mul_atTop_of_neg (by linarith))
+  obtain ⟨i, ⟨P, Q, hP, hQ, hac, h1⟩, h2, h3⟩ := ((h ε hε0).and
+    ((hlim.eventually (ge_mem_nhds (by norm_num : (0 : ℝ) < 1 / 4))).and
+      (hτ.eventually_ge_atTop 0))).exists
+  have h4 : P.real {z | llr P Q z ≤ (R + ε) * τ i} ≤ 1 / 4 :=
+    (measureReal_llr_le hac _).trans ((exp_le_exp.2 (mul_le_mul_of_nonneg_right
+      (by linarith [min_le_right (1 / 4) (-R / 2)]) h3)).trans h2)
+  have h5 := measureReal_add_measureReal_compl (μ := P) (s := {z | llr P Q z ≤ (R + ε) * τ i})
+    (measurableSet_le (measurable_llr _ _) measurable_const)
+  have h6 : {z | llr P Q z ≤ (R + ε) * τ i}ᶜ = {z | (R + ε) * τ i < llr P Q z} := by
+    ext z; simp
+  rw [h6, probReal_univ] at h5
+  linarith [min_le_left (1 / 4) (-R / 2)]
+
 /-- **The coding theorem for concentrated systems.** Let `μ i` be sources with nonnegative
 evaluations `ρ i`, along a filter on which the durations `τ i` tend to infinity. Suppose that, for
 every `ε > 0`, there are eventually systems of transmission `κ` whose information density exceeds
 `(R + ε) τ`, and whose evaluation exceeds `v + ε`, with probabilities at most `ε`, and whose
 recovered messages are in the set `S i` up to a probability at most `ε`; and that there are
 reference messages `y₀ i` of `S i` whose evaluation is integrable, with a small integral over the
-sets of messages of small probability, uniformly in `i`. Then for every `C > R` and `δ > 0` there
+sets of messages of small probability, uniformly in `i`. (The information density is at most `-a`
+with a probability at most `e^{-a}`, so that `R ≥ 0`.) Then for every `C > R` and `δ > 0` there
 are eventually codes into at most `exp (C τ)` numbers, with recovered messages in `S i`, whose
 evaluation is at most `v + δ`.
 
@@ -316,11 +362,19 @@ theorem eventually_exists_sourceCode_of_concentrated {ι : Type*} {l : Filter ι
       μ i ⊗ₘ κ ≪ (μ i).prod (κ ∘ₘ μ i) ∧ (μ i ⊗ₘ κ).real {z | z.2 ∉ S i} ≤ ε ∧
       (μ i ⊗ₘ κ).real {z | (R + ε) * τ i < llr (μ i ⊗ₘ κ) ((μ i).prod (κ ∘ₘ μ i)) z} ≤ ε ∧
       (μ i ⊗ₘ κ).real {z | v + ε < ρ i z.1 z.2} ≤ ε)
-    (hR : 0 ≤ R) (hRC : R < C) {δ : ℝ} (hδ : 0 < δ) :
+    (hRC : R < C) {δ : ℝ} (hδ : 0 < δ) :
     ∀ᶠ i in l, ∃ (M : ℕ) (f : α i → Fin M) (g : Fin M → β i),
       (M : ℝ) ≤ exp (C * τ i) ∧ Measurable f ∧ (∀ m, g m ∈ S i) ∧
       Integrable (fun x ↦ ρ i x (g (f x))) (μ i) ∧ ∫ x, ρ i x (g (f x)) ∂(μ i) ≤ v + δ := by
   classical
+  rcases l.eq_or_neBot with rfl | _
+  · exact eventually_bot
+  have hR : 0 ≤ R := nonneg_of_eventually_llr hτ fun ε hε ↦ by
+    filter_upwards [hsys ε hε] with i hi
+    obtain ⟨κ, hκ, hac, -, h, -⟩ := hi
+    have : IsProbabilityMeasure (κ ∘ₘ μ i) := by
+      rw [← Measure.snd_compProd]; infer_instance
+    exact ⟨_, _, inferInstance, inferInstance, hac, h⟩
   obtain ⟨ξ, hξ, hUI⟩ := hui (δ / 4) (by positivity)
   -- the rate of the points
   set R' := (R + C) / 2 with hR'
