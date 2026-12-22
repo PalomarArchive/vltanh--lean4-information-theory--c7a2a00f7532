@@ -425,8 +425,8 @@ theorem isStationary_maxEntropicProb {C : ℝ} {B : Q → ℝ} (hB : ∀ i, 0 < 
 /-- **Uniqueness of the source of maximal entropy** among the Markov sources on the states of the
 channel. For a strongly connected graph, such a source whose entropy per unit time is `C`, where
 `Bᵢ = ∑ Bⱼ W^{-dur a}` has a positive solution for `W = e^C`, as for the capacity `C`, is the source
-`(Bⱼ / Bᵢ) W^{-dur a}`. Parry (1964) proves the uniqueness among all stationary processes, for symbols
-of equal duration. -/
+`(Bⱼ / Bᵢ) W^{-dur a}`. Parry (1964) proves the uniqueness among all stationary processes, for
+symbols of equal duration. -/
 theorem eq_maxEntropicProb_of_entropyPerTime_eq (hsc : ch.IsStronglyConnected) {C : ℝ} {B : Q → ℝ}
     (hB : ∀ i, 0 < B i)
     (hBeq : ∀ i, B i = ∑ a, ∑ j with ch.next i a = some j, B j * Real.exp C ^ (-ch.dur a))
