@@ -34,11 +34,12 @@ if `r H ≤ C`, and with an equivocation per unit of time below `r H - C + ε` i
 channel and every block code, the equivocation per unit of time of a long message is at least
 `r H - C`: the code applied to the source makes a finite-state source, whose rate of transmission is
 at most `C`. The converse holds also for the transmitters of finite memory whose outputs have
-variable lengths (`Transducer.le_liminf_equivocation`). These are Shannon's fundamental theorem for
-a discrete channel with noise (1948). For an indecomposable channel the capacity over all sources is
-that over the stationary unifilar sources, it is approached by ergodic sources, and the codes can be
-taken good from every initial state (Blackwell, Breiman and Thomasian 1958; Gallager, *Information
-Theory and Reliable Communication*, 1968, Sections 4.6 and 5.9), and so for every number of blocks.
+variable lengths and that have no circuit of states with only empty outputs
+(`Transducer.le_liminf_equivocation`). These are Shannon's fundamental theorem for a discrete
+channel with noise (1948). For an indecomposable channel the capacity over all sources is that over
+the stationary unifilar sources, it is approached by ergodic sources, and the codes can be taken
+good from every initial state (Blackwell, Breiman and Thomasian 1958; Gallager, *Information Theory
+and Reliable Communication*, 1968, Sections 4.6 and 5.9), and so for every number of blocks.
 For a memoryless channel the equivocation per unit of time is at least `r H - C` for every number of
 blocks, since `n` uses of the channel carry at most `n C`
 (`MemoryCode.le_equivocation_of_memoryless`).

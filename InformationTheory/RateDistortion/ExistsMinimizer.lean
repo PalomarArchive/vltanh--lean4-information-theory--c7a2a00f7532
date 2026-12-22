@@ -30,7 +30,8 @@ variable {α β : Type*} [MeasurableSpace α] [MeasurableSpace β]
 
 /-- **Existence of a minimizer of the Lagrangian.** Let the distance `ρ` be continuous in the
 output, and let the measurable map `c` send the outputs into a compact set `K` with
-`ρ(x, c(y)) ≤ ρ(x, y)` for every `y` and `μ`-almost every `x`. -/
+`ρ(x, c(y)) ≤ ρ(x, y)` for every `y` and `μ`-almost every `x`. Then, for every `s > 0`, some system
+minimizes the Lagrangian `I + s ∫ ρ`. -/
 theorem exists_isMinOn_rateLagrangian [TopologicalSpace β] [TopologicalSpace.MetrizableSpace β]
     [BorelSpace β] [Nonempty β] (μ : Measure α) [IsProbabilityMeasure μ] {ρ : α → β → ℝ}
     (hρ : Measurable (Function.uncurry ρ)) (hρ₀ : ∀ x y, 0 ≤ ρ x y)

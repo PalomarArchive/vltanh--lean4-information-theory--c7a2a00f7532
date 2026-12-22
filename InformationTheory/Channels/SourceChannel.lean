@@ -29,10 +29,13 @@ values divided by `N`; they exist for every law `ν` of the pair, and do not dep
 pair has a unique stationary law.
 
 The capacity of the channel, its initial state having the law `ρ`, is the least upper bound of the
-rates of transmission of all unifilar sources, each started with a stationary law of its states
-independent of the state of the channel (Shannon 1948). The states of a source are taken in `Fin n`,
-which loses no source. When the channel is indecomposable, the pair has a unique stationary law for
-every irreducible source, and the capacity does not depend on `ρ`.
+rates of transmission of all finite-state sources, with any law of their initial state (Shannon
+1948; `FiniteStateChannel.IsCapacityFromAll`). `FiniteStateChannel.IsCapacityFrom` takes only the
+unifilar sources, each started with a stationary law of its states independent of the state of the
+channel; for an indecomposable channel the two are equal
+(`FiniteStateChannel.IsIndecomposable.isCapacityFromAll_iff`). The states of a source are taken in
+`Fin n`, which loses no source. When the channel is indecomposable, the pair has a unique stationary
+law for every irreducible source, and the capacity does not depend on `ρ`.
 
 ## Main definitions
 

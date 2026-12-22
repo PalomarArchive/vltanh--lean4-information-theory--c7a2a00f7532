@@ -23,8 +23,8 @@ the next block.
 A finite-state channel is indecomposable when the influence of its initial state on its present
 state dies out, uniformly in the inputs: for every `ε > 0` there is `N₀` such that for every block
 `x` of `N ≥ N₀` inputs, the probabilities of the state reached after `x` from two initial states
-differ by at most `ε` (Blackwell, Breiman and Thomasian 1958; Gallager, *Information Theory and
-Reliable Communication*, 1968, Section 4.6).
+differ by at most `ε` (Gallager, *Information Theory and Reliable Communication*, 1968,
+Section 4.6; the notion is due to Blackwell, Breiman and Thomasian 1958).
 
 ## Main definitions
 
