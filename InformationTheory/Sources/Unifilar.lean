@@ -44,6 +44,8 @@ states, the entropy of the source is `H = ∑ₛ πₛ H(pₛ)` per letter.
 * `UnifilarSource.probFrom_eq_prod_pow`: the probability of a sequence is the product of the
   probabilities of the lines, raised to the numbers of times they are traversed.
 * `UnifilarSource.tendsto_sum_probFrom_lineCount`: the law of large numbers for these numbers.
+* `UnifilarSource.isEquipartitioned_wordProb_of_lineCount`: the equipartition of the sequences from
+  the convergence in probability of the frequencies of the lines.
 * `UnifilarSource.tendsto_sum_wordProb_not_typical`: the asymptotic equipartition property.
 * `UnifilarSource.tendsto_log_numToAccumulate`: the number of most probable sequences of probability
   `q` grows like `exp (N H)`.
@@ -562,18 +564,19 @@ theorem tendsto_sum_probFrom_lineCount (hirr : src.stateMatrix.IsIrreducible) {�
   calc _ = _ := by ring
     _ ≤ _ := h1.trans h4
 
-omit [DecidableEq A] in
-/-- For an irreducible source started in the state `s`, the probability of the sequences whose
-probability `p` does not satisfy `|log p⁻¹ / N - H| < δ` tends to zero: for all but a set of small
-probability the line from `i` with the letter `a` is traversed `(πᵢ pᵢ(a) ± η) N` times, so that
-`log p / N` is within `η ∑ |log pᵢ(a)|` of `∑ πᵢ pᵢ(a) log pᵢ(a)`. -/
-theorem tendsto_sum_probFrom_not_typical (hirr : src.stateMatrix.IsIrreducible) {π : S → ℝ}
-    (hπ : MarkovChain.IsStationary src.stateMatrix π) (s : S) {δ : ℝ} (hδ : 0 < δ) :
+/-- Let the source be started in the state `s`, and let the frequency of the line from `i` with the
+letter `b` converge in probability to `πᵢ pᵢ(b)`, for every line. Then the probability of the
+sequences whose probability `p` does not satisfy `|log p⁻¹ / N - H| < δ` tends to zero: for all but
+a set of small probability the line from `i` with the letter `b` is traversed `(πᵢ pᵢ(b) ± η) N`
+times, so that `log p / N` is within `η ∑ |log pᵢ(b)|` of `∑ πᵢ pᵢ(b) log pᵢ(b)`. -/
+theorem tendsto_sum_probFrom_not_typical_of_lineCount {π : S → ℝ} {s : S}
+    (hcount : ∀ (i : S) (b : A) (η : ℝ), 0 < η → Tendsto (fun N : ℕ ↦
+      ∑ w : Fin N → A with η ≤ |(src.lineCount i b s w : ℝ) / N - π i * src.prob i b|,
+        src.probFrom s (List.ofFn w)) atTop (𝓝 0)) {δ : ℝ} (hδ : 0 < δ) :
     Tendsto (fun N : ℕ ↦ ∑ w : Fin N → A with
         ¬ (0 < src.probFrom s (List.ofFn w) ∧
           |Real.log (src.probFrom s (List.ofFn w))⁻¹ / N - src.entropy π| < δ),
         src.probFrom s (List.ofFn w)) atTop (𝓝 0) := by
-  classical
   set L := ∑ e : S × A, |Real.log (src.prob e.1 e.2)| with hL
   have hL0 : 0 ≤ L := sum_nonneg fun _ _ ↦ abs_nonneg _
   set η := δ / (L + 1) with hη
@@ -585,7 +588,7 @@ theorem tendsto_sum_probFrom_not_typical (hirr : src.stateMatrix.IsIrreducible) 
       η ≤ |(src.lineCount e.1 e.2 s w : ℝ) / N - π e.1 * src.prob e.1 e.2|,
       src.probFrom s (List.ofFn w)) atTop (𝓝 0) := by
     have := tendsto_finsetSum univ fun (e : S × A) _ ↦
-      src.tendsto_sum_probFrom_lineCount hirr hπ e.1 e.2 s hη0
+      hcount e.1 e.2 η hη0
     simpa using this
   refine squeeze_zero' (Eventually.of_forall fun N ↦
     sum_nonneg fun w _ ↦ src.probFrom_nonneg s _) ?_ hlim
@@ -633,16 +636,30 @@ theorem tendsto_sum_probFrom_not_typical (hirr : src.stateMatrix.IsIrreducible) 
   refine le_trans ?_ (single_le_sum hnn (mem_univ e))
   rw [ite_eq_left he]
 
-end LineCounts
+omit [DecidableEq A] in
+/-- For an irreducible source started in the state `s`, the probability of the sequences whose
+probability `p` does not satisfy `|log p⁻¹ / N - H| < δ` tends to zero. -/
+theorem tendsto_sum_probFrom_not_typical (hirr : src.stateMatrix.IsIrreducible) {π : S → ℝ}
+    (hπ : MarkovChain.IsStationary src.stateMatrix π) (s : S) {δ : ℝ} (hδ : 0 < δ) :
+    Tendsto (fun N : ℕ ↦ ∑ w : Fin N → A with
+        ¬ (0 < src.probFrom s (List.ofFn w) ∧
+          |Real.log (src.probFrom s (List.ofFn w))⁻¹ / N - src.entropy π| < δ),
+        src.probFrom s (List.ofFn w)) atTop (𝓝 0) := by
+  classical
+  exact src.tendsto_sum_probFrom_not_typical_of_lineCount
+    (fun i b _ hη ↦ src.tendsto_sum_probFrom_lineCount hirr hπ i b s hη) hδ
 
 /-- The letters of an irreducible source with stationary law `π` are equipartitioned at the entropy
-of the source. A sequence and a starting state determine the path, and
-`πₛ pₛ(w) ≤ p(w) ≤ |S| max πₛ pₛ(w)`, so that the sum over the starting states changes `log p` by at
-most a constant. -/
-theorem isEquipartitioned_wordProb (hirr : src.stateMatrix.IsIrreducible) {π : S → ℝ}
-    (hπ : MarkovChain.IsStationary src.stateMatrix π) :
+of the source, when the frequency of the line from `i` with the letter `b` converges in probability
+to `πᵢ pᵢ(b)`, for every line and every starting state. A sequence and a starting state determine
+the path, and `πₛ pₛ(w) ≤ p(w) ≤ |S| max πₛ pₛ(w)`, so that the sum over the starting states changes
+`log p` by at most a constant. -/
+theorem isEquipartitioned_wordProb_of_lineCount (hirr : src.stateMatrix.IsIrreducible) {π : S → ℝ}
+    (hπ : MarkovChain.IsStationary src.stateMatrix π)
+    (hcount : ∀ (i : S) (b : A) (s : S) (η : ℝ), 0 < η → Tendsto (fun N : ℕ ↦
+      ∑ w : Fin N → A with η ≤ |(src.lineCount i b s w : ℝ) / N - π i * src.prob i b|,
+        src.probFrom s (List.ofFn w)) atTop (𝓝 0)) :
     IsEquipartitioned (fun N (w : Fin N → A) ↦ src.wordProb π w) (src.entropy π) := by
-  classical
   intro δ hδ
   have hne : (univ : Finset S).Nonempty := by
     rw [← ne_empty_iff_nonempty]
@@ -659,8 +676,8 @@ theorem isEquipartitioned_wordProb (hirr : src.stateMatrix.IsIrreducible) {π : 
       |Real.log (src.probFrom s (List.ofFn w))⁻¹ / N - src.entropy π| < δ / 2) with hbad
   have hlim : Tendsto (fun N : ℕ ↦ Fintype.card S * ∑ s, π s *
       ∑ w : Fin N → A with bad N s w, src.probFrom s (List.ofFn w)) atTop (𝓝 0) := by
-    have := (tendsto_finsetSum univ fun s _ ↦ (src.tendsto_sum_probFrom_not_typical hirr hπ s
-      (half_pos hδ)).const_mul (π s)).const_mul (Fintype.card S : ℝ)
+    have := (tendsto_finsetSum univ fun s _ ↦ (src.tendsto_sum_probFrom_not_typical_of_lineCount
+      (fun i b ↦ hcount i b s) (half_pos hδ)).const_mul (π s)).const_mul (Fintype.card S : ℝ)
     simp only [mul_zero, sum_const_zero] at this
     refine this.congr fun N ↦ ?_
     congr!
@@ -724,6 +741,17 @@ theorem isEquipartitioned_wordProb (hirr : src.stateMatrix.IsIrreducible) {π : 
     rw [abs_div, abs_of_pos hN0]
     have := div_le_div_of_nonneg_right h7 hN0.le
     linarith
+
+end LineCounts
+
+/-- The letters of an irreducible source with stationary law `π` are equipartitioned at the entropy
+of the source, by the law of large numbers for its lines. -/
+theorem isEquipartitioned_wordProb (hirr : src.stateMatrix.IsIrreducible) {π : S → ℝ}
+    (hπ : MarkovChain.IsStationary src.stateMatrix π) :
+    IsEquipartitioned (fun N (w : Fin N → A) ↦ src.wordProb π w) (src.entropy π) := by
+  classical
+  exact src.isEquipartitioned_wordProb_of_lineCount hirr hπ
+    fun i b s _ hη ↦ src.tendsto_sum_probFrom_lineCount hirr hπ i b s hη
 
 /-- **The asymptotic equipartition property.** For an irreducible source with stationary law `π`
 and any `δ > 0`, the total probability of the sequences `w` of `N` letters that do not satisfy

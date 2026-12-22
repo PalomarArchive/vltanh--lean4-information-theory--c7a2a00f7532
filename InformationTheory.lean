@@ -5,6 +5,7 @@ public import InformationTheory.Channels.Coding
 public import InformationTheory.Channels.IndependentLetters
 public import InformationTheory.Channels.Memoryless
 public import InformationTheory.Channels.SourceChannel
+public import InformationTheory.Channels.StrongConverse
 public import InformationTheory.Coding.BlockCode
 public import InformationTheory.Coding.ShannonCode
 public import InformationTheory.Coding.Transducer
