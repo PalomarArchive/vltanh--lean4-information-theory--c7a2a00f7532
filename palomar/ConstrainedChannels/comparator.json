@@ -1,0 +1,23 @@
+{
+  "challenge_module": "ConstrainedChannels.Challenge",
+  "solution_module": "ConstrainedChannels.Solution",
+  "theorem_names": [
+    "ConstrainedChannelsChallenge.finite_signals",
+    "ConstrainedChannelsChallenge.exists_hasCapacity",
+    "ConstrainedChannelsChallenge.hasCapacity_log_isGreatest",
+    "ConstrainedChannelsChallenge.hasCapacity_zero",
+    "ConstrainedChannelsChallenge.tendsto_log_ncard_signalsFrom",
+    "ConstrainedChannelsChallenge.hasCapacity_unconstrained",
+    "ConstrainedChannelsChallenge.hasCapacity_goldenRatio",
+    "ConstrainedChannelsChallenge.isGreatest_entropyPerTime",
+    "ConstrainedChannelsChallenge.exists_pos_eigenvectors",
+    "ConstrainedChannelsChallenge.maximal_source_unique"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}
