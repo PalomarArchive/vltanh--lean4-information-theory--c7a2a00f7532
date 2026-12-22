@@ -28,7 +28,7 @@ jobs:
       # It fails on any `sorry` and on any other axiom than the standard ones.
       - name: Audit axioms
         run: lake env lean scripts/Audit.lean
-      # The documents link to the declarations of MarkovChains too, whose lines are read from the
+      # The documents may name declarations of MarkovChains, whose lines are read from the
       # outputs of its build.
       - name: Build the whole of MarkovChains
         run: lake build MarkovChains
