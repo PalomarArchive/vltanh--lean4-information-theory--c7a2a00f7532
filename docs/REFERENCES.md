@@ -71,7 +71,7 @@ The numbers of theorems and sections of Gallager 1968 are those that later paper
 
 | Theorem | Argument of the proof |
 | --- | --- |
-| [`diffEntropy_le_diffEntropy_gaussianDensity`](../InformationTheory/Differential/Gaussian.lean#L493) | Gibbs's inequality against the normal density |
+| [`diffEntropy_le_diffEntropy_gaussianDensity`](../InformationTheory/Differential/Gaussian.lean#L564) | Gibbs's inequality against the normal density |
 | [`entropyPower_add_entropyPower_le`](../InformationTheory/EntropyPower/Basic.lean#L390) | the transport argument of Rioul 2017, with the triangular map of Knothe 1957. Stated by Shannon 1948, first proved by Stam 1959 and Blachman 1965 |
 | [`HasDiffEntropyRate.exists_entropyPowerOf_add_le`](../InformationTheory/EntropyPower/Ensembles.lean#L221) | the inequality for blocks, and Fekete's lemma |
 | [`exists_eq_gaussianReal_of_conv_eq_gaussianReal`](../InformationTheory/Differential/Cramer.lean#L190) | Cramér 1936: the moment generating functions extend to entire functions without zeros, whose growth Jensen's inequality bounds and which Hadamard's factorization determines. See Lukacs 1970 and Feller 1971, Section XV.8 |

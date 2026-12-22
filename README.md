@@ -152,7 +152,7 @@ the lower limit in the lower bounds and for the upper limit in the upper bounds.
 
 | Statement | Lean | Source |
 | --- | --- | --- |
-| Among the densities on `ℝⁿ` with a finite entropy and given second moments, the centred normal density has the largest entropy, and only it | [`diffEntropy_le_diffEntropy_gaussianDensity`](InformationTheory/Differential/Gaussian.lean#L493), [`diffEntropy_eq_diffEntropy_gaussianDensity_iff`](InformationTheory/Differential/Gaussian.lean#L506) | Shannon 1948 |
+| Among the densities on `ℝⁿ` with a finite entropy and given second moments, the centred normal density has the largest entropy, and only it | [`diffEntropy_le_diffEntropy_gaussianDensity`](InformationTheory/Differential/Gaussian.lean#L564), [`diffEntropy_eq_diffEntropy_gaussianDensity_iff`](InformationTheory/Differential/Gaussian.lean#L577) | Shannon 1948 |
 | Entropy power inequality: `N(p) + N(q) ≤ N(p ∗ q)` for densities on `ℝⁿ` with finite entropies and second moments | [`entropyPower_add_entropyPower_le`](InformationTheory/EntropyPower/Basic.lean#L390) | Stam 1959, Blachman 1965, Rioul 2017 |
 | The sum of independent stationary sequences has an entropy per sample, and satisfies the inequality | [`HasDiffEntropyRate.exists_entropyPowerOf_add_le`](InformationTheory/EntropyPower/Ensembles.lean#L221) | Shannon 1948 |
 | If the sum of two independent random variables is normal, both are | [`exists_eq_gaussianReal_of_conv_eq_gaussianReal`](InformationTheory/Differential/Cramer.lean#L190) | Cramér 1936 |
