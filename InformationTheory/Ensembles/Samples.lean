@@ -333,6 +333,42 @@ theorem IsStationarySequence.identDistrib_apply (hX : ∀ k, Measurable (X k))
   have h := (hstat.identDistrib hX m).comp (measurable_pi_apply (0 : ℤ))
   simpa [Function.comp_def] using h
 
+/-- The block densities of a sequence of samples are probability densities. -/
+theorem HasBlockDensities.isProbDensity (hX : ∀ k, Measurable (X k))
+    (hp : HasBlockDensities X P p) (n : ℕ) : IsProbDensity (p n) :=
+  (hp.isDensityOf n).isProbDensity (measurable_sampleBlock hX n)
+
+omit [IsProbabilityMeasure P] in
+/-- The second moment of the block density of `n` samples is the sum of the mean squared samples. -/
+theorem HasBlockDensities.integrable_and_integral_sum_sq (hX : ∀ k, Measurable (X k))
+    (hp : HasBlockDensities X P p) (h₂ : ∀ k, Integrable (fun ω ↦ X k ω ^ 2) P) (n : ℕ) :
+    Integrable (fun x ↦ (∑ i, x i ^ 2) * p n x) ∧
+      ∫ x, (∑ i, x i ^ 2) * p n x = ∑ i : Fin n, ∫ ω, X (i : ℕ) ω ^ 2 ∂P := by
+  have hd := hp.isDensityOf n
+  have hB := measurable_sampleBlock hX n
+  have hF : Measurable fun x : Fin n → ℝ ↦ ∑ i, x i ^ 2 := by fun_prop
+  simp_rw [mul_comm _ (p n _)]
+  refine ⟨(hd.integrable_comp_iff hB hF.aemeasurable).1
+    (integrable_finsetSum _ fun i _ ↦ h₂ _), ?_⟩
+  rw [← hd.integral_comp hB hF.aemeasurable]
+  exact integral_finsetSum _ fun (i : Fin n) _ ↦ h₂ _
+
+omit [IsProbabilityMeasure P] in
+/-- The second moment of the density of `n` samples of a stationary sequence is `n E X₀²`. -/
+theorem IsStationarySequence.integrable_and_integral_sum_sq (hX : ∀ k, Measurable (X k))
+    (hstat : IsStationarySequence X P) (h₂ : Integrable (fun ω ↦ X 0 ω ^ 2) P)
+    (hp : HasBlockDensities X P p) (n : ℕ) :
+    Integrable (fun x ↦ (∑ i, x i ^ 2) * p n x) ∧
+      ∫ x, (∑ i, x i ^ 2) * p n x = n * ∫ ω, X 0 ω ^ 2 ∂P := by
+  have hid : ∀ k : ℤ, IdentDistrib (fun ω ↦ X k ω ^ 2) (fun ω ↦ X 0 ω ^ 2) P P := fun k ↦ by
+    refine IdentDistrib.comp ?_ (measurable_id.pow_const 2)
+    obtain ⟨m, rfl | rfl⟩ := k.eq_nat_or_neg
+    · exact hstat.identDistrib_apply hX m
+    · have h := (hstat.identDistrib hX m).comp (measurable_pi_apply (-m : ℤ))
+      simpa [Function.comp_def] using h.symm
+  obtain ⟨h, h'⟩ := hp.integrable_and_integral_sum_sq hX (fun k ↦ (hid k).integrable_iff.2 h₂) n
+  exact ⟨h, by simp [h', (hid _).integral_eq]⟩
+
 /-- The power of a sequence with a density is positive. -/
 theorem HasBlockDensities.integral_sq_pos (hX : ∀ k, Measurable (X k))
     (hp : HasBlockDensities X P p) (h₂ : Integrable (fun ω ↦ X 0 ω ^ 2) P) :
@@ -358,24 +394,9 @@ theorem diffEntropy_le_of_isStationarySequence (hX : ∀ k, Measurable (X k))
     diffEntropy (p n) ≤ n * log √(2 * π * exp 1 * ∫ ω, X 0 ω ^ 2 ∂P) := by
   have hN := hp.integral_sq_pos hX h₂
   set N := ∫ ω, X 0 ω ^ 2 ∂P with hNdef
-  have hd := hp.isDensityOf n
-  have hY := measurable_sampleBlock hX n
-  have hi : ∀ i : Fin n, Integrable (fun ω ↦ sampleBlock X n ω i ^ 2) P ∧
-      ∫ ω, sampleBlock X n ω i ^ 2 ∂P = N := fun i ↦ by
-    have h := (hstat.identDistrib_apply hX i).comp (measurable_id.pow_const 2)
-    exact ⟨h.integrable_iff.2 h₂, h.integral_eq⟩
-  have hf : Measurable fun x : Fin n → ℝ ↦ ∑ i, x i ^ 2 :=
-    Finset.measurable_sum _ fun i _ ↦ (measurable_pi_apply i).pow_const 2
-  have h1 : Integrable fun x : Fin n → ℝ ↦ (∑ i, x i ^ 2) * p n x := by
-    simp_rw [mul_comm _ (p n _)]
-    exact (hd.integrable_comp_iff hY hf.aemeasurable).1
-      (integrable_finsetSum _ fun i _ ↦ (hi i).1)
-  have h3 : ∫ x : Fin n → ℝ, (∑ i, x i ^ 2) * p n x = n * N := by
-    simp_rw [mul_comm _ (p n _)]
-    rw [← hd.integral_comp hY hf.aemeasurable, integral_finsetSum _ fun i _ ↦ (hi i).1]
-    simp [(hi _).2]
-  refine (diffEntropy_le_of_secondMoment (hd.isProbDensity hY) hint h1 0 hN).trans_eq ?_
-  simp only [Pi.zero_apply, sub_zero, h3]
+  obtain ⟨h1, h3⟩ := hstat.integrable_and_integral_sum_sq hX h₂ hp n
+  refine (diffEntropy_le_of_secondMoment (hp.isProbDensity hX n) hint h1 0 hN).trans_eq ?_
+  simp only [Pi.zero_apply, sub_zero, h3, ← hNdef]
   rw [log_sqrt (by positivity), show 2 * π * exp 1 * N = 2 * π * N * exp 1 by ring,
     log_mul (by positivity) (exp_pos 1).ne', log_exp]
   field_simp

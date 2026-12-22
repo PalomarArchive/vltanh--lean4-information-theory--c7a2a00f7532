@@ -1688,42 +1688,6 @@ theorem entropyPower_integral_sub_le_mul_exp_channelCapacity (hn : 0 < n)
 variable {Ω : Type*} [MeasurableSpace Ω] {prob : Measure Ω} [IsProbabilityMeasure prob]
   {Z : ℤ → Ω → ℝ} {q : (n : ℕ) → (Fin n → ℝ) → ℝ} {H : ℝ}
 
-/-- The block densities of a sequence of samples are probability densities. -/
-theorem HasBlockDensities.isProbDensity (hZ : ∀ k, Measurable (Z k))
-    (hq : HasBlockDensities Z prob q) (n : ℕ) : IsProbDensity (q n) := by
-  obtain ⟨hf, hfm, h⟩ := hq n
-  have h1 : ∫⁻ x, ENNReal.ofReal (q n x) = 1 := by
-    rw [← setLIntegral_univ, ← withDensity_apply _ MeasurableSet.univ, ← h,
-      Measure.map_apply (measurable_sampleBlock hZ n) MeasurableSet.univ, Set.preimage_univ,
-      measure_univ]
-  have h0 : 0 ≤ᵐ[volume] q n := Eventually.of_forall hf
-  refine ⟨hf, ⟨hfm.aestronglyMeasurable, ?_⟩, ?_⟩
-  · rw [hasFiniteIntegral_iff_ofReal h0, h1]; exact ENNReal.one_lt_top
-  · rw [integral_eq_lintegral_of_nonneg_ae h0 hfm.aestronglyMeasurable, h1, ENNReal.toReal_one]
-
-omit [IsProbabilityMeasure prob] in
-/-- The second moment of the block density of `n` samples is the sum of the mean squared samples. -/
-theorem HasBlockDensities.integrable_and_integral_sum_sq (hZ : ∀ k, Measurable (Z k))
-    (hq : HasBlockDensities Z prob q) (h₂ : ∀ k, Integrable (fun ω ↦ Z k ω ^ 2) prob) (n : ℕ) :
-    Integrable (fun x ↦ (∑ i, x i ^ 2) * q n x) ∧
-      ∫ x, (∑ i, x i ^ 2) * q n x = ∑ i : Fin n, ∫ ω, Z (i : ℕ) ω ^ 2 ∂prob := by
-  obtain ⟨h0, hm, hlaw⟩ := hq n
-  have hB := measurable_sampleBlock hZ n
-  have hF : Measurable fun x : Fin n → ℝ ↦ ∑ i, x i ^ 2 := by fun_prop
-  have h1 : Integrable (fun x : Fin n → ℝ ↦ ∑ i, x i ^ 2) (prob.map (sampleBlock Z n)) := by
-    rw [integrable_map_measure hF.aestronglyMeasurable hB.aemeasurable]
-    exact integrable_finsetSum _ fun i _ ↦ h₂ _
-  have h2 : ∫ x, ∑ i, x i ^ 2 ∂(prob.map (sampleBlock Z n)) =
-      ∑ i : Fin n, ∫ ω, Z (i : ℕ) ω ^ 2 ∂prob := by
-    rw [integral_map hB.aemeasurable hF.aestronglyMeasurable]
-    simp only [sampleBlock]
-    exact integral_finsetSum _ fun (i : Fin n) _ ↦ h₂ _
-  rw [hlaw] at h1 h2
-  rw [integrable_withDensity_ofReal_iff hm h0] at h1
-  rw [integral_withDensity_ofReal hm h0] at h2
-  exact ⟨h1.congr (Eventually.of_forall fun x ↦ mul_comm _ _),
-    (integral_congr_ae (Eventually.of_forall fun x ↦ mul_comm _ _)).trans h2⟩
-
 /-- `ofReal (n / 2 * L) / n = ofReal (L / 2)` for `n ≥ 1`. -/
 private theorem ofReal_div_two_mul_div {n : ℕ} (hn : 1 ≤ n) (L : ℝ) :
     ENNReal.ofReal (n / 2 * L) / n = ENNReal.ofReal (1 / 2 * L) := by

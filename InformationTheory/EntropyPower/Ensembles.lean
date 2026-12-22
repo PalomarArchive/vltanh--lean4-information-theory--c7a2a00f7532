@@ -37,34 +37,6 @@ namespace InformationTheory
 
 variable {Ω : Type*} [MeasurableSpace Ω] {P : Measure Ω} [IsProbabilityMeasure P]
 
-omit [IsProbabilityMeasure P] in
-/-- The second moments of the blocks of a stationary sequence. -/
-private theorem secondMoment_block {X : ℤ → Ω → ℝ} {p : (n : ℕ) → (Fin n → ℝ) → ℝ}
-    (hX : ∀ k, Measurable (X k)) (hstat : IsStationarySequence X P)
-    (h₂ : Integrable (fun ω ↦ X 0 ω ^ 2) P) (hp : HasBlockDensities X P p) (n : ℕ) :
-    Integrable (fun x ↦ (∑ i, x i ^ 2) * p n x) ∧
-      ∫ x, (∑ i, x i ^ 2) * p n x = n * ∫ ω, X 0 ω ^ 2 ∂P := by
-  obtain ⟨h0, hm, hlaw⟩ := hp n
-  have hid : ∀ m : ℕ, IdentDistrib (fun ω ↦ X m ω ^ 2) (fun ω ↦ X 0 ω ^ 2) P P := fun m ↦ by
-    have h := (hstat.identDistrib hX m).comp ((measurable_pi_apply (0 : ℤ)).pow_const 2)
-    simpa [Function.comp_def] using h
-  have hi : ∀ m : ℕ, Integrable (fun ω ↦ X m ω ^ 2) P := fun m ↦ (hid m).integrable_iff.2 h₂
-  have hB := measurable_sampleBlock hX n
-  have hF : Measurable fun x : Fin n → ℝ ↦ ∑ i, x i ^ 2 := by fun_prop
-  have h1 : Integrable (fun x : Fin n → ℝ ↦ ∑ i, x i ^ 2) (P.map (sampleBlock X n)) := by
-    rw [integrable_map_measure hF.aestronglyMeasurable hB.aemeasurable]
-    exact integrable_finsetSum _ fun i _ ↦ hi i
-  have h2 : ∫ x, ∑ i, x i ^ 2 ∂(P.map (sampleBlock X n)) = n * ∫ ω, X 0 ω ^ 2 ∂P := by
-    rw [integral_map hB.aemeasurable hF.aestronglyMeasurable]
-    simp only [sampleBlock]
-    rw [integral_finsetSum _ fun (i : Fin n) _ ↦ hi i]
-    simp [(hid _).integral_eq]
-  rw [hlaw] at h1 h2
-  rw [integrable_withDensity_ofReal_iff hm h0] at h1
-  rw [integral_withDensity_ofReal hm h0] at h2
-  exact ⟨h1.congr (Eventually.of_forall fun x ↦ mul_comm _ _),
-    (integral_congr_ae (Eventually.of_forall fun x ↦ mul_comm _ _)).trans h2⟩
-
 theorem continuous_entropyPowerOf : Continuous entropyPowerOf := by
   unfold entropyPowerOf; fun_prop
 
@@ -203,8 +175,8 @@ private theorem entropyPowerOf_block_add_le {X Z : ℤ → Ω → ℝ}
       entropyPowerOf (diffEntropy (r n) / n) ≤ (∫ ω, X 0 ω ^ 2 ∂P) + ∫ ω, Z 0 ω ^ 2 ∂P := by
   have hpd := (hp.isDensityOf n).isProbDensity (measurable_sampleBlock hX n)
   have hqd := (hq.isDensityOf n).isProbDensity (measurable_sampleBlock hZ n)
-  obtain ⟨hp₂, hpe⟩ := secondMoment_block hX hXstat hX₂ hp n
-  obtain ⟨hq₂, hqe⟩ := secondMoment_block hZ hZstat hZ₂ hq n
+  obtain ⟨hp₂, hpe⟩ := hXstat.integrable_and_integral_sum_sq hX hX₂ hp n
+  obtain ⟨hq₂, hqe⟩ := hZstat.integrable_and_integral_sum_sq hZ hZ₂ hq n
   have hent : diffEntropy (r n) = diffEntropy (convDensity (p n) (q n)) :=
     integral_congr_ae ((blockDensity_add_ae_eq hX hZ hind hp hq hr n).mono fun x hx ↦ by
       simp only [hx])
@@ -268,7 +240,8 @@ theorem HasDiffEntropyRate.exists_entropyPowerOf_add_le {X Z : ℤ → Ω → �
     (integrable_negMulLog_convDensity
       ((hp.isDensityOf n).isProbDensity (measurable_sampleBlock hX n))
       ((hq.isDensityOf n).isProbDensity (measurable_sampleBlock hZ n)) (hqint n)
-      (secondMoment_block hX hXstat hX₂ hp n).1 (secondMoment_block hZ hZstat hZ₂ hq n).1).congr
+      (hXstat.integrable_and_integral_sum_sq hX hX₂ hp n).1
+      (hZstat.integrable_and_integral_sum_sq hZ hZ₂ hq n).1).congr
         ((blockDensity_add_ae_eq hX hZ hind hp hq hr n).mono fun x hx ↦ by simp only [hx])
   have hsub : Subadditive fun n ↦ diffEntropy (r n) :=
     hr.diffEntropy_add_le (fun k ↦ (hX k).add (hZ k)) (hXstat.add hZstat hX hZ hind) hrint
