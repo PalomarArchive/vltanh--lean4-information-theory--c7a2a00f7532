@@ -63,73 +63,8 @@ private theorem rnDeriv_half_add_half (P₁ P₂ Q : Measure α) [IsProbabilityM
 theorem klDiv_half_add_half_le (P₁ P₂ Q₁ Q₂ : Measure α) [IsProbabilityMeasure P₁]
     [IsProbabilityMeasure P₂] [IsProbabilityMeasure Q₁] [IsProbabilityMeasure Q₂] :
     klDiv ((2 : ℝ≥0∞)⁻¹ • P₁ + (2 : ℝ≥0∞)⁻¹ • P₂) ((2 : ℝ≥0∞)⁻¹ • Q₁ + (2 : ℝ≥0∞)⁻¹ • Q₂) ≤
-      2⁻¹ * klDiv P₁ Q₁ + 2⁻¹ * klDiv P₂ Q₂ := by
-  by_cases h1 : P₁ ≪ Q₁
-  swap; · simp [klDiv_of_not_ac h1]
-  by_cases h2 : P₂ ≪ Q₂
-  swap; · simp [klDiv_of_not_ac h2]
-  set Q := (2 : ℝ≥0∞)⁻¹ • Q₁ + (2 : ℝ≥0∞)⁻¹ • Q₂ with hQ
-  have hQ1 : Q₁ ≪ Q := absolutelyContinuous_half_add_half_left _ _
-  have hQ2 : Q₂ ≪ Q := absolutelyContinuous_half_add_half_right _ _
-  have hP : (2 : ℝ≥0∞)⁻¹ • P₁ + (2 : ℝ≥0∞)⁻¹ • P₂ ≪ Q :=
-    Measure.AbsolutelyContinuous.add_left ((h1.trans hQ1).smul_left _) ((h2.trans hQ2).smul_left _)
-  have hF : ∀ P Q' : Measure α, Measurable fun x ↦
-      ENNReal.ofReal (klFun (P.rnDeriv Q' x).toReal) := fun P Q' ↦ by fun_prop
-  rw [klDiv_eq_lintegral_klFun_of_ac hP, klDiv_eq_lintegral_klFun_of_ac h1,
-    klDiv_eq_lintegral_klFun_of_ac h2, ← lintegral_rnDeriv_mul hQ1 (hF _ _).aemeasurable,
-    ← lintegral_rnDeriv_mul hQ2 (hF _ _).aemeasurable, ← lintegral_const_mul _ (by fun_prop),
-    ← lintegral_const_mul _ (by fun_prop), ← lintegral_add_left (by fun_prop)]
-  refine lintegral_mono_ae ?_
-  filter_upwards [rnDeriv_half_add_half P₁ P₂ Q, rnDeriv_half_add_half Q₁ Q₂ Q,
-    Measure.rnDeriv_self Q, Measure.rnDeriv_mul_rnDeriv (κ := Q) h1,
-    Measure.rnDeriv_mul_rnDeriv (κ := Q) h2, Measure.rnDeriv_lt_top Q₁ Q,
-    Measure.rnDeriv_lt_top Q₂ Q, Measure.rnDeriv_lt_top P₁ Q, Measure.rnDeriv_lt_top P₂ Q]
-    with x a1 a2 a3 a4 a5 a6 a7 a8 a9
-  simp only [Pi.mul_apply] at a4 a5
-  have h2r : (2 : ℝ≥0∞)⁻¹ = ENNReal.ofReal 2⁻¹ := by
-    rw [ENNReal.ofReal_inv_of_pos two_pos, ENNReal.ofReal_ofNat]
-  have hex : ∀ {t : ℝ≥0∞}, t < ⊤ → ∃ p : ℝ, 0 ≤ p ∧ t = ENNReal.ofReal p := fun ht ↦
-    ⟨_, ENNReal.toReal_nonneg, (ENNReal.ofReal_toReal ht.ne).symm⟩
-  have hprod : ∀ {r t : ℝ≥0∞} {σ : ℝ}, 0 ≤ σ → r * ENNReal.ofReal σ = t → t < ⊤ →
-      t = ENNReal.ofReal (r.toReal * σ) := by
-    intro r t σ hσ h ht
-    rcases hσ.eq_or_lt with rfl | hσ
-    · simpa using h.symm
-    · have hr : r ≠ ⊤ := by
-        rintro rfl
-        rw [ENNReal.top_mul (ENNReal.ofReal_pos.2 hσ).ne'] at h
-        exact ht.ne h.symm
-      rw [ENNReal.ofReal_mul ENNReal.toReal_nonneg, ENNReal.ofReal_toReal hr, h]
-  obtain ⟨σ₁, hσ₁, e1⟩ := hex a6
-  obtain ⟨σ₂, hσ₂, e2⟩ := hex a7
-  rw [e1] at a4
-  rw [e2] at a5
-  have b1 := hprod hσ₁ a4 a8
-  have b2 := hprod hσ₂ a5 a9
-  set p₁ := (P₁.rnDeriv Q₁ x).toReal
-  set p₂ := (P₂.rnDeriv Q₂ x).toReal
-  have hp₁ : 0 ≤ p₁ := ENNReal.toReal_nonneg
-  have hp₂ : 0 ≤ p₂ := ENNReal.toReal_nonneg
-  have hs : 2⁻¹ * σ₁ + 2⁻¹ * σ₂ = 1 := by
-    have h := a2.symm.trans a3
-    rw [e1, e2, h2r, ← ENNReal.ofReal_mul (by norm_num), ← ENNReal.ofReal_mul (by norm_num),
-      ← ENNReal.ofReal_add (by positivity) (by positivity)] at h
-    exact ENNReal.ofReal_eq_one.1 h
-  have hconv := convexOn_klFun.2 (Set.mem_Ici.2 hp₁) (Set.mem_Ici.2 hp₂)
-    (by positivity : 0 ≤ 2⁻¹ * σ₁) (by positivity : 0 ≤ 2⁻¹ * σ₂) hs
-  simp only [smul_eq_mul] at hconv
-  have hk₁ := klFun_nonneg hp₁
-  have hk₂ := klFun_nonneg hp₂
-  rw [a1, b1, b2, e1, e2, h2r, ← ENNReal.ofReal_mul (by norm_num),
-    ← ENNReal.ofReal_mul (by norm_num), ← ENNReal.ofReal_add (by positivity) (by positivity),
-    ENNReal.toReal_ofReal (by positivity), ← ENNReal.ofReal_mul hσ₁, ← ENNReal.ofReal_mul hσ₂,
-    ← ENNReal.ofReal_mul (by norm_num), ← ENNReal.ofReal_mul (by norm_num),
-    ← ENNReal.ofReal_add (by positivity) (by positivity)]
-  refine ENNReal.ofReal_le_ofReal ?_
-  calc klFun (2⁻¹ * (p₁ * σ₁) + 2⁻¹ * (p₂ * σ₂))
-      = klFun (2⁻¹ * σ₁ * p₁ + 2⁻¹ * σ₂ * p₂) := by ring_nf
-    _ ≤ _ := hconv
-    _ = _ := by ring
+      2⁻¹ * klDiv P₁ Q₁ + 2⁻¹ * klDiv P₂ Q₂ :=
+  klDiv_add_smul_le _ _ _ _ ENNReal.inv_two_add_inv_two
 
 /-- The mean of the divergences of two laws from `Q` exceeds the divergence of their equal mixture
 from `Q` by at most `log 2`. -/

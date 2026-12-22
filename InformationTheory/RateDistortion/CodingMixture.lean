@@ -1,5 +1,6 @@
 module
 
+public import InformationTheory.ContinuousChannel.CodingMixture
 public import InformationTheory.RateDistortion.CodingBlocks
 public import InformationTheory.RateDistortion.CodingConverse
 public import InformationTheory.RateDistortion.CodingSemicontinuity
@@ -46,11 +47,6 @@ section Half
 
 variable {α β : Type*} [MeasurableSpace α] [MeasurableSpace β]
 
-private theorem isProbabilityMeasure_half (μ ν : Measure α) [IsProbabilityMeasure μ]
-    [IsProbabilityMeasure ν] : IsProbabilityMeasure ((2⁻¹ : ℝ≥0∞) • μ + (2⁻¹ : ℝ≥0∞) • ν) := by
-  refine ⟨?_⟩
-  simp [ENNReal.inv_two_add_inv_two]
-
 private theorem lintegral_half (μ ν : Measure α) (F : α → ℝ≥0∞) :
     ∫⁻ x, F x ∂((2⁻¹ : ℝ≥0∞) • μ + (2⁻¹ : ℝ≥0∞) • ν) =
       2⁻¹ * ∫⁻ x, F x ∂μ + 2⁻¹ * ∫⁻ x, F x ∂ν := by
@@ -74,7 +70,6 @@ private theorem half_compProd (μ ν : Measure α) [IsProbabilityMeasure μ] [Is
     (κ : Kernel α β) [IsMarkovKernel κ] :
     ((2⁻¹ : ℝ≥0∞) • μ + (2⁻¹ : ℝ≥0∞) • ν) ⊗ₘ κ =
       (2⁻¹ : ℝ≥0∞) • (μ ⊗ₘ κ) + (2⁻¹ : ℝ≥0∞) • (ν ⊗ₘ κ) := by
-  have := isProbabilityMeasure_half μ ν
   refine Measure.ext_of_lintegral _ fun F hF ↦ ?_
   rw [lintegral_half, Measure.lintegral_compProd hF, Measure.lintegral_compProd hF,
     Measure.lintegral_compProd hF, lintegral_half]
@@ -112,7 +107,6 @@ theorem mutualInfoMeasure_add_le_two_mul_half (ν₁ ν₂ : Measure α) [IsProb
     [IsProbabilityMeasure ν₂] (κ : Kernel α β) [IsMarkovKernel κ] :
     mutualInfoMeasure (ν₁ ⊗ₘ κ) + mutualInfoMeasure (ν₂ ⊗ₘ κ) ≤
       2 * mutualInfoMeasure (((2⁻¹ : ℝ≥0∞) • ν₁ + (2⁻¹ : ℝ≥0∞) • ν₂) ⊗ₘ κ) := by
-  have := isProbabilityMeasure_half ν₁ ν₂
   set μ := (2⁻¹ : ℝ≥0∞) • ν₁ + (2⁻¹ : ℝ≥0∞) • ν₂ with hμ
   set P := μ ⊗ₘ κ with hP
   have hfst : P.fst = μ := Measure.fst_compProd _ _
@@ -173,7 +167,6 @@ theorem exists_kernel_half [StandardBorelSpace β] [Nonempty β] (ν₁ ν₂ : 
         ENNReal.ofReal ((S₁ + S₂) / 2 + log 4) := by
   set P₁ := ν₁ ⊗ₘ κ₁ with hP₁
   set P₂ := ν₂ ⊗ₘ κ₂ with hP₂
-  have := isProbabilityMeasure_half P₁ P₂
   set P := (2⁻¹ : ℝ≥0∞) • P₁ + (2⁻¹ : ℝ≥0∞) • P₂ with hP
   have hfst : P.fst = (2⁻¹ : ℝ≥0∞) • P₁.fst + (2⁻¹ : ℝ≥0∞) • P₂.fst := by
     simp only [Measure.fst, hP]
@@ -185,8 +178,9 @@ theorem exists_kernel_half [StandardBorelSpace β] [Nonempty β] (ν₁ ν₂ : 
       exact measurable_snd.aemeasurable
   have hf₁ : P₁.fst = ν₁ := Measure.fst_compProd _ _
   have hf₂ : P₂.fst = ν₂ := Measure.fst_compProd _ _
+  have hf : (2⁻¹ : ℝ≥0∞) • ν₁ + (2⁻¹ : ℝ≥0∞) • ν₂ = P.fst := by rw [hfst, hf₁, hf₂]
   have hdis : ((2⁻¹ : ℝ≥0∞) • ν₁ + (2⁻¹ : ℝ≥0∞) • ν₂) ⊗ₘ P.condKernel = P := by
-    rw [← hf₁, ← hf₂, ← hfst]
+    rw [hf]
     exact P.disintegrate _
   refine ⟨P.condKernel, inferInstance, hdis, ?_⟩
   rw [hdis]
@@ -333,7 +327,7 @@ noncomputable def noiseMixture (n : ℕ) : Measure (Fin n → ℝ) :=
 
 instance (n : ℕ) : IsProbabilityMeasure (noiseMixture n) := by
   unfold noiseMixture
-  exact isProbabilityMeasure_half _ _
+  exact isProbabilityMeasure_half_add_half _ _
 
 /-- The rate of the mixture for the mean square error `v ≤ 1` is the average
 `(n/2) log (2 / v)` of the rates of the two noises, up to a bounded amount. -/
@@ -515,7 +509,7 @@ noncomputable def noiseMixtureSequence : Measure (ℤ → ℝ) :=
 
 instance : IsProbabilityMeasure noiseMixtureSequence := by
   unfold noiseMixtureSequence
-  exact isProbabilityMeasure_half _ _
+  exact isProbabilityMeasure_half_add_half _ _
 
 /-- The mixture of two white noises is stationary. -/
 theorem isStationarySequence_noiseMixture :
