@@ -97,6 +97,7 @@ theorem messageLaw_isProb (c : BlockCode A X Y k n) (ch : FiniteStateChannel Q X
           ch.sum_blockProb, mul_one]
     _ = 1 := by rw [sum_comp_flattenBlocks (fun x ↦ F.letterLaw μ x)]; exact (hlaw _).2
 
+omit [Fintype X] in
 /-- The equivocation per letter is at most `log |A|`. -/
 theorem equivocationFrom_le_log_card (c : BlockCode A X Y k n) (ch : FiniteStateChannel Q X Y)
     (F : FiniteStateSource S E A) {μ : S → ℝ} (hμ : (∀ s, 0 ≤ μ s) ∧ ∑ s, μ s = 1) {ρ : Q → ℝ}

@@ -30,9 +30,9 @@ pair has a unique stationary law.
 
 The capacity of the channel, its initial state having the law `ρ`, is the least upper bound of the
 rates of transmission of all unifilar sources, each started with a stationary law of its states
-independent of the state of the channel (Shannon 1948). The states of a source are
-taken in `Fin n`, which loses no source. When the channel is indecomposable, the pair has a unique
-stationary law for every irreducible source, and the capacity does not depend on `ρ`.
+independent of the state of the channel (Shannon 1948). The states of a source are taken in `Fin n`,
+which loses no source. When the channel is indecomposable, the pair has a unique stationary law for
+every irreducible source, and the capacity does not depend on `ρ`.
 
 ## Main definitions
 
@@ -192,18 +192,20 @@ noncomputable def jointKernel (ch : FiniteStateChannel Q X Y) (src : UnifilarSou
     · exact le_rfl
   sum_prob z := by
     simp only [Fintype.sum_prod_type]
-    calc ∑ x, ∑ y, ∑ s', ∑ β, (if src.next z.1 x = s' then src.prob z.1 x * ch.prob z.2 x β y else 0)
+    calc ∑ x, ∑ y, ∑ s', ∑ β,
+          (if src.next z.1 x = s' then src.prob z.1 x * ch.prob z.2 x β y else 0)
         = ∑ x, src.prob z.1 x * ∑ β, ∑ y, ch.prob z.2 x β y := by
           refine sum_congr rfl fun x _ ↦ ?_
           have h : ∀ y, ∑ s', ∑ β, (if src.next z.1 x = s' then
-              src.prob z.1 x * ch.prob z.2 x β y else 0) = ∑ β, src.prob z.1 x * ch.prob z.2 x β y :=
-            fun y ↦ by
+              src.prob z.1 x * ch.prob z.2 x β y else 0) =
+                ∑ β, src.prob z.1 x * ch.prob z.2 x β y := fun y ↦ by
               rw [Finset.sum_comm]
               exact sum_congr rfl fun β _ ↦ by rw [sum_ite_eq]; simp
           rw [sum_congr rfl fun y _ ↦ h y, Finset.sum_comm, mul_sum]
           exact sum_congr rfl fun β _ ↦ by rw [mul_sum]
       _ = 1 := by simp [ch.sum_prob, src.sum_prob]
 
+omit [DecidableEq Q] in
 theorem jointKernel_stateMatrix : (ch.jointKernel src).stateMatrix = ch.jointMatrix src := by
   funext z z'
   simp only [HMMKernel.stateMatrix, jointKernel, jointMatrix, Fintype.sum_prod_type, sum_filter]
@@ -212,6 +214,7 @@ theorem jointKernel_stateMatrix : (ch.jointKernel src).stateMatrix = ch.jointMat
   · rw [mul_sum]
   · simp
 
+omit [DecidableEq Q] in
 theorem jointKernel_emitFrom (z : S × Q) {N : ℕ} (x : Fin N → X) (y : Fin N → Y) :
     (ch.jointKernel src).emitFrom z (List.ofFn fun k ↦ (x k, y k)) =
       src.probFrom z.1 (List.ofFn x) * ch.blockProb z.2 x y := by
@@ -232,11 +235,13 @@ theorem jointKernel_emitFrom (z : S × Q) {N : ℕ} (x : Fin N → X) (y : Fin N
         src.prob z.1 (x 0) * ch.prob z.2 (x 0) β (y 0) := by simp [jointKernel]
     rw [hp]
     ring
+omit [DecidableEq Q] in
 /-- The joint law of the blocks is the law of the pairs emitted by `jointKernel`. -/
 theorem jointLaw_eq_law (ν : S × Q → ℝ) (N : ℕ) (xy : (Fin N → X) × (Fin N → Y)) :
     ch.jointLaw src ν N xy = (ch.jointKernel src).law ν N (fun k ↦ (xy.1 k, xy.2 k)) := by
   simp only [jointLaw, HMMKernel.law, jointKernel_emitFrom, mul_assoc]
 
+omit [DecidableEq Q] in
 theorem entropy_jointLaw (ν : S × Q → ℝ) (N : ℕ) :
     entropy (ch.jointLaw src ν N) = entropy ((ch.jointKernel src).law ν N) := by
   rw [← entropy_comp_equiv (Equiv.arrowProdEquivProdArrow (Fin N) (fun _ ↦ X) (fun _ ↦ Y))
@@ -246,6 +251,7 @@ theorem entropy_jointLaw (ν : S × Q → ℝ) (N : ℕ) :
   rw [jointLaw_eq_law]
   rfl
 
+omit [DecidableEq Q] in
 theorem marginalFst_jointLaw_eq [DecidableEq X] (ν : S × Q → ℝ) (N : ℕ) :
     marginalFst (ch.jointLaw src ν N) = ((ch.jointKernel src).map Prod.fst).law ν N := by
   classical
@@ -262,6 +268,7 @@ theorem marginalFst_jointLaw_eq [DecidableEq X] (ν : S × Q → ℝ) (N : ℕ) 
     funext k
     exact congrFun h k
 
+omit [DecidableEq Q] in
 theorem marginalSnd_jointLaw_eq [DecidableEq Y] (ν : S × Q → ℝ) (N : ℕ) :
     marginalSnd (ch.jointLaw src ν N) = ((ch.jointKernel src).map Prod.snd).law ν N := by
   classical
@@ -554,6 +561,7 @@ theorem jointLawFS_toFiniteStateSource {S : Type*} [Fintype S] [DecidableEq S]
   rw [Finset.sum_comm]
   exact sum_congr rfl fun s _ ↦ sum_congr rfl fun α _ ↦ by ring
 
+omit [Fintype X] in
 /-- Renaming the states and the lines of the source does not change the joint law. -/
 theorem jointLawFS_relabel {S E S' E' : Type*} [Fintype S] [Fintype E] [Fintype S'] [Fintype E']
     [DecidableEq S] [DecidableEq S'] (ch : FiniteStateChannel Q X Y) (F : FiniteStateSource S E X)

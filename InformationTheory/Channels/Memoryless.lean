@@ -16,7 +16,7 @@ output `j`. With the law `P` of a single input, the input and the output have th
 transmission is the mutual information `I(P) = H(x) - H_y(x)` (`mutualInfoOf P`). The capacity of
 the channel, the least upper bound of the rates of transmission of all sources
 (`FiniteStateChannel.IsCapacityFromAll`), is the largest value of `I(P)` (Shannon 1948; Cover and
-Thomas, *Elements of Information Theory*, 2nd ed., Lemma 7.9.2 for the bound `I(Xⁿ; Yⁿ) ≤ n C`).
+Thomas, *Elements of Information Theory*, 2nd ed., Section 7.9, for the bound `I(Xⁿ; Yⁿ) ≤ n C`).
 
 A positive law of largest `I(P)` satisfies the equations that the method of Lagrange gives for the
 condition `∑ᵢ Pᵢ = 1`, `∑ⱼ pₛ(j) log (pₛ(j) / qⱼ) = μ` for every `s`, and `μ` is then the capacity
@@ -40,10 +40,11 @@ largest number of blocks for which the probability of an incorrect decoding is a
 `N(n, q)`, satisfies `log N(n, q) / n → C` for `0 < q < 1`: the coding theorem and the strong
 converse (Shannon 1948; Wolfowitz 1957). The converse is proved by a bound of the form
 `1 - K / (n (R - C)²) - e^{-n (R - C) / 2}` for the probability of error at the rate `R > C`,
-averaged over the blocks of `S`, which is the form that Gallager (1968) gives to Wolfowitz's
-converse; Arimoto (1973) has an exponential bound of the probability of a correct decoding. Random
-codes whose codewords have independent letters with a law of largest `I(P)` are almost all good:
-below capacity, the probability that such a code has a probability of error above `δ` tends to zero.
+averaged over the blocks of `S`, which is the form that Gallager (1968, Theorem 5.8.5) gives to
+Wolfowitz's converse; Arimoto (1973) has an exponential bound of the probability of a correct
+decoding. Random codes whose codewords have independent letters with a law of largest `I(P)` are
+almost all good: below capacity, the probability that such a code has a probability of error above
+`δ` tends to zero.
 
 ## Main definitions
 
@@ -550,7 +551,7 @@ private theorem jointLaw_toFiniteStateChannel {S : Type*} [Fintype S] (src : Uni
   simp [← blockProb_toFiniteStateChannel]
 
 /-- **The capacity of a memoryless channel** is the largest value of `I(P)` over the laws of a
-single input (Shannon 1948; Cover and Thomas, Lemma 7.9.2). A source of independent letters attains
+single input (Shannon 1948; Cover and Thomas, Section 7.9). A source of independent letters attains
 it, and the conditions of Kuhn and Tucker for blocks (`isGreatest_blockChannel`) bound the rate of
 every source. -/
 theorem isCapacityFrom_iff_isGreatest [Nonempty X] {C : ℝ} :

@@ -21,21 +21,24 @@ p. 411).
 The steps are those of Shannon (1948, pp. 411-413), for blocks of `n` symbols. A source `S₀` whose
 rate of transmission is close to `C` is used as input. The inputs, the outputs and the pairs fall
 into groups of high probability, and each probable output has a fan of reasonable causes. The
-probable messages are associated at random with inputs drawn from `S₀`, and an output is decoded as
-the message whose input lies in its fan. The probability that no other message lies in the fan is a
-product, at least `1 - e^{-δ n}` by Bernoulli's inequality, so that the error averaged over the
-associations is small, and some association is as good as the average.
+probable messages are associated at random with equally likely members of a high probability group
+of the inputs, and an output is decoded as the message whose input lies in its fan. The probability
+that no other message lies in the fan is a product, close to one by Bernoulli's inequality, so that
+the error averaged over the associations is small, and some association is as good as the average.
 
-Three things are added.
+What is added to these steps:
 
-* *The memory.* Shannon's transducer runs block after block, and his estimates are for a process in
-  its stationary regime. Here the memory of the code is the state of `S₀`: a block of the message is
-  sent, in the state `v`, as the input associated with it in the codebook of `v`, drawn from `S₀`
-  started in `v`, and the memory moves to the state in which the path of `S₀` that emits this input
-  ends. So the pair (state of `S₀`, state of the channel) at the start of a block is one of the
-  pairs that the joint process of `S₀` and the channel can reach. They are finitely many, and one
-  choice of the codebooks is good from all of them
-  (`FiniteStateChannel.eventually_exists_codebooks`). A code without memory would not do for a
+* *The group.* It leaves out the inputs whose output is outside its fan with a probability that is
+  not small, since the total probability of such cases is small, and not their probability for each
+  input.
+* *The memory.* Shannon considers the sequences of one long duration `T`, and does not say in which
+  state the channel starts, nor what happens in the next period. Here the memory of the code is the
+  state of `S₀`: a block of the message is sent, in the state `v`, as the input associated with it
+  in the codebook of `v`, one of those that `S₀` can emit from `v`, and the memory moves to the
+  state in which the path of `S₀` that emits this input ends. So the pair (state of `S₀`, state of
+  the channel) at the start of a block is one of the pairs that the joint process of `S₀` and the
+  channel can reach. They are finitely many, and one choice of the codebooks is good from all of
+  them (`FiniteStateChannel.eventually_exists_codebooks`). A code without memory would not do for a
   channel that remembers its initial state: the first block leaves the channel in a state that the
   joint process may never reach together with the initial state of `S₀`.
 * *The fraction of the letters left out.* The average over the associations needs a rate below that

@@ -7,18 +7,18 @@ public import InformationTheory.Channels.MemoryCodeBounds
 
 An observer sees the inputs `x` and the outputs `y` of the first `n` symbols of a source feeding a
 channel, and sends one of `N` signals to a device that sees `y` and outputs the corrected input.
-Shannon (1948, p. 408) counts the inputs that could reasonably have produced the
-output: "there will be logarithmically `T H_y(x)` of the `M`'s which could reasonably have produced
-each `M'`. Thus we have `T H_y(x)` binary digits to send each `T` seconds." The signal is the number
-of the input in the fan of the reasonable causes of the output (`causeFan`), a noiseless code of
-the input when the output is known.
+Shannon (1948, p. 408) counts the inputs that could reasonably have produced the output: "there will
+be logarithmically `T H_y(x)` of the `M`'s which could reasonably have produced each `M'`. Thus we
+have `T H_y(x)` binary digits to send each `T` seconds." The signal is the number of the input in
+the fan of the reasonable causes of the output (`causeFan`), a noiseless code of the input when the
+output is known.
 
 When the rate `C'` of the signals is only equal to the equivocation `H_y(x)`, the fans of the
 outputs of `n` symbols, of up to `e^{n (H_y(x) + 2δ)}` members, may outnumber the `e^{n C'}`
-signals.
-Shannon sends the digits "with `ε` frequency of errors on a channel of capacity `H_y(x)`". Here the
-errors allowed are used at the start: the scheme corrects the first `(1 - θ) n` symbols, whose fans
-have at most `e^{(1 - θ) n (H_y(x) + 2δ)} ≤ N` members, and leaves the last `θ n` as they are.
+signals. Shannon sends the digits "with `ε` frequency of errors on a channel of capacity `H_y(x)`".
+Here the errors allowed are used at the start: the scheme corrects the first `(1 - θ) n` symbols,
+whose fans have at most `e^{(1 - θ) n (H_y(x) + 2δ)} ≤ N` members, and leaves the last `θ n` as they
+are.
 
 ## Main results
 

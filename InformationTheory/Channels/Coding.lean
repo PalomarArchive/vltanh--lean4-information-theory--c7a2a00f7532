@@ -4,6 +4,7 @@ public import InformationTheory.Channels.BlockSource
 public import InformationTheory.Channels.CodingBlockCode
 public import InformationTheory.Channels.CodingCorrection
 public import InformationTheory.Channels.CodingRandomSource
+public import InformationTheory.Channels.CodingTransducer
 public import InformationTheory.Channels.Fano
 public import InformationTheory.Channels.MemoryCodeConverse
 public import InformationTheory.Channels.MemoryCodeIndecomposable
@@ -32,23 +33,29 @@ by block codes of long duration, with a frequency of errors and an equivocation 
 if `r H ≤ C`, and with an equivocation per unit of time below `r H - C + ε` if `r H > C`. For every
 channel and every block code, the equivocation per unit of time of a long message is at least
 `r H - C`: the code applied to the source makes a finite-state source, whose rate of transmission is
-at most `C`. These are Shannon's fundamental theorem for a discrete channel with noise (1948). For
-an indecomposable channel the capacity over all sources is that over the stationary unifilar
-sources, it is approached by ergodic sources, and the codes can be taken good from every initial
-state and for every number of blocks (Blackwell, Breiman and Thomasian 1958; Gallager, *Information
-Theory and Reliable Communication*, 1968, Sections 4.6 and 5.9). For a memoryless channel the
-equivocation per unit of time is at least `r H - C` for every number of blocks, since `n` uses of
-the channel carry at most `n C`.
+at most `C`. The converse holds also for the transmitters of finite memory whose outputs have
+variable lengths (`Transducer.le_liminf_equivocation`). These are Shannon's fundamental theorem for
+a discrete channel with noise (1948). For an indecomposable channel the capacity over all sources is
+that over the stationary unifilar sources, it is approached by ergodic sources, and the codes can be
+taken good from every initial state (Blackwell, Breiman and Thomasian 1958; Gallager, *Information
+Theory and Reliable Communication*, 1968, Sections 4.6 and 5.9), and so for every number of blocks.
+For a memoryless channel the equivocation per unit of time is at least `r H - C` for every number of
+blocks, since `n` uses of the channel carry at most `n C`
+(`MemoryCode.le_equivocation_of_memoryless`).
 
 The proof of the direct half follows Shannon (1948, pp. 411-413). A source `S₀` whose rate is close
 to `C` is used as input. For long blocks the inputs, the outputs and the pairs fall into groups of
 high probability, and each probable output has a fan of about `e^{n H_y(x)}` reasonable causes. The
-probable messages are associated at random with inputs drawn from `S₀`, and an output is decoded as
-the message whose input lies in its fan. The probability that no other message lies in the fan is a
-product, bounded below by Bernoulli's inequality, so that the error is small on average over the
-associations, and for some association. If `r H > C`, only a part of the letters is sent. Shannon's
-argument is about one long block of a process in its stationary regime. What is added:
+probable messages are associated at random with equally likely members of a high probability group
+of the inputs, and an output is decoded as the message whose input lies in its fan. The probability
+that no other message lies in the fan is a product, bounded below by Bernoulli's inequality, so that
+the error is small on average over the associations, and for some association. If `r H > C`, only a
+part of the letters is sent. Shannon considers the sequences of one long duration `T`, and does not
+say in which state the channel starts, nor what happens in the next period. What is added:
 
+* the group leaves out the inputs whose output is outside its fan with a probability that is not
+  small, since the total probability of such cases is small, and not their probability for each
+  input (`exists_codebook_groupError_le`);
 * the codes are used block after block: their memory is the state of `S₀`, and the associations are
   good from each of the finitely many pairs of states in which a block can start
   (`MemoryCode.exists_sendsFraction`); an indecomposable channel needs no memory
@@ -58,19 +65,19 @@ argument is about one long block of a process in its stationary regime. What is 
 * a source of zero entropy with cycles of greatest common divisor 1 repeats one letter, and needs
   nothing sent, which covers a channel of capacity zero.
 
-The class of all associations of `⌈e^{n R}⌉` messages with inputs chosen independently from a source
-of rate above `R` has a probability of error that is small on average, so that almost all of them
-are good; here the receiver selects the message of largest probability of having produced the
-received block (`FiniteStateChannel.codebookErrorProbFrom`). The largest number `N(n, q)` of input
-blocks that can be used with equal probabilities and a probability of error at most `q` therefore
-satisfies `liminf log N(n, q) / n ≥ C`.
+The class of all associations of `⌈e^{n R}⌉` messages with inputs of such a group, for a source of
+rate above `R`, has a probability of error that is small on average, so that almost all of them are
+good, all counted alike; here the receiver selects the message of largest probability of having
+produced the received block (`FiniteStateChannel.codebookErrorProbFrom`). The largest number
+`N(n, q)` of input blocks that can be used with equal probabilities and a probability of error at
+most `q` therefore satisfies `liminf log N(n, q) / n ≥ C`.
 
 A correction scheme serves an observer who sees both the inputs `x` and the outputs `y` of the
 first `n` symbols of a source feeding a channel, and sends one of the `N(n)` signals of a noiseless
 correction channel, `log N(n) / n → C'`, to a device that sees `y` and outputs the corrected input.
 When the joint process is ergodic, the frequency of the remaining errors can be made as small as
 desired if `0 < C'` and `C' ≥ H_y(x)`: the signal is the number of the input in the fan of its
-output. For every channel, it cannot if `C' < H_y(x)` (Shannon 1948, pp. 408-409).
+output. For every channel and every source, it cannot if `C' < H_y(x)` (Shannon 1948, pp. 408-409).
 
 ## Main definitions
 
@@ -85,8 +92,12 @@ output. For every channel, it cannot if `C' < H_y(x)` (Shannon 1948, pp. 408-409
 * `BlockCode.exists_errorFreq_lt`, `BlockCode.exists_equivocation_lt`,
   `BlockCode.le_liminf_equivocation`: the fundamental theorem for indecomposable channels.
 * `BlockCode.le_equivocation_of_memoryless`: the converse for memoryless channels.
-* `FiniteStateChannel.tendsto_sum_codebookErrorProbFrom`: almost all random codes are good.
-* `FiniteStateChannel.le_liminf_log_maxReliableSignalsFrom`
+* `FiniteStateChannel.exists_group_tendsto_codebookErrorProbFrom`: almost all codes with codewords
+  in a group of high probability are good.
+* `FiniteStateChannel.le_liminf_log_maxReliableSignalsFrom`: the number of signals that can be used
+  with a probability of error at most `q`.
+* `FiniteStateChannel.exists_tendsto_condEntropy_swapDist_jointLawFS`,
+  `FiniteStateChannel.tendsto_equivocationRate_toFiniteStateSource`: the equivocation per symbol.
 * `FiniteStateChannel.exists_correctionErrorFreq_lt`,
   `FiniteStateChannel.le_correctionErrorFreq`: correction of the errors.
 -/
@@ -156,7 +167,7 @@ frequency of errors and equivocation per unit of time are below `ε`. It is the 
 code with a finite memory of `MemoryCode.eventually_exists_errorFreqFrom_lt`, which has the same
 bounds for every number of blocks. -/
 theorem eventually_exists_errorFreqFrom_lt {ρ : Q → ℝ} (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1)
-    {C : ℝ} (hC : ch.IsCapacityFromAll ρ C) (hgood : ch.HasNearCapacitySources ρ C)
+    {C : ℝ} (hgood : ch.HasNearCapacitySources ρ C)
     (hF : F.stateMatrix.IsIrreducible ∧ F.stateMatrix.IsCircuitGcd 1) {μ : S → ℝ}
     (hμ : MarkovChain.IsStationary F.stateMatrix μ) {H : ℝ}
     (hH : Tendsto (F.blockEntropy μ) atTop (𝓝 H)) {r : ℝ} (hr : 0 < r) (hrH : r * H ≤ C)
@@ -171,25 +182,26 @@ theorem eventually_exists_errorFreqFrom_lt {ρ : Q → ℝ} (hρ : (∀ α, 0 �
   exact hc 1
 
 /-- **The fundamental theorem, `r H > C`.** Under the hypotheses of
-`eventually_exists_errorFreqFrom_lt`, if `r H > C`, then for every `ε > 0` and every long enough
-duration `n` there is a block code from `k` letters to `n` symbols, `r n ≤ k < r n + 1`, whose
-equivocation per unit of time is below `r H - C + ε`. It is the first block of the code with a
-finite memory of `MemoryCode.eventually_exists_equivocationFrom_lt`. -/
+`eventually_exists_errorFreqFrom_lt`, without the condition on the greatest common divisor of the
+circuits of the source, if `r H > C`, then for every `ε > 0` and every long enough duration `n`
+there is a block code from `k` letters to `n` symbols, `r n ≤ k < r n + 1`, whose equivocation per
+unit of time is below `r H - C + ε`. It is the first block of the code with a finite memory of
+`MemoryCode.eventually_exists_equivocationFrom_lt`. -/
 theorem eventually_exists_equivocationFrom_lt {ρ : Q → ℝ} (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1)
-    {C : ℝ} (hC : ch.IsCapacityFromAll ρ C) (hgood : ch.HasNearCapacitySources ρ C)
-    (hF : F.stateMatrix.IsIrreducible ∧ F.stateMatrix.IsCircuitGcd 1) {μ : S → ℝ}
-    (hμ : MarkovChain.IsStationary F.stateMatrix μ) {H : ℝ}
+    {C : ℝ} (hgood : ch.HasNearCapacitySources ρ C) (hF : F.stateMatrix.IsIrreducible)
+    {μ : S → ℝ} (hμ : MarkovChain.IsStationary F.stateMatrix μ) {H : ℝ}
     (hH : Tendsto (F.blockEntropy μ) atTop (𝓝 H)) {r : ℝ} (hr : 0 < r) (hrH : C < r * H)
     {ε : ℝ} (hε : 0 < ε) :
     ∀ᶠ n : ℕ in atTop, ∃ k : ℕ, r * n ≤ k ∧ (k : ℝ) < r * n + 1 ∧ ∃ c : BlockCode A X Y k n,
       r * c.equivocationFrom ch F μ ρ 1 < r * H - C + ε := by
   obtain ⟨m, hm⟩ :=
-    MemoryCode.eventually_exists_equivocationFrom_lt ch F hρ hgood hF.1 hμ hH hr hrH hε
+    MemoryCode.eventually_exists_equivocationFrom_lt ch F hρ hgood hF hμ hH hr hrH hε
   filter_upwards [hm] with n ⟨k, hk, hk', c, hc⟩
   refine ⟨k, hk, hk', c.firstCode, ?_⟩
   rw [c.equivocationFrom_firstCode]
   exact hc 1
 
+omit [DecidableEq Q] in
 /-- **The converse.** For every channel of capacity `C` from the law `ρ` of its initial state, every
 source of entropy `H` per letter with stationary law `μ`, producing `r > 0` letters per symbol, and
 every block code from `k` letters to `n ≥ 1` symbols with `r n ≤ k`, the equivocation per unit of
@@ -203,20 +215,18 @@ theorem le_liminf_equivocationFrom {ρ : Q → ℝ} (hρ : (∀ α, 0 ≤ ρ α)
   MemoryCode.le_liminf_equivocationFrom ch F hρ hC hμ hH hr c.toMemoryCode hn hkn
 
 omit [Fintype X] [DecidableEq X] in
-/-- A block code that sends the fraction `θ` of the letters from every initial state of the
+/-- Block codes that send the fraction `θ` of the letters from every initial state of the
 channel. -/
-private theorem exists_of_sendsFraction {μ : S → ℝ} {r θ : ℝ}
+private theorem eventually_exists_of_sendsFraction {μ : S → ℝ} {r θ : ℝ}
     (h : MemoryCode.SendsFraction Unit ch F μ r θ {ρ | (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1})
     (hμ : MarkovChain.IsStationary F.stateMatrix μ) {H : ℝ}
     (hH : Tendsto (F.blockEntropy μ) atTop (𝓝 H)) (hr : 0 < r) (hθ₁ : θ ≤ 1) {ε : ℝ}
     (hε : 0 < ε) :
-    ∃ k n : ℕ, 0 < n ∧ r * n ≤ k ∧ (k : ℝ) < r * n + 1 ∧ ∃ c : BlockCode A X Y k n,
+    ∀ᶠ n : ℕ in atTop, ∃ k : ℕ, r * n ≤ k ∧ (k : ℝ) < r * n + 1 ∧ ∃ c : BlockCode A X Y k n,
       ∀ (α : Q) (b : ℕ), c.errorFreq ch F μ α b < 1 - θ + ε ∧
         r * c.equivocation ch F μ α b < (1 - θ) * (r * H) + ε := by
-  obtain ⟨n, ⟨c, hc⟩, hn⟩ := ((h.eventually_exists_lt (fun _ hρ ↦ hρ) hμ hH hr hθ₁ hε).and
-    (eventually_gt_atTop 0)).exists
-  refine ⟨_, n, hn, Nat.le_ceil _, Nat.ceil_lt_add_one (by positivity), c.firstCode,
-    fun α b ↦ ?_⟩
+  filter_upwards [h.eventually_exists_lt (fun _ hρ ↦ hρ) hμ hH hr hθ₁ hε] with n ⟨c, hc⟩
+  refine ⟨_, Nat.le_ceil _, Nat.ceil_lt_add_one (by positivity), c.firstCode, fun α b ↦ ?_⟩
   set δ : Q → ℝ := fun β ↦ if β = α then 1 else 0 with hδdef
   have hδ : (∀ β, 0 ≤ δ β) ∧ ∑ β, δ β = 1 :=
     ⟨fun β ↦ by simp only [hδdef]; split_ifs <;> norm_num, by simp [hδdef]⟩
@@ -231,17 +241,17 @@ private theorem exists_of_sendsFraction {μ : S → ℝ} {r θ : ℝ}
 
 /-- **The fundamental theorem for an indecomposable channel, `r H ≤ C`.** For an indecomposable
 channel of capacity `C` over the stationary unifilar sources, and an ergodic finite-state source of
-entropy `H` per letter producing `r > 0` letters per symbol, if `r H ≤ C` then for every `ε > 0`
-there is a block code from `k` letters to `n ≥ 1` symbols, `r n ≤ k < r n + 1`, whose frequency of
-errors and equivocation per unit of time are below `ε`, whatever the initial state of the channel
-and the number of blocks. -/
+entropy `H` per letter producing `r > 0` letters per symbol, if `r H ≤ C` then for every `ε > 0` and
+every long enough duration `n` there is a block code from `k` letters to `n` symbols,
+`r n ≤ k < r n + 1`, whose frequency of errors and equivocation per unit of time are below `ε`,
+whatever the initial state of the channel and the number of blocks. -/
 theorem exists_errorFreq_lt (hch : ch.IsIndecomposable) {ρ : Q → ℝ}
     (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1) {C : ℝ} (hC : ch.IsCapacityFrom ρ C)
     (hF : F.stateMatrix.IsIrreducible ∧ F.stateMatrix.IsCircuitGcd 1) {μ : S → ℝ}
     (hμ : MarkovChain.IsStationary F.stateMatrix μ) {H : ℝ}
     (hH : Tendsto (F.blockEntropy μ) atTop (𝓝 H)) {r : ℝ} (hr : 0 < r) (hrH : r * H ≤ C)
     {ε : ℝ} (hε : 0 < ε) :
-    ∃ k n : ℕ, 0 < n ∧ r * n ≤ k ∧ (k : ℝ) < r * n + 1 ∧ ∃ c : BlockCode A X Y k n,
+    ∀ᶠ n : ℕ in atTop, ∃ k : ℕ, r * n ≤ k ∧ (k : ℝ) < r * n + 1 ∧ ∃ c : BlockCode A X Y k n,
       ∀ (α : Q) (b : ℕ), c.errorFreq ch F μ α b < ε ∧ r * c.equivocation ch F μ α b < ε := by
   have hgood := hch.hasNearCapacitySources ch hρ ((hch.isCapacityFromAll_iff ch hρ).2 hC)
   have hH0 : 0 ≤ H := F.entropy_nonneg_of_tendsto ⟨hμ.1, hμ.2.1⟩ hH
@@ -255,23 +265,24 @@ theorem exists_errorFreq_lt (hch : ch.IsIndecomposable) {ρ : Q → ℝ}
       have := F₀.hmmKernel.nonempty_letters v₀
       exact MemoryCode.sendsFraction_one_of_letter ha
     · exact MemoryCode.sendsFraction_of_isIndecomposable ch F hch hρ hgood hF.1 hμ hH hr hθ hθ₁ hθC
-  obtain ⟨k, n, hn, hk, hk', c, hc⟩ :=
-    exists_of_sendsFraction ch F hsend hμ hH hr hθ₁ (half_pos hε)
-  refine ⟨k, n, hn, hk, hk', c, fun α b ↦ ?_⟩
+  filter_upwards [eventually_exists_of_sendsFraction ch F hsend hμ hH hr hθ₁ (half_pos hε)]
+    with n ⟨k, hk, hk', c, hc⟩
+  refine ⟨k, hk, hk', c, fun α b ↦ ?_⟩
   obtain ⟨h1, h2⟩ := hc α b
   exact ⟨by linarith, by linarith⟩
 
 /-- **The fundamental theorem for an indecomposable channel, `r H > C`.** Under the hypotheses of
-`exists_errorFreq_lt`, if `r H > C`, then for every `ε > 0` there is a block code from `k` letters
-to `n ≥ 1` symbols, `r n ≤ k < r n + 1`, whose equivocation per unit of time is below
-`r H - C + ε`, whatever the initial state of the channel and the number of blocks. -/
+`exists_errorFreq_lt`, without the condition on the greatest common divisor of the circuits of the
+source, if `r H > C`, then for every `ε > 0` and every long enough duration `n` there is a block
+code from `k` letters to `n` symbols, `r n ≤ k < r n + 1`, whose equivocation per unit of time is
+below `r H - C + ε`, whatever the initial state of the channel and the number of blocks. -/
 theorem exists_equivocation_lt (hch : ch.IsIndecomposable) {ρ : Q → ℝ}
     (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1) {C : ℝ} (hC : ch.IsCapacityFrom ρ C)
-    (hF : F.stateMatrix.IsIrreducible ∧ F.stateMatrix.IsCircuitGcd 1) {μ : S → ℝ}
+    (hF : F.stateMatrix.IsIrreducible) {μ : S → ℝ}
     (hμ : MarkovChain.IsStationary F.stateMatrix μ) {H : ℝ}
     (hH : Tendsto (F.blockEntropy μ) atTop (𝓝 H)) {r : ℝ} (hr : 0 < r) (hrH : C < r * H)
     {ε : ℝ} (hε : 0 < ε) :
-    ∃ k n : ℕ, 0 < n ∧ r * n ≤ k ∧ (k : ℝ) < r * n + 1 ∧ ∃ c : BlockCode A X Y k n,
+    ∀ᶠ n : ℕ in atTop, ∃ k : ℕ, r * n ≤ k ∧ (k : ℝ) < r * n + 1 ∧ ∃ c : BlockCode A X Y k n,
       ∀ (α : Q) (b : ℕ), r * c.equivocation ch F μ α b < r * H - C + ε := by
   have hgood := hch.hasNearCapacitySources ch hρ ((hch.isCapacityFromAll_iff ch hρ).2 hC)
   obtain ⟨θ, hθ₀, hθ₁, hθ, hθε⟩ := MemoryCode.exists_fraction_of_lt hrH hε
@@ -284,10 +295,10 @@ theorem exists_equivocation_lt (hch : ch.IsIndecomposable) {ρ : Q → ℝ}
       have := F₀.hmmKernel.nonempty_letters v₀
       have := F.hmmKernel.nonempty_letters s₁
       exact MemoryCode.sendsFraction_zero
-    · exact MemoryCode.sendsFraction_of_isIndecomposable ch F hch hρ hgood hF.1 hμ hH hr hθ hθ₁ hθC
-  obtain ⟨k, n, hn, hk, hk', c, hc⟩ :=
-    exists_of_sendsFraction ch F hsend hμ hH hr hθ₁ (half_pos hε)
-  refine ⟨k, n, hn, hk, hk', c, fun α b ↦ ?_⟩
+    · exact MemoryCode.sendsFraction_of_isIndecomposable ch F hch hρ hgood hF hμ hH hr hθ hθ₁ hθC
+  filter_upwards [eventually_exists_of_sendsFraction ch F hsend hμ hH hr hθ₁ (half_pos hε)]
+    with n ⟨k, hk, hk', c, hc⟩
+  refine ⟨k, hk, hk', c, fun α b ↦ ?_⟩
   have h2 := (hc α b).2
   linarith
 
@@ -311,84 +322,19 @@ theorem le_liminf_equivocation (hch : ch.IsIndecomposable) {ρ : Q → ℝ}
   simp_rw [heq]
   exact le_liminf_equivocationFrom ch F hδ hCA hμ hH hr c hn hkn
 
+omit [DecidableEq Q] [DecidableEq X] in
 /-- **The converse for a memoryless channel.** For a memoryless channel of capacity `C` and a source
 of entropy `H` per letter with stationary law `μ`, producing `r > 0` letters per symbol, every block
 code from `k` letters to `n ≥ 1` symbols with `r n ≤ k` has an equivocation per unit of time at
-least `r H - C`, over any number `b ≥ 1` of blocks: `b n` uses of the channel carry at most
-`b n C`. -/
+least `r H - C`, over any number `b ≥ 1` of blocks. This is the case of one state of the memory in
+`MemoryCode.le_equivocation_of_memoryless`. -/
 theorem le_equivocation_of_memoryless (ch : MemorylessChannel X Y) {C : ℝ}
     (hC : ch.toFiniteStateChannel.IsCapacityFrom (fun _ ↦ 1) C) {μ : S → ℝ}
     (hμ : MarkovChain.IsStationary F.stateMatrix μ) {H : ℝ}
     (hH : Tendsto (F.blockEntropy μ) atTop (𝓝 H)) {r : ℝ} (hr : 0 < r) {k n : ℕ}
     (c : BlockCode A X Y k n) (hkn : r * n ≤ k) (hn : 0 < n) {b : ℕ} (hb : 0 < b) :
-    r * H - C ≤ r * c.equivocation ch.toFiniteStateChannel F μ () b := by
-  classical
-  have hn' : (0 : ℝ) < n := by exact_mod_cast hn
-  have hk' : (0 : ℝ) < k := lt_of_lt_of_le (mul_pos hr hn') hkn
-  have hb' : (0 : ℝ) < b := by exact_mod_cast hb
-  have hlaw := fun N ↦ F.hmmKernel.law_isProb (μ := μ) ⟨hμ.1, hμ.2.1⟩ N
-  simp_rw [← F.letterLaw_eq_law] at hlaw
-  -- the inputs are not empty, so the channel has a capacity attained by a law of its input
-  haveI : Nonempty A := by
-    by_contra hA
-    rw [not_nonempty_iff] at hA
-    have := (hlaw 1).2
-    simp at this
-  haveI : Nonempty X := ⟨c.enc (fun _ ↦ Classical.arbitrary A) ⟨0, hn⟩⟩
-  have hgr := (ch.isCapacityFrom_iff_isGreatest).1 hC
-  obtain ⟨P₀, hP₀, hP₁, hP₀C⟩ := hgr.1
-  have hC0 : 0 ≤ C := by
-    rw [hP₀C, MemorylessChannel.mutualInfoOf]
-    refine mutualInfo_nonneg ⟨fun ij ↦ mul_nonneg (hP₀ _) (ch.prob_nonneg _ _), ?_⟩
-    simp [MemorylessChannel.jointOf, Fintype.sum_prod_type, ← mul_sum, ch.sum_prob, hP₁]
-  -- the equivocation is the entropy of the message less the rate of transmission of the inputs
-  set P : (Fin b → Fin k → A) → ℝ := fun w ↦ F.letterLaw μ (flattenBlocks w) with hP
-  have hPp : (∀ w, 0 ≤ P w) ∧ ∑ w, P w = 1 :=
-    ⟨fun w ↦ (hlaw _).1 _, by
-      rw [hP, sum_comp_flattenBlocks (fun x ↦ F.letterLaw μ x)]; exact (hlaw _).2⟩
-  set K : (Fin (b * n) → X) → (Fin b → Fin n → Y) → ℝ := fun x y ↦ ch.blockProb x (flattenBlocks y)
-    with hK
-  have hK0 : ∀ x y, 0 ≤ K x y := fun x y ↦ (ch.blockChannel (b * n)).prob_nonneg x _
-  have hK1 : ∀ x, ∑ y, K x y = 1 := fun x ↦ by
-    rw [hK, sum_comp_flattenBlocks (fun y ↦ ch.blockProb x y)]
-    exact (ch.blockChannel (b * n)).sum_prob x
-  set φ : (Fin b → Fin k → A) → Fin (b * n) → X := fun w ↦ flattenBlocks fun j ↦ c.enc (w j)
-  have hmsg : c.messageLaw ch.toFiniteStateChannel F μ () b =
-      fun wy ↦ P wy.1 * K (φ wy.1) wy.2 := by
-    funext wy
-    simp only [messageLaw, MemorylessChannel.blockProb_toFiniteStateChannel, hP, hK, φ]
-  have hswap := condEntropy_swap_channel hPp φ hK0 hK1
-  set Px : (Fin (b * n) → X) → ℝ := fun x ↦ ∑ w with φ w = x, P w with hPx
-  have hPx0 : ∀ x, 0 ≤ Px x := fun x ↦ sum_nonneg fun w _ ↦ hPp.1 w
-  have hPx1 : ∑ x, Px x = 1 := by
-    rw [hPx, sum_fiberwise univ φ P]
-    exact hPp.2
-  have hI : mutualInfo (fun xy : (Fin (b * n) → X) × (Fin b → Fin n → Y) ↦ Px xy.1 * K xy.1 xy.2) ≤
-      (b * n : ℕ) * C := by
-    have h1 := mutualInfo_comp_equiv_snd (flattenEquiv Y b n)
-      (q := (ch.blockChannel (b * n)).jointOf Px)
-      fun xy ↦ mul_nonneg (hPx0 _) ((ch.blockChannel (b * n)).prob_nonneg _ _)
-    have h2 : (fun xy : (Fin (b * n) → X) × (Fin b → Fin n → Y) ↦ Px xy.1 * K xy.1 xy.2) =
-        fun xy ↦ (ch.blockChannel (b * n)).jointOf Px (xy.1, flattenEquiv Y b n xy.2) := by
-      funext xy
-      simp only [hK, MemorylessChannel.jointOf, flattenEquiv_apply]
-      rfl
-    rw [h2, h1]
-    obtain ⟨hgr', -⟩ := ch.isGreatest_blockChannel ⟨hP₀, hP₁⟩ hgr hP₀C.symm (b * n)
-    exact hgr'.2 ⟨Px, hPx0, hPx1, rfl⟩
-  have hH' : ((b * k : ℕ) : ℝ) * H ≤ entropy P := by
-    rw [hP, entropy_comp_flattenBlocks (fun x ↦ F.letterLaw μ x)]
-    exact F.mul_le_entropy_letterLaw hμ hH (b * k)
-  have hcond : (b * k : ℝ) * H - (b * n : ℝ) * C ≤
-      condEntropy (swapDist (c.messageLaw ch.toFiniteStateChannel F μ () b)) := by
-    rw [hmsg, hswap]
-    push_cast at hI hH'
-    linarith
-  rw [equivocation, mul_div_assoc', le_div_iff₀ (by positivity)]
-  have hrn : r * (b * n : ℝ) * C ≤ (b * k : ℝ) * C := by
-    have : r * (b * n : ℝ) ≤ b * k := by nlinarith
-    exact mul_le_mul_of_nonneg_right this hC0
-  nlinarith
+    r * H - C ≤ r * c.equivocation ch.toFiniteStateChannel F μ () b :=
+  MemoryCode.le_equivocation_of_memoryless F ch hC hμ hH hr c.toMemoryCode hkn hn hb
 
 end BlockCode
 
@@ -411,7 +357,7 @@ private theorem sum_mixBlockProb (ch : FiniteStateChannel Q X Y) {ρ : Q → ℝ
   rw [Finset.sum_comm]
   simp only [← mul_sum, ch.sum_blockProb, mul_one, hρ.2]
 
-omit [DecidableEq Q] in
+omit [Fintype X] [DecidableEq Q] in
 private theorem sum_decoded_eq (ch : FiniteStateChannel Q X Y) {ρ : Q → ℝ} {n : ℕ}
     {S : Finset (Fin n → X)} {g : (Fin n → Y) → Fin n → X} (hg : ch.IsMLDecoderFrom ρ S g) :
     ∑ x ∈ S, ∑ y with g y = x, ch.mixBlockProb ρ x y = ∑ y, ch.mixBlockProb ρ (g y) y := by
@@ -468,34 +414,43 @@ private theorem mul_le_maxReliableSignalsFrom (ch : FiniteStateChannel Q X Y) {�
     _ ≤ _ := by exact_mod_cast hle
 
 /-- **Almost all codes are good.** Let the finite-state source `F`, with the law `μ` of its initial
-state, feed the channel, whose initial state has the law `ρ`, with a joint process that is ergodic
-(one reachable closed class) and a rate of transmission that tends to `I₀`. For `R < I₀` and
-`δ > 0`, the probability that a code of `⌈e^{n R}⌉` codewords of length `n`, chosen independently
-with the law of the first `n` letters of `F`, has a probability of error above `δ` tends to zero:
-the average of the probability of error tends to zero, so that only a small fraction of the codes
-can be far above it (Shannon 1948, p. 413). -/
-theorem tendsto_sum_codebookErrorProbFrom (ch : FiniteStateChannel Q X Y) {ρ : Q → ℝ}
+state and the entropy `Hx` per letter, feed the channel, whose initial state has the law `ρ`, with a
+joint process that is ergodic (one reachable closed class) and a rate of transmission that tends to
+`I₀`. For `0 < δ` and `R + 4 δ ≤ I₀` there is a group `G n` of the inputs of `n` letters of
+probability between `e^{-n (Hx + δ)}` and `e^{-n (Hx - δ)}`, whose probability tends to one, such
+that for the class of all codes of `⌈e^{n R}⌉` codewords in `G n`, all counted alike, the average of
+the probability of error tends to zero, and so does, for every `η > 0`, the fraction of the codes
+whose probability of error is above `η` (Shannon 1948, p. 413). -/
+theorem exists_group_tendsto_codebookErrorProbFrom (ch : FiniteStateChannel Q X Y) {ρ : Q → ℝ}
     (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1) (F : FiniteStateSource S E X) {μ : S → ℝ}
     (hμ : (∀ s, 0 ≤ μ s) ∧ ∑ s, μ s = 1)
-    (herg : MarkovChain.HasOneReachableClass (ch.jointMatrixFS F) (indepLaw μ ρ)) {I₀ : ℝ}
-    (hI₀ : Tendsto (fun N : ℕ ↦ mutualInfo (ch.jointLawFS F μ ρ N) / N) atTop (𝓝 I₀)) {R : ℝ}
-    (hR : R < I₀) {δ : ℝ} (hδ : 0 < δ) :
-    Tendsto (fun n : ℕ ↦ ∑ c : Fin ⌈Real.exp (n * R)⌉₊ → Fin n → X
-      with δ < ch.codebookErrorProbFrom ρ c, ∏ m, F.letterLaw μ (c m)) atTop (𝓝 0) := by
-  have hmean := (ch.tendsto_sum_codebook_mul_codeError hρ F hμ herg hI₀ hR).div_const δ
-  rw [zero_div] at hmean
-  have hlaw := fun N ↦ F.hmmKernel.law_isProb hμ N
-  simp_rw [← F.letterLaw_eq_law] at hlaw
-  have hprob₀ : ∀ {n M : ℕ} (c : Fin M → Fin n → X), 0 ≤ ∏ m, F.letterLaw μ (c m) := fun c ↦
-    prod_nonneg fun m _ ↦ (hlaw _).1 _
-  refine squeeze_zero (fun n ↦ sum_nonneg fun c _ ↦ hprob₀ c) (fun n ↦ ?_) hmean
-  rw [le_div_iff₀ hδ, sum_mul]
-  calc _ ≤ ∑ c : Fin ⌈Real.exp (n * R)⌉₊ → Fin n → X with δ < ch.codebookErrorProbFrom ρ c,
-        (∏ m, F.letterLaw μ (c m)) * ch.codebookErrorProbFrom ρ c :=
-        sum_le_sum fun c hc ↦ mul_le_mul_of_nonneg_left (mem_filter.1 hc).2.le (hprob₀ c)
-    _ ≤ _ := sum_le_sum_of_subset_of_nonneg (filter_subset _ _) fun c _ _ ↦
-        mul_nonneg (hprob₀ c) (codeError_nonneg (ch.mixBlockProb_nonneg hρ)
-          (ch.sum_mixBlockProb hρ) c)
+    (herg : MarkovChain.HasOneReachableClass (ch.jointMatrixFS F) (indepLaw μ ρ)) {Hx I₀ : ℝ}
+    (hHx : Tendsto (F.blockEntropy μ) atTop (𝓝 Hx))
+    (hI₀ : Tendsto (fun N : ℕ ↦ mutualInfo (ch.jointLawFS F μ ρ N) / N) atTop (𝓝 I₀)) {R δ : ℝ}
+    (hδ : 0 < δ) (hR : R + 4 * δ ≤ I₀) :
+    ∃ G : (n : ℕ) → Finset (Fin n → X),
+      (∀ n, G n ⊆ typicalSet (fun _ x ↦ F.letterLaw μ x) Hx δ n) ∧
+      Tendsto (fun n ↦ ∑ x ∈ G n, F.letterLaw μ x) atTop (𝓝 1) ∧
+      Tendsto (fun n : ℕ ↦ (∑ c ∈ Fintype.piFinset fun _ : Fin ⌈Real.exp (n * R)⌉₊ ↦ G n,
+        ch.codebookErrorProbFrom ρ c) /
+          #(Fintype.piFinset fun _ : Fin ⌈Real.exp (n * R)⌉₊ ↦ G n)) atTop (𝓝 0) ∧
+      ∀ η > 0, Tendsto (fun n : ℕ ↦
+        (#{c ∈ Fintype.piFinset fun _ : Fin ⌈Real.exp (n * R)⌉₊ ↦ G n |
+          η < ch.codebookErrorProbFrom ρ c} : ℝ) /
+            #(Fintype.piFinset fun _ : Fin ⌈Real.exp (n * R)⌉₊ ↦ G n)) atTop (𝓝 0) := by
+  obtain ⟨G, hG, hG1, hmean⟩ := ch.exists_group_tendsto_codeError hρ F hμ herg hHx hI₀ hδ hR
+  refine ⟨G, hG, hG1, hmean, fun η hη ↦ ?_⟩
+  -- the codes far above the average are few
+  have h0 := hmean.div_const η
+  rw [zero_div] at h0
+  refine squeeze_zero (fun n ↦ by positivity) (fun n ↦ ?_) h0
+  rw [div_right_comm]
+  refine div_le_div_of_nonneg_right ?_ (Nat.cast_nonneg _)
+  rw [le_div_iff₀ hη, ← nsmul_eq_mul]
+  refine (card_nsmul_le_sum _ (fun c ↦ ch.codebookErrorProbFrom ρ c) η
+    fun c hc ↦ (mem_filter.1 hc).2.le).trans ?_
+  exact sum_le_sum_of_subset_of_nonneg (filter_subset _ _) fun c _ _ ↦
+    codeError_nonneg (ch.mixBlockProb_nonneg hρ) (ch.sum_mixBlockProb hρ) c
 
 /-- **The number of reliably distinguishable signals, the direct half.** Let the capacity `C` of the
 channel from the law `ρ` of its initial state be approached by sources whose joint process with the
@@ -503,8 +458,8 @@ channel is ergodic. For `0 < q < 1`, `liminf log N(n, q) / n ≥ C`. Some code o
 messages, `R < C`, has a probability of error at most `q`, and uses at least the fraction `1 - q` of
 its messages with different inputs. -/
 theorem le_liminf_log_maxReliableSignalsFrom (ch : FiniteStateChannel Q X Y) {ρ : Q → ℝ}
-    (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1) {C : ℝ} (hC : ch.IsCapacityFromAll ρ C)
-    (hgood : ch.HasNearCapacitySources ρ C) {q : ℝ} (hq₀ : 0 < q) (hq₁ : q < 1) :
+    (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1) {C : ℝ} (hgood : ch.HasNearCapacitySources ρ C)
+    {q : ℝ} (hq₀ : 0 < q) (hq₁ : q < 1) :
     C ≤ liminf (fun n : ℕ ↦ Real.log (ch.maxReliableSignalsFrom ρ n q) / n) atTop := by
   have hlogX : ∀ n : ℕ, Real.log (ch.maxReliableSignalsFrom ρ n q) / n ≤
       Real.log (Fintype.card X) := fun n ↦ by
@@ -521,28 +476,31 @@ theorem le_liminf_log_maxReliableSignalsFrom (ch : FiniteStateChannel Q X Y) {ρ
       exact Real.log_natCast_nonneg _
     · exact Real.log_le_log h hN
   refine le_of_forall_pos_le_add fun ε hε ↦ ?_
-  -- a source of rate above `R = C - ε / 2`, and codebooks of rate `R` chosen from it
+  -- a source of rate above `R = C - ε / 2`, and the codebooks of rate `R` in its group
   obtain ⟨m, m', F, μ, I₀, hμ, herg, hI₀, hCI⟩ := hgood (ε / 2) (half_pos hε)
-  have hmean := ch.tendsto_sum_codebook_mul_codeError hρ F hμ herg hI₀ hCI
-  have hlaw := fun N ↦ F.hmmKernel.law_isProb hμ N
-  simp_rw [← F.letterLaw_eq_law] at hlaw
+  obtain ⟨Hx, hHx⟩ := F.exists_tendsto_blockEntropy_of_isProb hμ
+  obtain ⟨G, -, hG1, hmean⟩ := ch.exists_group_tendsto_codeError hρ F hμ herg hHx hI₀
+    (R := C - ε / 2) (δ := (I₀ - (C - ε / 2)) / 4) (by linarith) (by linarith)
   have hlogq : Tendsto (fun n : ℕ ↦ Real.log (1 - q) * ((1 : ℝ) / n)) atTop (𝓝 0) := by
     simpa using tendsto_one_div_atTop_nhds_zero_nat.const_mul (Real.log (1 - q))
   have hev : ∀ᶠ n : ℕ in atTop,
       C - ε ≤ Real.log (ch.maxReliableSignalsFrom ρ n q) / n := by
-    filter_upwards [hmean.eventually (gt_mem_nhds hq₀), hlogq.eventually
-      (lt_mem_nhds (by linarith : -(ε / 2) < 0)), eventually_gt_atTop 0] with n hn hn1 hn0
+    filter_upwards [hmean.eventually (gt_mem_nhds hq₀), hG1.eventually (lt_mem_nhds one_pos),
+      hlogq.eventually (lt_mem_nhds (by linarith : -(ε / 2) < 0)), eventually_gt_atTop 0]
+      with n hn hGn hn1 hn0
     have hn' : (0 : ℝ) < n := by exact_mod_cast hn0
     -- some codebook is not worse than the average
     obtain ⟨c, hc⟩ : ∃ c : Fin ⌈Real.exp (n * (C - ε / 2))⌉₊ → Fin n → X,
         ch.codebookErrorProbFrom ρ c ≤ q := by
-      by_contra! hne
-      refine absurd hn (not_lt.2 ?_)
-      calc q = ∑ c : Fin ⌈Real.exp (n * (C - ε / 2))⌉₊ → Fin n → X,
-            (∏ m, F.letterLaw μ (c m)) * q := by
-            rw [← sum_mul, sum_prod_law fun _ ↦ (hlaw n).2, one_mul]
-        _ ≤ _ := sum_le_sum fun c _ ↦ mul_le_mul_of_nonneg_left (hne c).le
-            (prod_nonneg fun m _ ↦ (hlaw n).1 _)
+      have hGne : (G n).Nonempty := by
+        by_contra h
+        rw [not_nonempty_iff_eq_empty.1 h, sum_empty] at hGn
+        exact lt_irrefl _ hGn
+      have hne : (Fintype.piFinset fun _ : Fin ⌈Real.exp (n * (C - ε / 2))⌉₊ ↦ G n).Nonempty :=
+        Fintype.piFinset_nonempty.2 fun _ ↦ hGne
+      rw [div_lt_iff₀ (by exact_mod_cast hne.card_pos)] at hn
+      obtain ⟨c, -, hc⟩ := exists_lt_of_sum_lt (g := fun _ ↦ q) (hn.trans_eq (by simp [mul_comm]))
+      exact ⟨c, hc.le⟩
     have h1 := ch.mul_le_maxReliableSignalsFrom hρ (Nat.ceil_pos.2 (Real.exp_pos _)) c hq₁ hc
     have h2 : (1 - q) * Real.exp (n * (C - ε / 2)) ≤ ch.maxReliableSignalsFrom ρ n q :=
       (mul_le_mul_of_nonneg_left (Nat.le_ceil _) (by linarith)).trans h1
@@ -556,73 +514,96 @@ theorem le_liminf_log_maxReliableSignalsFrom (ch : FiniteStateChannel Q X Y) {ρ
   have := le_liminf_of_le (isCoboundedUnder_ge_of_le atTop hlogX) hev
   linarith
 
-/-- The frequency of the errors that remain after correction: the source `src` feeds the channel
-`ch` from the law `ν` of the pair of states; an observer who sees the first `n` inputs `x` and
-outputs `y` sends the correction message `f (x, y)` among `K`; the correcting device outputs
-`g y (f (x, y))`. The frequency is the expected fraction of the `n` symbols where this differs from
-`x`. -/
-noncomputable def correctionErrorFreq (ch : FiniteStateChannel Q X Y) (src : UnifilarSource S X)
-    (ν : S × Q → ℝ) {n K : ℕ} (f : (Fin n → X) × (Fin n → Y) → Fin K)
+/-- The frequency of the errors that remain after correction: the source `F`, with the law `μ` of
+its initial state, feeds the channel `ch`, whose initial state has the law `ρ`; an observer who sees
+the first `n` inputs `x` and outputs `y` sends the correction message `f (x, y)` among `K`; the
+correcting device outputs `g y (f (x, y))`. The frequency is the expected fraction of the `n`
+symbols where this differs from `x`. -/
+noncomputable def correctionErrorFreq (ch : FiniteStateChannel Q X Y) (F : FiniteStateSource S E X)
+    (μ : S → ℝ) (ρ : Q → ℝ) {n K : ℕ} (f : (Fin n → X) × (Fin n → Y) → Fin K)
     (g : (Fin n → Y) → Fin K → Fin n → X) : ℝ :=
-  ∑ xy, ch.jointLaw src ν n xy * ((#{k | g xy.2 (f xy) k ≠ xy.1 k} : ℕ) : ℝ) / n
+  ∑ xy, ch.jointLawFS F μ ρ n xy * ((#{k | g xy.2 (f xy) k ≠ xy.1 k} : ℕ) : ℝ) / n
 
-variable (ch : FiniteStateChannel Q X Y) (src : UnifilarSource S X)
+variable (ch : FiniteStateChannel Q X Y) (F : FiniteStateSource S E X)
 
-/-- **Correction of the errors, `C' ≥ H_y(x)`.** Let the source have a stationary law `π`, the
-channel the initial law `ρ`, and the chain of pairs (state of the source, state of the channel),
-started with the law `π ⊗ ρ`, one reachable closed class. Let the correction channel have the
-`N(n)` signals of duration `n`, with `log N(n) / n → C'`. If `0 < C'` and `C' ≥ H_y(x)`, for every
-`ε > 0` and every long enough duration `n` there is a correction scheme with the signals of duration
-`n` leaving a frequency of errors below `ε` on the first `n` symbols. As in Shannon (1948, p. 408),
-the signal is the number of the input among the reasonable causes of its output, about
+omit [DecidableEq Q] in
+/-- The equivocation per symbol `H_y(x)` of a finite-state source feeding a channel exists from
+every law of the initial states. -/
+theorem exists_tendsto_condEntropy_swapDist_jointLawFS {μ : S → ℝ}
+    (hμ : (∀ s, 0 ≤ μ s) ∧ ∑ s, μ s = 1) {ρ : Q → ℝ} (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1) :
+    ∃ H : ℝ, Tendsto (fun n : ℕ ↦ condEntropy (swapDist (ch.jointLawFS F μ ρ n)) / n) atTop
+      (𝓝 H) := by
+  classical
+  have hν : (∀ z, 0 ≤ indepLaw μ ρ z) ∧ ∑ z, indepLaw μ ρ z = 1 := by
+    refine ⟨fun z ↦ mul_nonneg (hμ.1 _) (hρ.1 _), ?_⟩
+    simp [indepLaw, Fintype.sum_prod_type, ← mul_sum, hρ.2, hμ.2]
+  set K := ch.feedKernel F.hmmKernel
+  obtain ⟨-, -, a, -, ha⟩ := K.exists_tendsto_entropy_law hν
+  obtain ⟨-, -, b, -, hb⟩ := (K.map Prod.snd).exists_tendsto_entropy_law hν
+  refine ⟨a - b, (ha.sub hb).congr fun n ↦ ?_⟩
+  rw [jointLawFS_eq_pairLaw, condEntropy_eq_entropy_sub (p := swapDist (K.pairLaw _ n))
+    fun yx ↦ (K.pairLaw_isProb hν n).1 yx.swap, entropy_swapDist, marginalFst_swapDist,
+    K.entropy_pairLaw, K.marginalSnd_pairLaw, sub_div]
+
+omit [DecidableEq Q] in
+/-- For a unifilar source the equivocation per symbol is `FiniteStateChannel.equivocationRate`. -/
+theorem tendsto_equivocationRate_toFiniteStateSource (src : UnifilarSource S X) {μ : S → ℝ}
+    (hμ : (∀ s, 0 ≤ μ s) ∧ ∑ s, μ s = 1) {ρ : Q → ℝ} (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1) :
+    Tendsto (fun n : ℕ ↦ condEntropy (swapDist (ch.jointLawFS src.toFiniteStateSource μ ρ n)) / n)
+      atTop (𝓝 (ch.equivocationRate src (indepLaw μ ρ))) := by
+  classical
+  have hν : (∀ z, 0 ≤ indepLaw μ ρ z) ∧ ∑ z, indepLaw μ ρ z = 1 := by
+    refine ⟨fun z ↦ mul_nonneg (hμ.1 _) (hρ.1 _), ?_⟩
+    simp [indepLaw, Fintype.sum_prod_type, ← mul_sum, hρ.2, hμ.2]
+  simpa only [jointLawFS_toFiniteStateSource] using (ch.tendsto_of_isProb src hν).2.2.2.2.1
+
+/-- **Correction of the errors, `C' ≥ H_y(x)`.** Let the initial states of the source and of the
+channel have the laws `μ` and `ρ`, let the chain of pairs (state of the source, state of the
+channel), started with the law `μ ⊗ ρ`, have one reachable closed class, and let `H` be the
+equivocation `H_y(x)` per symbol, which exists
+(`FiniteStateChannel.exists_tendsto_condEntropy_swapDist_jointLawFS`). Let the correction channel
+have the `N(n)` signals of duration `n`, with `log N(n) / n → C'`. If `0 < C'` and `H ≤ C'`, for
+every `ε > 0` and every long enough duration `n` there is a correction scheme with the signals of
+duration `n` leaving a frequency of errors below `ε` on the first `n` symbols. As in Shannon (1948,
+p. 408), the signal is the number of the input among the reasonable causes of its output, about
 `e^{n H_y(x)}` in number. When `C' = H_y(x)` their number may exceed `N(n)` by a factor `e^{o(n)}`:
 the scheme then corrects the first `(1 - θ) n` symbols only, for a small `θ`, and the errors among
 the others are part of the errors allowed. -/
-theorem exists_correctionErrorFreq_lt {π : S → ℝ}
-    (hπ : MarkovChain.IsStationary src.stateMatrix π) {ρ : Q → ℝ}
-    (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1)
-    (herg : MarkovChain.HasOneReachableClass (ch.jointMatrix src) (indepLaw π ρ)) {C' : ℝ}
-    (N : ℕ → ℕ) (hN : Tendsto (fun n : ℕ ↦ Real.log (N n) / n) atTop (𝓝 C'))
-    (hC' : ch.equivocationRate src (indepLaw π ρ) ≤ C') (hC'pos : 0 < C') {ε : ℝ}
-    (hε : 0 < ε) :
+theorem exists_correctionErrorFreq_lt {μ : S → ℝ} (hμ : (∀ s, 0 ≤ μ s) ∧ ∑ s, μ s = 1)
+    {ρ : Q → ℝ} (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1)
+    (herg : MarkovChain.HasOneReachableClass (ch.jointMatrixFS F) (indepLaw μ ρ)) {H C' : ℝ}
+    (hH : Tendsto (fun n : ℕ ↦ condEntropy (swapDist (ch.jointLawFS F μ ρ n)) / n) atTop (𝓝 H))
+    (N : ℕ → ℕ) (hN : Tendsto (fun n : ℕ ↦ Real.log (N n) / n) atTop (𝓝 C')) (hC' : H ≤ C')
+    (hC'pos : 0 < C') {ε : ℝ} (hε : 0 < ε) :
     ∀ᶠ n : ℕ in atTop, ∃ (f : (Fin n → X) × (Fin n → Y) → Fin (N n))
-      (g : (Fin n → Y) → Fin (N n) → Fin n → X),
-      ch.correctionErrorFreq src (indepLaw π ρ) f g < ε := by
+      (g : (Fin n → Y) → Fin (N n) → Fin n → X), ch.correctionErrorFreq F μ ρ f g < ε := by
   classical
-  have hν : (∀ z, 0 ≤ indepLaw π ρ z) ∧ ∑ z, indepLaw π ρ z = 1 := by
-    refine ⟨fun z ↦ mul_nonneg (hπ.1 _) (hρ.1 _), ?_⟩
-    simp [indepLaw, Fintype.sum_prod_type, ← mul_sum, hρ.2, hπ.2.1]
-  have hJ : ∀ N, ch.jointLaw src (indepLaw π ρ) N =
-      (ch.jointKernel src).pairLaw (indepLaw π ρ) N := fun N ↦
-    funext fun xy ↦ ch.jointLaw_eq_law src _ N xy
-  have hE := (ch.tendsto_of_isProb src hν).2.2.2.2.1
-  simp only [hJ] at hE
-  rw [← ch.jointKernel_stateMatrix src] at herg
-  simpa only [correctionErrorFreq, hJ] using
-    (ch.jointKernel src).eventually_exists_correction hν herg hE N hN hC' hC'pos hε
+  have hν : (∀ z, 0 ≤ indepLaw μ ρ z) ∧ ∑ z, indepLaw μ ρ z = 1 := by
+    refine ⟨fun z ↦ mul_nonneg (hμ.1 _) (hρ.1 _), ?_⟩
+    simp [indepLaw, Fintype.sum_prod_type, ← mul_sum, hρ.2, hμ.2]
+  simp only [jointLawFS_eq_pairLaw] at hH
+  rw [← ch.feedKernel_hmmKernel_stateMatrix F] at herg
+  simpa only [correctionErrorFreq, jointLawFS_eq_pairLaw] using
+    (ch.feedKernel F.hmmKernel).eventually_exists_correction hν herg hH N hN hC' hC'pos hε
 
-/-- **Correction of the errors, `C' < H_y(x)`.** For every channel, a source with a stationary law
-`π`, the channel with the initial law `ρ`, and a correction channel with `N(n)` signals of duration
-`n`, `log N(n) / n → C'`: if `C' < H_y(x)`, there is `ε₀ > 0` such that, for all large `n`, every
-correction scheme with the signals of duration `n` leaves a frequency of errors at least `ε₀`. -/
-theorem le_correctionErrorFreq {π : S → ℝ} (hπ : MarkovChain.IsStationary src.stateMatrix π)
-    {ρ : Q → ℝ} (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1) {C' : ℝ} (N : ℕ → ℕ)
-    (hN : Tendsto (fun n : ℕ ↦ Real.log (N n) / n) atTop (𝓝 C'))
-    (hC' : C' < ch.equivocationRate src (indepLaw π ρ)) :
+omit [DecidableEq Q] in
+/-- **Correction of the errors, `C' < H_y(x)`.** For every channel and every source, their initial
+states having the laws `ρ` and `μ`, with the equivocation `H = H_y(x)` per symbol, and a correction
+channel with `N(n)` signals of duration `n`, `log N(n) / n → C'`: if `C' < H`, there is `ε₀ > 0`
+such that, for all large `n`, every correction scheme with the signals of duration `n` leaves a
+frequency of errors at least `ε₀`. -/
+theorem le_correctionErrorFreq {μ : S → ℝ} (hμ : (∀ s, 0 ≤ μ s) ∧ ∑ s, μ s = 1) {ρ : Q → ℝ}
+    (hρ : (∀ α, 0 ≤ ρ α) ∧ ∑ α, ρ α = 1) {H C' : ℝ}
+    (hH : Tendsto (fun n : ℕ ↦ condEntropy (swapDist (ch.jointLawFS F μ ρ n)) / n) atTop (𝓝 H))
+    (N : ℕ → ℕ) (hN : Tendsto (fun n : ℕ ↦ Real.log (N n) / n) atTop (𝓝 C')) (hC' : C' < H) :
     ∃ ε₀ > 0, ∃ n₀ : ℕ, ∀ n ≥ n₀, ∀ (f : (Fin n → X) × (Fin n → Y) → Fin (N n))
-      (g : (Fin n → Y) → Fin (N n) → Fin n → X),
-        ε₀ ≤ ch.correctionErrorFreq src (indepLaw π ρ) f g := by
-  -- the uncertainty of `x` given `y`, per symbol, tends to `H_y(x)`
-  have hν : (∀ z, 0 ≤ indepLaw π ρ z) ∧ ∑ z, indepLaw π ρ z = 1 := by
-    refine ⟨fun z ↦ mul_nonneg (hπ.1 _) (hρ.1 _), ?_⟩
-    simp [indepLaw, Fintype.sum_prod_type, ← mul_sum, hρ.2, hπ.2.1]
-  have hE := (ch.tendsto_of_isProb src hν).2.2.2.2.1
-  set H := ch.equivocationRate src (indepLaw π ρ)
+      (g : (Fin n → Y) → Fin (N n) → Fin n → X), ε₀ ≤ ch.correctionErrorFreq F μ ρ f g := by
+  -- the uncertainty of `x` given `y`, per symbol, tends to `H = H_y(x)`
   set c := (H - C') / 2 with hc
   have hc0 : 0 < c := by rw [hc]; linarith
-  have hlim : Tendsto (fun n : ℕ ↦ condEntropy (swapDist (ch.jointLaw src (indepLaw π ρ) n)) / n -
-      Real.log (N n) / n) atTop (𝓝 (H - C')) := hE.sub hN
-  have hev : ∀ᶠ n : ℕ in atTop, c < condEntropy (swapDist (ch.jointLaw src (indepLaw π ρ) n)) / n -
+  have hlim : Tendsto (fun n : ℕ ↦ condEntropy (swapDist (ch.jointLawFS F μ ρ n)) / n -
+      Real.log (N n) / n) atTop (𝓝 (H - C')) := hH.sub hN
+  have hev : ∀ᶠ n : ℕ in atTop, c < condEntropy (swapDist (ch.jointLawFS F μ ρ n)) / n -
       Real.log (N n) / n := hlim.eventually (lt_mem_nhds (by rw [hc]; linarith))
   -- Fano's bound is small for a small frequency of errors
   set φ : ℝ → ℝ := fun p ↦ Real.binEntropy p + p * Real.log (Fintype.card X - 1) with hφ
@@ -637,8 +618,8 @@ theorem le_correctionErrorFreq {π : S → ℝ} (hπ : MarkovChain.IsStationary 
   refine ⟨ε₀, hε₀, n₀, fun n hn f g ↦ ?_⟩
   obtain ⟨hcn, hn0⟩ := hn₀ n hn
   have hn' : (0 : ℝ) < n := by exact_mod_cast hn0
-  set J := ch.jointLaw src (indepLaw π ρ) n with hJ
-  have hJp := ch.jointLaw_nonneg_sum src hν n
+  set J := ch.jointLawFS F μ ρ n with hJ
+  have hJp := ch.jointLawFS_isProb F hμ hρ n
   -- the joint law of the received block `y`, the block `x` and the correction message `z`
   set t : (Fin n → Y) × (Fin n → X) × Fin (N n) → ℝ :=
     fun w ↦ if w.2.2 = f (w.2.1, w.1) then J (w.2.1, w.1) else 0 with ht
@@ -668,7 +649,7 @@ theorem le_correctionErrorFreq {π : S → ℝ} (hπ : MarkovChain.IsStationary 
       rw [Finset.sum_comm, Fintype.sum_prod_type]
     simpa using (entropy_le_log_card hzp).1
   -- Fano's inequality for the corrected block
-  set e := ch.correctionErrorFreq src (indepLaw π ρ) f g with he
+  set e := ch.correctionErrorFreq F μ ρ f g with he
   set eqv : ((Fin n → Y) × Fin (N n)) × (Fin n → X) ≃ (Fin n → Y) × (Fin n → X) × Fin (N n) :=
     (Equiv.prodAssoc _ _ _).trans ((Equiv.refl _).prodCongr (Equiv.prodComm _ _)) with heqv
   have hsum1 : ∑ w : ((Fin n → Y) × Fin (N n)) × (Fin n → X), t (w.1.1, w.2, w.1.2) = 1 := by

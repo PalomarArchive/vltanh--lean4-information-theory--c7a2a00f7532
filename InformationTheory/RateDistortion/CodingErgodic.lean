@@ -159,8 +159,7 @@ theorem eventually_exists_code_of_kernel (hX : ∀ k, Measurable (X k))
       obtain ⟨ξ, hξ, h⟩ := exists_forall_setIntegral_blockDistortion_le hX hstat hd.measurable hd₀
         href hε
       exact ⟨ξ, hξ, Eventually.of_forall h⟩)
-    hsys (add_nonneg (div_nonneg ENNReal.toReal_nonneg (Nat.cast_nonneg _)) (half_pos hε).le)
-    (add_lt_add_right (half_lt_self hε) _) (half_pos hε)
+    hsys (add_lt_add_right (half_lt_self hε) _) (half_pos hε)
   filter_upwards [h] with N hN
   obtain ⟨M, f, g, hM, hf, hg, hi, hle⟩ := hN
   exact ⟨M, f, g, by rwa [mul_comm] at hM, hf, hg, hi, hle.trans_eq (by ring)⟩

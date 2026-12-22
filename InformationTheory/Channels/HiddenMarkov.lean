@@ -35,9 +35,15 @@ most `η N log |L| + log 2` under a change of the initial law of total variation
 ## Main results
 
 * `HMMKernel.isStationaryLaw_law`: the letters from a stationary law form a stationary sequence.
+* `InformationTheory.entropy_mixture_bounds`: the entropy of a mixture of laws.
+* `HMMKernel.abs_entropy_law_sub_le`, `HMMKernel.entropy_law_mixture_bounds`,
+  `HMMKernel.abs_entropy_law_sub_le_of_sum_abs`: the entropy of `N` letters under a shift, a mixture
+  and a change of the initial law.
 * `HMMKernel.exists_tendsto_entropy_law`: the entropy of `N` letters divided by `N` converges from
   every initial law.
 * `FiniteStateSource.letterLaw_eq_law`
+* `FiniteStateSource.exists_tendsto_blockEntropy_of_isProb`: the entropy per letter of a source,
+  from every law of its initial state.
 -/
 
 @[expose] public section
@@ -78,8 +84,8 @@ theorem entropy_le_mul_log_card {L : Type*} [Fintype L] {N : ℕ} {p : (Fin N �
   have h := (entropy_le_log_card hp).1
   rwa [Fintype.card_fun, Fintype.card_fin, Nat.cast_pow, Real.log_pow] at h
 
-/-- For the joint law `λᵢ pᵢ(w)` of an index `i` and a value `w`, the conditional entropy of `w` given
-`i` is the mean `∑ λᵢ H(pᵢ)`. -/
+/-- For the joint law `λᵢ pᵢ(w)` of an index `i` and a value `w`, the conditional entropy of `w`
+given `i` is the mean `∑ λᵢ H(pᵢ)`. -/
 theorem condEntropy_mixture (c : ι → ℝ) (p : ι → β → ℝ) (hp : ∀ i, ∑ b, p i b = 1) :
     condEntropy (fun x : ι × β ↦ c x.1 * p x.1 x.2) = ∑ i, c i * entropy (p i) := by
   have hm : ∀ i, marginalFst (fun x : ι × β ↦ c x.1 * p x.1 x.2) i = c i := fun i ↦ by
@@ -178,7 +184,8 @@ theorem condEntropy_swap_channel {W X' Y' : Type*} [Fintype W] [Fintype X'] [Fin
   ring
 
 /-- The mutual information does not change under a relabelling of the second coordinate. -/
-theorem mutualInfo_comp_equiv_snd {β' : Type*} [Fintype β'] (e : β' ≃ β) {q : α × β → ℝ} (hq : ∀ ab, 0 ≤ q ab) :
+theorem mutualInfo_comp_equiv_snd {β' : Type*} [Fintype β'] (e : β' ≃ β) {q : α × β → ℝ}
+    (hq : ∀ ab, 0 ≤ q ab) :
     mutualInfo (fun ab : α × β' ↦ q (ab.1, e ab.2)) = mutualInfo q := by
   rw [mutualInfo_eq_entropy_add (fun ab ↦ hq _), mutualInfo_eq_entropy_add hq]
   have h1 : marginalFst (fun ab : α × β' ↦ q (ab.1, e ab.2)) = marginalFst q :=
@@ -230,20 +237,11 @@ theorem emitFrom_nonneg (v : V) (w : List L) : 0 ≤ K.emitFrom v w := by
   | cons l w ih => exact sum_nonneg fun v' _ ↦ mul_nonneg (K.prob_nonneg _ _ _) (ih _)
 
 theorem stateMatrix_nonneg (v v' : V) : 0 ≤ K.stateMatrix v v' :=
-  sum_nonneg fun l _ ↦ K.prob_nonneg _ _ _
+  sum_nonneg fun _ _ ↦ K.prob_nonneg _ _ _
 
 theorem sum_stateMatrix (v : V) : ∑ v', K.stateMatrix v v' = 1 := by
   rw [← K.sum_prob v]
   exact sum_comm
-
-private theorem ofFn_snoc {N : ℕ} (w : Fin N → L) (a : L) :
-    List.ofFn (Fin.snoc w a : Fin (N + 1) → L) = List.ofFn w ++ [a] := by
-  rw [List.ofFn_succ', List.concat_eq_append]
-  simp
-
-private theorem ofFn_cons {N : ℕ} (a : L) (w : Fin N → L) :
-    List.ofFn (Fin.cons a w : Fin (N + 1) → L) = a :: List.ofFn w := by
-  simp [List.ofFn_succ]
 
 theorem sum_emitFrom_append (v : V) (w : List L) :
     ∑ l, K.emitFrom v (w ++ [l]) = K.emitFrom v w := by
@@ -262,7 +260,7 @@ theorem sum_emitFrom (v : V) (N : ℕ) : ∑ w : Fin N → L, K.emitFrom v (List
   | zero => simp [emitFrom]
   | succ N ih =>
     rw [sum_block_snoc]
-    simp_rw [ofFn_snoc, K.sum_emitFrom_append, ih]
+    simp_rw [UnifilarSource.ofFn_block_snoc, K.sum_emitFrom_append, ih]
 
 theorem law_nonneg {μ : V → ℝ} (hμ : ∀ v, 0 ≤ μ v) (N : ℕ) (w : Fin N → L) :
     0 ≤ K.law μ N w :=
@@ -280,7 +278,7 @@ theorem law_isProb {μ : V → ℝ} (hμ : (∀ v, 0 ≤ μ v) ∧ ∑ v, μ v =
 /-- The law of the first `N` letters is the law of the first `N` of `N + 1` letters. -/
 theorem sum_law_snoc (μ : V → ℝ) {N : ℕ} (w : Fin N → L) :
     ∑ l, K.law μ (N + 1) (Fin.snoc w l) = K.law μ N w := by
-  simp only [law, ofFn_snoc]
+  simp only [law, UnifilarSource.ofFn_block_snoc]
   rw [sum_comm]
   simp_rw [← mul_sum, K.sum_emitFrom_append]
 
@@ -288,7 +286,7 @@ theorem sum_law_snoc (μ : V → ℝ) {N : ℕ} (w : Fin N → L) :
 the state at time one. -/
 theorem sum_law_cons (μ : V → ℝ) {N : ℕ} (w : Fin N → L) :
     ∑ l, K.law μ (N + 1) (Fin.cons l w) = K.law (Matrix.vecMul μ K.stateMatrix) N w := by
-  simp only [law, ofFn_cons, emitFrom, Matrix.vecMul, dotProduct, stateMatrix]
+  simp only [law, UnifilarSource.ofFn_block_cons, emitFrom, Matrix.vecMul, dotProduct, stateMatrix]
   calc ∑ l, ∑ v, μ v * ∑ v', K.prob v l v' * K.emitFrom v' (List.ofFn w)
       = ∑ v, ∑ v', ∑ l, μ v * (K.prob v l v' * K.emitFrom v' (List.ofFn w)) := by
         simp_rw [mul_sum]
@@ -465,7 +463,7 @@ theorem sum_emitTo (v : V) (t : ℕ) (v' : V) :
   | zero => simp [emitTo, Matrix.one_apply]
   | succ t ih =>
     rw [sum_block_cons, pow_succ', Matrix.mul_apply]
-    simp_rw [ofFn_cons, emitTo]
+    simp_rw [UnifilarSource.ofFn_block_cons, emitTo]
     calc ∑ a : L, ∑ u : Fin t → L, ∑ x, K.prob v a x * K.emitTo x (List.ofFn u) v'
         = ∑ a : L, ∑ x, K.prob v a x * ∑ u : Fin t → L, K.emitTo x (List.ofFn u) v' := by
           refine sum_congr rfl fun a _ ↦ ?_
@@ -547,6 +545,7 @@ theorem vecMul_pow_isProb {μ : V → ℝ} (hμ : (∀ v, 0 ≤ μ v) ∧ ∑ v,
 private noncomputable def splitLaw (μ : V → ℝ) (t N : ℕ) : (Fin t → L) × (Fin N → L) → ℝ :=
   fun p ↦ K.law μ (t + N) (Fin.append p.1 p.2)
 
+omit [DecidableEq V] in
 private theorem entropy_splitLaw (μ : V → ℝ) (t N : ℕ) :
     entropy (K.splitLaw μ t N) = entropy (K.law μ (t + N)) := by
   have h := entropy_comp_equiv (Fin.appendEquiv t N) (K.law μ (t + N))
@@ -609,6 +608,7 @@ section Limit
 
 variable [DecidableEq V]
 
+omit [DecidableEq V] in
 /-- **A change of the initial law changes the entropy of `N` letters little**: by at most
 `‖μ - μ'‖₁ N log |L| + log 2`. -/
 theorem abs_entropy_law_sub_le_of_sum_abs {μ μ' : V → ℝ} (hμ : (∀ v, 0 ≤ μ v) ∧ ∑ v, μ v = 1)
@@ -1021,6 +1021,14 @@ theorem blockEntropy_eq (μ : S → ℝ) (N : ℕ) :
   rw [FiniteStateSource.blockEntropy, entropyMap_eq_entropy]
   rfl
 
+/-- `G_N` converges from every law of the initial state. -/
+theorem exists_tendsto_blockEntropy_of_isProb {μ : S → ℝ} (hμ : (∀ s, 0 ≤ μ s) ∧ ∑ s, μ s = 1) :
+    ∃ H : ℝ, Tendsto (F.blockEntropy μ) atTop (𝓝 H) := by
+  obtain ⟨-, -, H, -, hH⟩ := F.hmmKernel.exists_tendsto_entropy_law hμ
+  refine ⟨H, hH.congr fun N ↦ ?_⟩
+  rw [F.blockEntropy_eq]
+  simp only [F.letterLaw_eq_law]
+
 /-- For a stationary law of the states, `N H ≤ H(first N letters)`, `H = lim G_N`. -/
 theorem mul_le_entropy_letterLaw {μ : S → ℝ}
     (hμ : MarkovChain.IsStationary F.stateMatrix μ) {H : ℝ}
@@ -1067,7 +1075,7 @@ noncomputable def relabel (eS : S ≃ S') (eE : E ≃ E') : FiniteStateSource S'
     refine sum_congr rfl fun e _ ↦ ?_
     simp only [← Equiv.eq_symm_apply]
 
-omit [Fintype S] [Fintype S'] [DecidableEq L] in
+omit [Fintype S] [Fintype S'] [Fintype L] [DecidableEq L] in
 theorem pathProbFrom_relabel (eS : S ≃ S') (eE : E ≃ E') (s : S) (l : List E') :
     (F.relabel eS eE).pathProbFrom (eS s) l = F.pathProbFrom s (l.map eE.symm) := by
   induction l generalizing s with
@@ -1078,6 +1086,7 @@ theorem pathProbFrom_relabel (eS : S ≃ S') (eE : E ≃ E') (s : S) (l : List E
     rw [← ih]
     rfl
 
+omit [Fintype L] in
 /-- Renaming the states and the lines does not change the law of the letters. -/
 theorem letterLaw_relabel (eS : S ≃ S') (eE : E ≃ E') (μ : S → ℝ) {N : ℕ} (w : Fin N → L) :
     (F.relabel eS eE).letterLaw (fun s' ↦ μ (eS.symm s')) w = F.letterLaw μ w := by
