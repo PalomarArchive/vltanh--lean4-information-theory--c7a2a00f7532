@@ -667,7 +667,7 @@ theorem isEquipartitioned_wordProb_of_lineCount (hirr : src.stateMatrix.IsIrredu
     have := hπ.2.1
     rw [h, sum_empty] at this
     exact zero_ne_one this
-  have hpos := hπ.pos_of_isIrreducible src.stateMatrix_mem_rowStochastic hirr
+  have hpos := hπ.pos_of_isIrreducible hirr
   have hle1 : ∀ s, π s ≤ 1 := fun s ↦ hπ.2.1 ▸ single_le_sum (fun s _ ↦ hπ.1 s) (mem_univ s)
   have hcard : (1 : ℝ) ≤ Fintype.card S := by exact_mod_cast hne.card_pos
   set L := Real.log (Fintype.card S) + ∑ s, |Real.log (π s)| with hL

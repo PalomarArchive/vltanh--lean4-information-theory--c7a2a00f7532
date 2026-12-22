@@ -650,7 +650,7 @@ theorem IsIndecomposable.existsUnique_isStationary (src : UnifilarSource S X) [N
     [Nonempty Q] (hch : ch.IsIndecomposable) (hirr : src.stateMatrix.IsIrreducible) :
     ∃! ν, MarkovChain.IsStationary (ch.jointMatrix src) ν :=
   IsIndecomposable.existsUnique_isStationary_of_unique ch hch src fun _ _ hπ hπ' ↦
-    hπ.eq_of_isIrreducible src.stateMatrix_mem_rowStochastic hirr hπ'
+    hπ.eq_of_isIrreducible hirr hπ'
 
 omit [DecidableEq X] in
 /-- The rates of transmission of a source from two laws of the initial state of an indecomposable

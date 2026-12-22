@@ -56,7 +56,7 @@ theorem isEquipartitioned_letterLaw (F : FiniteStateSource S E L)
   simp only [hK]
   refine F.hmmKernel.isEquipartitioned_law (π := μ) ⟨hμ.1, hμ.2.1⟩ (hmat.symm ▸ hμ)
     (fun ν hν ↦ (hmat ▸ hν.1 : MarkovChain.IsStationary F.stateMatrix ν).eq_of_isIrreducible
-      hstoch hirr hμ) (hH.congr fun N ↦ ?_)
+      hirr hμ) (hH.congr fun N ↦ ?_)
   rw [← F.lawBlockEntropy_letterLaw, lawBlockEntropy, hK]
 
 /-- **The number of probable sequences.** For an irreducible chain of states with stationary law

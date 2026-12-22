@@ -342,7 +342,7 @@ theorem eventually_exists_codebooks [DecidableEq X] [DecidableEq Y] (ch : Finite
   -- the messages
   have hstoch : F.stateMatrix ∈ Matrix.rowStochastic ℝ S :=
     F.hmmKernel_stateMatrix ▸ F.hmmKernel.stateMatrix_mem_rowStochastic
-  have hμpos : ∀ s, 0 < μ s := hμ.pos_of_isIrreducible hstoch hirr
+  have hμpos : ∀ s, 0 < μ s := hμ.pos_of_isIrreducible hirr
   have hlaw := fun N ↦ F.hmmKernel.law_isProb ⟨hμ.1, hμ.2.1⟩ N
   simp_rw [← F.letterLaw_eq_law] at hlaw
   set B : (N : ℕ) → Finset (Fin N → A) :=
