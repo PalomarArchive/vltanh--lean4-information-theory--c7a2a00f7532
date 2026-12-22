@@ -37,6 +37,8 @@ of mean `a`. Each is the unique maximiser, up to a null set.
   `InformationTheory.eq_gaussianDensity_of_stationary`,
   `InformationTheory.eq_exponential_of_stationary`: the solutions of the conditions that the
   calculus of variations gives for a stationary entropy under the constraints
+* `InformationTheory.integrable_exp_neg_sum_mul_mul_iff`: the exponential of minus a quadratic form
+  is integrable over `ℝⁿ` exactly when the form is positive definite
 -/
 
 @[expose] public section
@@ -267,6 +269,75 @@ theorem isProbDensity_gaussianDensity {a : Matrix (Fin n) (Fin n) ℝ} (ha : a.P
 theorem integral_mul_mul_gaussianDensity {a : Matrix (Fin n) (Fin n) ℝ} (ha : a.PosDef)
     (i j : Fin n) : ∫ x, x i * x j * gaussianDensity a x = a⁻¹ i j := by
   exact (integrable_integral_mul_mul_gaussianDensity ha i j).2
+
+/-- If `∏ᵢ exp (-lᵢ yᵢ²)` is integrable over `ℝⁿ`, every `lᵢ` is positive: by Fubini's theorem the
+function is integrable in the coordinate `yᵢ` for almost all values of the others. -/
+private theorem pos_of_integrable_prod_exp_neg_mul_sq {n : ℕ} {l : Fin n → ℝ}
+    (h : Integrable fun y : Fin n → ℝ ↦ ∏ i, exp (-l i * y i ^ 2)) (i : Fin n) : 0 < l i := by
+  cases n with
+  | zero => exact i.elim0
+  | succ k =>
+    have he := (volume_preserving_piFinSuccAbove (fun _ : Fin (k + 1) ↦ ℝ) i).symm
+    have h1 := (he.integrable_comp_emb (MeasurableEquiv.measurableEmbedding _)).2 h
+    obtain ⟨z, hz⟩ := h1.prod_left_ae.exists
+    rw [← integrable_exp_neg_mul_sq_iff]
+    have hc : ∏ j, exp (-l (i.succAbove j) * z j ^ 2) ≠ 0 :=
+      Finset.prod_ne_zero_iff.2 fun j _ ↦ (exp_pos _).ne'
+    refine (hz.mul_const (∏ j, exp (-l (i.succAbove j) * z j ^ 2))⁻¹).congr
+      (Filter.Eventually.of_forall fun t ↦ ?_)
+    simp only [Function.comp_apply, MeasurableEquiv.piFinSuccAbove_symm_apply,
+      Fin.insertNthEquiv_apply, Fin.prod_univ_succAbove _ i, Fin.insertNth_apply_same,
+      Fin.insertNth_apply_succAbove]
+    rw [mul_inv_cancel_right₀ hc]
+
+private theorem sum_sum_eq_dotProduct_mulVec (a : Matrix (Fin n) (Fin n) ℝ) (x : Fin n → ℝ) :
+    ∑ i, ∑ j, a i j * x i * x j = x ⬝ᵥ a.mulVec x := by
+  simp only [dotProduct, Matrix.mulVec, Finset.mul_sum]
+  exact Finset.sum_congr rfl fun i _ ↦ Finset.sum_congr rfl fun j _ ↦ by ring
+
+/-- For a symmetric matrix `a`, the function `exp (-∑ᵢⱼ aᵢⱼ xᵢ xⱼ)` is integrable over `ℝⁿ` exactly
+when `a` is positive definite. If it is integrable, a rotation to the principal axes of `a` makes it
+the product of the functions `exp (-λᵢ yᵢ²)`, with `λᵢ` the eigenvalues, and by Fubini's theorem
+each of them is integrable over `ℝ`, so that `λᵢ > 0`. -/
+theorem integrable_exp_neg_sum_mul_mul_iff {a : Matrix (Fin n) (Fin n) ℝ} (ha : a.IsHermitian) :
+    Integrable (fun x : Fin n → ℝ ↦ exp (-∑ i, ∑ j, a i j * x i * x j)) ↔ a.PosDef := by
+  refine ⟨fun h ↦ ha.posDef_iff_eigenvalues_pos.2 fun i ↦ ?_, fun h ↦ ?_⟩
+  · let U : Matrix (Fin n) (Fin n) ℝ := ha.eigenvectorUnitary
+    have hU : U.transpose * U = 1 := by
+      have := Unitary.coe_star_mul_self ha.eigenvectorUnitary
+      rwa [Matrix.star_eq_conjTranspose, Matrix.conjTranspose_eq_transpose_of_trivial] at this
+    have hdet : U.det ≠ 0 := fun h0 ↦ by
+      have := congrArg Matrix.det hU
+      rw [Matrix.det_mul, h0, mul_zero, Matrix.det_one] at this
+      exact zero_ne_one this
+    have hdiag : U.transpose * a * U = Matrix.diagonal ha.eigenvalues := by
+      have := ha.conjStarAlgAut_star_eigenvectorUnitary
+      rw [Unitary.conjStarAlgAut_star_apply, Matrix.star_eq_conjTranspose,
+        Matrix.conjTranspose_eq_transpose_of_trivial] at this
+      exact this
+    have hform : ∀ y : Fin n → ℝ, ∑ i, ∑ j, a i j * U.mulVec y i * U.mulVec y j =
+        ∑ i, ha.eigenvalues i * y i ^ 2 := fun y ↦ by
+      rw [sum_sum_eq_dotProduct_mulVec, Matrix.mulVec_mulVec, ← Matrix.vecMul_transpose,
+        ← Matrix.dotProduct_mulVec, Matrix.mulVec_mulVec, ← Matrix.mul_assoc, hdiag, dotProduct]
+      exact Finset.sum_congr rfl fun i _ ↦ by rw [Matrix.mulVec_diagonal]; ring
+    refine pos_of_integrable_prod_exp_neg_mul_sq (l := ha.eigenvalues) ?_ i
+    refine ((integrable_abs_det_mul_comp_mulVec hdet h).const_mul |U.det|⁻¹).congr
+      (Filter.Eventually.of_forall fun y ↦ ?_)
+    simp only [hform, ← exp_sum]
+    rw [inv_mul_cancel_left₀ (abs_ne_zero.2 hdet), ← Finset.sum_neg_distrib]
+    simp only [neg_mul]
+  · have h2 : ((2 : ℝ) • a).PosDef := h.smul two_pos
+    have hc : √((2 : ℝ) • a).det / (2 * π) ^ ((n : ℝ) / 2) ≠ 0 := by
+      have := h2.det_pos
+      positivity
+    refine ((isProbDensity_gaussianDensity h2).2.1.const_mul
+      (√((2 : ℝ) • a).det / (2 * π) ^ ((n : ℝ) / 2))⁻¹).congr
+      (Filter.Eventually.of_forall fun x ↦ ?_)
+    simp only [gaussianDensity]
+    rw [inv_mul_cancel_left₀ hc]
+    simp only [Matrix.smul_apply, smul_eq_mul, mul_assoc, ← Finset.mul_sum]
+    congr 1
+    ring
 
 private theorem isProbDensity_gaussianPDFReal (m : ℝ) {v : ℝ≥0} (hv : v ≠ 0) :
     IsProbDensity (gaussianPDFReal m v) :=
@@ -517,75 +588,66 @@ theorem diffEntropy_eq_diffEntropy_gaussianDensity_iff {p : (Fin n → ℝ) → 
 
 /-- The condition `-1 - log p(x) + ∑ᵢⱼ λᵢⱼ xᵢ xⱼ + μ = 0` of the calculus of variations, for the
 entropy with the total mass and the second moments `Aᵢⱼ` fixed, has the centred Gaussian density of
-covariance `A` as its only solution among the densities that satisfy the constraints. By the
-condition `log p` is a combination of the constraint functions, so it has the same mean under `p`
-and under the Gaussian density `g` with the same moments; by Gibbs's inequality `H(g) ≤ H(p)`, and
-`g` is the only density of largest entropy. -/
+covariance `A` as its only solution among the densities that satisfy the constraints:
+`p(x) = e^{μ - 1} exp (∑ᵢⱼ λᵢⱼ xᵢ xⱼ)`, where only the symmetric part of `λ` counts; the
+integrability of `p` makes it negative definite, so that `p` is a multiple of the Gaussian density
+of quadratic form `a = -2 λ`; the total mass gives `e^{μ - 1} = √(det a) / (2π)^{n/2}`, and the
+second moments `A = a⁻¹`. -/
 theorem eq_gaussianDensity_of_stationary {p : (Fin n → ℝ) → ℝ} {A : Matrix (Fin n) (Fin n) ℝ}
     {l : Matrix (Fin n) (Fin n) ℝ} {m : ℝ} (hp : IsProbDensity p) (hpos : ∀ x, 0 < p x)
-    (hm : ∀ i j, Integrable fun x ↦ x i * x j * p x) (hA : ∀ i j, ∫ x, x i * x j * p x = A i j)
+    (hA : ∀ i j, ∫ x, x i * x j * p x = A i j)
     (h : ∀ x, -1 - log (p x) + ∑ i, ∑ j, l i j * (x i * x j) + m = 0) :
-    p = gaussianDensity A⁻¹ := by
-  have hPA := posDef_of_integral_mul_mul hp hm hA
-  have hinv : A⁻¹⁻¹ = A := Matrix.nonsing_inv_nonsing_inv _ (isUnit_iff_ne_zero.2 hPA.det_pos.ne')
-  have hg := isProbDensity_gaussianDensity hPA.inv
-  have hgm := integrable_integral_mul_mul_gaussianDensity hPA.inv
-  rw [hinv] at hgm
-  have hlog : ∀ x, log (p x) = ∑ i, ∑ j, l i j * (x i * x j) + (m - 1) := fun x ↦ by
-    linarith [h x]
-  -- the mean of `log p` depends only on the constraints
-  have key : ∀ {q : (Fin n → ℝ) → ℝ}, IsProbDensity q →
-      (∀ i j, Integrable (fun x ↦ x i * x j * q x) ∧ ∫ x, x i * x j * q x = A i j) →
-      Integrable (fun x ↦ q x * log (p x)) ∧
-        ∫ x, q x * log (p x) = ∑ i, ∑ j, l i j * A i j + (m - 1) := fun {q} hq hqm ↦ by
-    have e : (fun x ↦ q x * log (p x)) =
-        fun x ↦ ∑ i, ∑ j, l i j * (x i * x j * q x) + (m - 1) * q x := by
-      ext x
-      rw [hlog, mul_add, Finset.mul_sum]
-      congr 1
-      · refine Finset.sum_congr rfl fun i _ ↦ ?_
-        rw [Finset.mul_sum]
-        exact Finset.sum_congr rfl fun j _ ↦ by ring
-      · ring
-    have hi : ∀ i, Integrable fun x ↦ ∑ j, l i j * (x i * x j * q x) := fun i ↦
-      integrable_finsetSum _ fun j _ ↦ (hqm i j).1.const_mul _
-    have hi' : Integrable fun x ↦ ∑ i, ∑ j, l i j * (x i * x j * q x) :=
-      integrable_finsetSum _ fun i _ ↦ hi i
-    rw [e]
-    refine ⟨hi'.add (hq.2.1.const_mul _), ?_⟩
-    rw [integral_add hi' (hq.2.1.const_mul _), integral_const_mul, hq.2.2, mul_one,
-      integral_finsetSum _ fun i _ ↦ hi i]
+    (∀ i j, (l i j + l j i) / 2 = -(1 / 2) * A⁻¹ i j) ∧
+      exp (m - 1) = √A⁻¹.det / (2 * π) ^ ((n : ℝ) / 2) ∧ p = gaussianDensity A⁻¹ := by
+  let a : Matrix (Fin n) (Fin n) ℝ := -(l + l.transpose)
+  have ha : ∀ i j, a i j = -(l i j + l j i) := fun i j ↦ rfl
+  have hquad : ∀ x : Fin n → ℝ,
+      ∑ i, ∑ j, l i j * (x i * x j) = -(1 / 2) * ∑ i, ∑ j, a i j * x i * x j := fun x ↦ by
+    have h1 : ∑ i, ∑ j, l j i * (x i * x j) = ∑ i, ∑ j, l i j * (x i * x j) := by
+      rw [Finset.sum_comm]
+      exact Finset.sum_congr rfl fun i _ ↦ Finset.sum_congr rfl fun j _ ↦ by ring
+    have h2 : ∑ i, ∑ j, a i j * x i * x j =
+        -(∑ i, ∑ j, l i j * (x i * x j) + ∑ i, ∑ j, l j i * (x i * x j)) := by
+      simp only [← Finset.sum_add_distrib, ← Finset.sum_neg_distrib, ha]
+      exact Finset.sum_congr rfl fun i _ ↦ Finset.sum_congr rfl fun j _ ↦ by ring
+    rw [h2, h1]
+    ring
+  have hform : ∀ x, p x = exp (m - 1) * exp (-(1 / 2) * ∑ i, ∑ j, a i j * x i * x j) := fun x ↦ by
+    rw [← exp_add, ← exp_log (hpos x), ← hquad]
     congr 1
-    refine Finset.sum_congr rfl fun i _ ↦ ?_
-    rw [integral_finsetSum _ fun j _ ↦ (hqm i j).1.const_mul _]
-    exact Finset.sum_congr rfl fun j _ ↦ by rw [integral_const_mul, (hqm i j).2]
-  have hkp := key hp fun i j ↦ ⟨hm i j, hA i j⟩
-  have hkg := key hg hgm
-  have hint : Integrable fun x ↦ negMulLog (p x) :=
-    hkp.1.neg.congr (Filter.Eventually.of_forall fun x ↦ by simp [negMulLog])
-  have hintg : Integrable fun x ↦ negMulLog (gaussianDensity A⁻¹ x) :=
-    (integral_mul_log_gaussianDensity hPA.inv hg (fun i j ↦ (hgm i j).1)
-      (by rw [hinv]; exact fun i j ↦ (hgm i j).2)).1.neg.congr
-      (Filter.Eventually.of_forall fun x ↦ by simp [negMulLog])
-  have hHp : diffEntropy p = -(∑ i, ∑ j, l i j * A i j + (m - 1)) := by
-    rw [← hkp.2, diffEntropy, ← integral_neg]
-    exact integral_congr_ae (Filter.Eventually.of_forall fun x ↦ by simp [negMulLog])
-  have hle : diffEntropy (gaussianDensity A⁻¹) ≤ diffEntropy p := by
-    rw [hHp, ← hkg.2]
-    exact diffEntropy_le_neg_integral_mul_log hg hp
-      (Filter.Eventually.of_forall fun x hx ↦ absurd hx (hpos x).ne') hintg hkg.1
-  have hae := (diffEntropy_eq_diffEntropy_gaussianDensity_iff hp hint hm hA).1
-    ((diffEntropy_le_diffEntropy_gaussianDensity hp hint hm hA).antisymm hle)
-  -- both densities are continuous
-  have hcp : Continuous p := by
-    have : p = fun x ↦ exp (∑ i, ∑ j, l i j * (x i * x j) + (m - 1)) := funext fun x ↦ by
-      rw [← hlog, exp_log (hpos x)]
-    rw [this]
-    fun_prop
-  have hcg : Continuous (gaussianDensity A⁻¹) := by
-    unfold gaussianDensity
-    fun_prop
-  exact Continuous.ae_eq_iff_eq volume hcp hcg |>.1 hae
+    linarith [h x]
+  -- the integrability of `p` makes the quadratic form positive definite
+  have haH : a.IsHermitian := Matrix.IsHermitian.ext fun i j ↦ by
+    rw [star_trivial, ha, ha, add_comm]
+  have hPD : a.PosDef := by
+    have h1 : ((1 / 2 : ℝ) • a).PosDef := by
+      rw [← integrable_exp_neg_sum_mul_mul_iff (haH.smul (IsSelfAdjoint.all _))]
+      refine (hp.2.1.const_mul (exp (m - 1))⁻¹).congr (Filter.Eventually.of_forall fun x ↦ ?_)
+      simp only [hform x, inv_mul_cancel_left₀ (exp_pos (m - 1)).ne', Matrix.smul_apply,
+        smul_eq_mul, mul_assoc, ← Finset.mul_sum, neg_mul]
+    have h2 := h1.smul (two_pos (α := ℝ))
+    rwa [smul_smul, mul_one_div_cancel two_ne_zero, one_smul] at h2
+  -- the total mass determines `μ`
+  have hc : 0 < √a.det / (2 * π) ^ ((n : ℝ) / 2) := by
+    have := hPD.det_pos
+    positivity
+  have hg : ∀ x, p x =
+      exp (m - 1) / (√a.det / (2 * π) ^ ((n : ℝ) / 2)) * gaussianDensity a x := fun x ↦ by
+    rw [hform x, gaussianDensity, ← mul_assoc, div_mul_cancel₀ _ hc.ne']
+  have hm : exp (m - 1) = √a.det / (2 * π) ^ ((n : ℝ) / 2) := by
+    have h1 := hp.2.2
+    simp_rw [hg] at h1
+    rwa [integral_const_mul, (isProbDensity_gaussianDensity hPD).2.2, mul_one,
+      div_eq_one_iff_eq hc.ne'] at h1
+  have hpg : p = gaussianDensity a := funext fun x ↦ by rw [hg x, hm, div_self hc.ne', one_mul]
+  -- the second moments determine `λ`
+  have hAa : A = a⁻¹ := by
+    ext i j
+    rw [← hA, hpg, integral_mul_mul_gaussianDensity hPD]
+  have hinv : A⁻¹ = a := by
+    rw [hAa, Matrix.nonsing_inv_nonsing_inv _ (isUnit_iff_ne_zero.2 hPD.det_pos.ne')]
+  rw [hinv]
+  exact ⟨fun i j ↦ by rw [ha]; ring, hm, hpg⟩
 
 end Gaussian
 
