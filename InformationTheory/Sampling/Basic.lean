@@ -33,9 +33,10 @@ A filter of characteristic `Y` acts on a function of spectrum `F` by multiplying
 
 ## Main statements
 
-* `InformationTheory.hasSum_sinc_of_isBandLimited`: the sampling theorem (Whittaker 1915,
-  Kotelnikov 1933, Shannon 1949). The sum of the pulses `f(n / 2W) sinc (π (2Wt - n))` has the band
-  and the samples of `f`, and the samples determine the function.
+* `InformationTheory.hasSum_sinc_of_isBandLimited`: the sampling theorem (Kotelnikov 1933, Shannon
+  1949); the series is the cardinal series of Whittaker (1915). The sum of the pulses
+  `f(n / 2W) sinc (π (2Wt - n))` has the band and the samples of `f`, and the samples determine the
+  function.
 * `InformationTheory.isBandLimited_of_fourier`: a continuous integrable function whose Fourier
   transform vanishes outside `[-W, W]` contains no frequencies over `W`.
 * `InformationTheory.eq_of_isBandLimited_of_sample_eq`,
@@ -421,9 +422,9 @@ private theorem summable_norm_sq_sample (hW : 0 < W) {f : ℝ → ℂ} (hf : IsB
   rw [sample_eq_fourierCoeffOn hW, norm_mul (2 * W : ℂ), mul_pow]
   rfl
 
-/-- **The sampling theorem** (Whittaker 1915; Kotelnikov 1933; Shannon 1949). A function that
-contains no frequencies over `W` is the sum of the absolutely convergent series
-`∑ₙ f(n / 2W) sinc (π (2Wt - n))`.
+/-- **The sampling theorem** (Kotelnikov 1933; Shannon 1949), with the cardinal series of Whittaker
+(1915). A function that contains no frequencies over `W` is the sum of the absolutely convergent
+series `∑ₙ f(n / 2W) sinc (π (2Wt - n))`.
 
 Proof by pulses: `sinc (π (2Wt - n))` is a pulse whose spectrum is constant in the band, up to the
 phase of the delay, and which is `1` at the sample `n / 2W` and `0` at the other samples. The sum of

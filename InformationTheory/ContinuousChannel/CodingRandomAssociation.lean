@@ -27,7 +27,8 @@ of the frequency of errors plus the proportion of codewords outside `A` is at mo
 has error probabilities at most twice as large.
 
 With `B` the pairs of information density `log d(μ ⊗ₘ κ) / d(μ × (κ ∘ₘ μ))` above `γ ≥ 0` one may
-take `g = exp (-γ)`, and the bound is `μ Aᶜ + P(density ≤ γ) + M exp (-γ)` (Shannon 1957).
+take `g = exp (-γ)`, and the bound is `μ Aᶜ + P(density ≤ γ) + M exp (-γ)`; when every signal is
+allowed, it is the bound of Shannon (1957).
 
 ## Main definitions
 

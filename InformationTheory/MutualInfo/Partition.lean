@@ -15,8 +15,8 @@ mutual information of this finite distribution is
 Refining a partition does not decrease this sum: the step is the two-term log-sum inequality
 `(d + e) log ((d + e) / (b + c)) ≤ d log (d / b) + e log (e / c)`. Any two partitions have a common
 refinement, so the partitions form a directed set along which the sum increases, and its least
-upper bound is the mutual information `D(P ‖ P_x × P_y)`: the theorem of Gelfand, Yaglom and Perez
-(1957), and of Dobrushin (1959), on the divergence as a supremum over finite partitions, applied to
+upper bound is the mutual information `D(P ‖ P_x × P_y)`: the theorem of Gelfand and Yaglom (1957),
+Perez (1959) and Dobrushin (1959) on the divergence as a supremum over finite partitions, applied to
 the products of partitions, which generate the product σ-algebra.
 
 ## Main definitions
@@ -477,7 +477,7 @@ private theorem hasBound_of_bounded (P : Measure (α × β)) [IsProbabilityMeasu
     (fun n ↦ (hs.approxBounded C n).measurable) (hs.norm_approxBounded_le hC0)
     (hs.tendsto_approxBounded_ae (Eventually.of_forall hC))
 
-/-- **The mutual information as a supremum over partitions** (Gelfand, Yaglom and Perez 1957;
+/-- **The mutual information as a supremum over partitions** (Gelfand and Yaglom 1957; Perez 1959;
 Dobrushin 1959). The least upper bound of the mutual information of the cells over all pairs of
 finite measurable partitions is the mutual information of the joint law. -/
 theorem iSupPartitionMutualInfo_eq (P : Measure (α × β)) [IsProbabilityMeasure P] :

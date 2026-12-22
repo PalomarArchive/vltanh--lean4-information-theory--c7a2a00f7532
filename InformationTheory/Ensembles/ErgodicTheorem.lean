@@ -9,7 +9,7 @@ public import Mathlib.Probability.StrongLaw
 /-! # The ergodic theorem
 
 The pointwise ergodic theorem of Birkhoff (1931), in its continuous-time form for measurable
-flows (Khinchin 1933): for an ergodic measure-preserving flow `S` and an integrable function `φ`,
+flows (Khinchin 1932): for an ergodic measure-preserving flow `S` and an integrable function `φ`,
 the time average `T⁻¹ ∫₀ᵀ φ (S t x) dt` tends to the space average `∫ φ dμ` for almost every
 `x`. The discrete-time form, for one ergodic measure-preserving map, is the same with
 `n⁻¹ ∑_{k < n} φ (f^[k] x)`.
@@ -214,7 +214,7 @@ private theorem integrable_flow {S : ℝ → X → X} (hS : Measurable (Function
   simp only [Function.uncurry, h]
   exact integrable_const _
 
-/-- **The ergodic theorem for flows** (Birkhoff 1931; Khinchin 1933). For a jointly measurable
+/-- **The ergodic theorem for flows** (Birkhoff 1931; Khinchin 1932). For a jointly measurable
 flow `S` (`S 0 = id`, `S (s + t) = S s ∘ S t`) under which `μ` is ergodic, and an integrable
 `φ`, the time average of `φ` along almost every orbit tends to `∫ φ dμ`. -/
 theorem tendsto_flowAverage_of_isErgodicUnder {S : ℝ → X → X}

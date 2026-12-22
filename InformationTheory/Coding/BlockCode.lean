@@ -34,8 +34,7 @@ laws of the blocks, `H` being the limit of the entropy per letter. The codes tha
 total probability; the typical blocks are sent one to one as signals of one common duration, at most
 `(H / C + lam) N`, and the others as longer signals between two copies of a signal not used for the
 typical ones (Shannon 1948). The codewords of a uniquely decodable code also satisfy the inequality
-`∑_b e^{-C d(b)} ≤ 1`, `d(b)` their durations (McMillan 1956, for channels with constraints
-Csiszár 1969).
+`∑_b e^{-C d(b)} ≤ 1`, `d(b)` their durations (McMillan 1956, for symbols of equal duration).
 
 ## Main definitions
 
@@ -392,8 +391,9 @@ variable [Fintype Q] [DecidableEq Q]
 
 /-- **Kraft-McMillan inequality for a channel with constraints.** If the channel has capacity `C`,
 the durations `d(b)` of the codewords of a uniquely decodable code satisfy `∑_b e^{-C d(b)} ≤ 1`,
-the sum over the blocks of positive probability. McMillan's argument: for `y > C`, the powers of
-`∑_b e^{-y d(b)}` are sums over distinct signals, and are bounded. -/
+the sum over the blocks of positive probability. The argument is that of Karush (1961) for
+McMillan's inequality: for `y > C`, the powers of `∑_b e^{-y d(b)}` are sums over distinct signals,
+and are bounded. -/
 theorem sum_exp_neg_mul_duration_le_one {C : ℝ} (hC : ch.HasCapacity C) (c : ch.BlockCode p) :
     ∑ b with 0 < p b, Real.exp (-(C * ch.duration (c.enc b))) ≤ 1 := by
   classical

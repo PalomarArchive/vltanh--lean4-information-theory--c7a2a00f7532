@@ -51,11 +51,12 @@ Gaussian (Cramér 1936).
 For a stationary Gaussian noise sequence with an even spectral density `S` on `[-1/2, 1/2]`
 (covariances `E Z₀ Zₖ = ∫ S(ν) cos 2πkν dν`), positive almost everywhere with `log S` integrable,
 the entropy per sample is `(1/2) log 2πe + (1/2) ∫ log S` (Szegő's limit theorem for Toeplitz
-determinants, Szegő 1920, Kolmogorov 1941), so that its entropy power is the geometric mean
-`exp ∫ log S` of the spectral density. The covariances see only the even part of `S`, and `∫ log S`
-sees all of it: the spectral density of a real noise is even. Positivity almost everywhere is part
-of the hypothesis: the logarithm of `0` is `0` in this library, so the integrability of `log S`
-alone does not make `∫ log S` the finite integral of the theorem.
+determinants, Szegő 1920), so that its entropy power is the geometric mean `exp ∫ log S` of the
+spectral density, which is also the mean square error of the best linear prediction of a sample from
+all those before it (Kolmogorov 1941). The covariances see only the even part of `S`, and
+`∫ log S` sees all of it: the spectral density of a real noise is even. Positivity almost everywhere
+is part of the hypothesis: the logarithm of `0` is `0` in this library, so the integrability of
+`log S` alone does not make `∫ log S` the finite integral of the theorem.
 
 ## Main definitions
 
@@ -2258,7 +2259,7 @@ theorem posDef_spectralToeplitz {S : ℝ → ℝ} (hS₀ : ∀ ν, 0 ≤ S ν)
   simp at this
   norm_num at this
 
-/-- **The entropy of a Gaussian sequence with a spectral density** (Szegő 1920; Kolmogorov 1941).
+/-- **The entropy of a Gaussian sequence with a spectral density** (Szegő 1920).
 The centred Gaussian densities with the covariance matrices of a spectral density `S`, even (the
 power spectrum of a real sequence), nonnegative, positive almost everywhere and integrable, with
 `log S` integrable, have the entropy `(1/2) log 2πe + (1/2) ∫_{-1/2}^{1/2} log S` per sample. The

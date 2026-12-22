@@ -396,7 +396,7 @@ theorem hasBlockDensities_gaussianDensity_whiteNoise
 
 end WhiteNoise
 
-/-- **The entropy of a Gaussian sequence with a spectral density** (Szegő 1920; Kolmogorov 1941).
+/-- **The entropy of a Gaussian sequence with a spectral density** (Szegő 1920).
 The centred Gaussian densities with the covariance matrices `(∫ S(ν) cos 2π(i-j)ν dν)` of a
 symmetric spectral density `S`, nonnegative, positive almost everywhere and integrable, with `log S`
 integrable, have the entropy `(1/2) log 2πe + (1/2) ∫_{-1/2}^{1/2} log S` per sample: they are the
