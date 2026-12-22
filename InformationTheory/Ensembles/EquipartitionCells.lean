@@ -78,7 +78,7 @@ variable {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} {T : Ω → Ω}
 is at most the divergence `E log (p(Y) / g(Y))` plus `2`: the mean of the positive part of
 `log (g(Y) / p(Y))` is at most `E g(Y) / p(Y) ≤ 1`. -/
 theorem IsDensityOf.integral_abs_neg_log_sub_le {E : Type*} [MeasurableSpace E] {ν : Measure E}
-    {Y : Ω → E} {p g : E → ℝ} [IsProbabilityMeasure μ] (h : IsDensityOf p Y μ ν)
+    {Y : Ω → E} {p g : E → ℝ} (h : IsDensityOf p Y μ ν)
     (hY : Measurable Y) (hg : AEMeasurable g ν) (hg₀ : ∀ x, 0 ≤ g x)
     (hg₁ : ∫⁻ x, ENNReal.ofReal (g x) ∂ν ≤ 1) (hpos : ∀ᵐ ω ∂μ, 0 < g (Y ω))
     (hint : Integrable (fun x ↦ negMulLog (p x)) ν)
@@ -290,7 +290,7 @@ theorem neg_log_markovApprox (m k : ℕ) {ω : Ω}
 
 /-- If the averages of `φ` along the orbits converge to `g` in `L¹`, so do the sums of a fixed term
 `C` and of `k` values of `φ`, divided by `m + k`, for a fixed `m`. -/
-theorem tendsto_integral_abs_add_sum_div [IsFiniteMeasure μ] (hT : MeasurePreserving T μ μ)
+theorem tendsto_integral_abs_add_sum_div (hT : MeasurePreserving T μ μ)
     {C φ g : Ω → ℝ} (hC : Integrable C μ) (hφ : Integrable φ μ) (hg : Integrable g μ)
     (hlim : Tendsto (fun n ↦ ∫ ω, |orbitAverage T φ n ω - g ω| ∂μ) atTop (𝓝 0)) (m : ℕ) :
     Tendsto (fun k : ℕ ↦ ∫ ω, |(C ω + ∑ j ∈ Finset.range k, φ (T^[j] ω)) / (m + k : ℕ) - g ω| ∂μ)

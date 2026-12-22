@@ -357,7 +357,7 @@ theorem shiftSum_filterPartial (h : ℤ → ℝ) (M : ℕ) (k : ℤ) (ω : Ω) :
   ring
 
 /-- The output of a filter, as a function of the input sequence. -/
-theorem exists_output [IsProbabilityMeasure P] (hX : ∀ k, Measurable (X k))
+theorem exists_output (hX : ∀ k, Measurable (X k))
     (hstat : IsStationarySequence X P) (h₂ : Integrable (fun ω ↦ X 0 ω ^ 2) P) {h : ℤ → ℝ}
     (hZ : IsFilterOutput h X Z P) :
     ∃ ζ : (ℤ → ℝ) → ℝ, Measurable ζ ∧ MemLp ζ 2 (sampleLaw X P) ∧

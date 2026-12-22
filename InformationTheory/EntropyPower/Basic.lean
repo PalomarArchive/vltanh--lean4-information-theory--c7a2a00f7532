@@ -416,12 +416,11 @@ theorem entropyPower_add_entropyPower_le (hn : 0 < n) {p q : (Fin n → ℝ) →
   refine le_trans (le_of_eq ?_) h
   field_simp
 
-/-- The entropy power of the convolution of two densities on `ℝⁿ` with finite entropies and
-second moments is at most the sum of their average powers. -/
+/-- The entropy power of the convolution of two densities on `ℝⁿ` with finite second moments, one of
+them of finite entropy, is at most the sum of their average powers. -/
 theorem entropyPower_convDensity_le (hn : 0 < n) {p q : (Fin n → ℝ) → ℝ}
     (hp : IsProbDensity p) (hq : IsProbDensity q)
-    (hpint : Integrable fun x ↦ negMulLog (p x)) (hqint : Integrable fun x ↦ negMulLog (q x))
-    (hp₂ : Integrable fun x ↦ (∑ i, x i ^ 2) * p x)
+    (hqint : Integrable fun x ↦ negMulLog (q x)) (hp₂ : Integrable fun x ↦ (∑ i, x i ^ 2) * p x)
     (hq₂ : Integrable fun x ↦ (∑ i, x i ^ 2) * q x) :
     entropyPower (convDensity p q) ≤ averagePower p + averagePower q := by
   obtain ⟨h1, h2⟩ := secondMoment_convDensity hp hq hp₂ hq₂

@@ -312,7 +312,7 @@ private theorem integral_periodogram_mul {γ : ℤ → ℝ} (hγ : ∀ m, γ (-m
 
 /-- **The spectral measure** (Herglotz 1911): the covariances of a stationary sequence are the
 Fourier coefficients of a finite measure on the circle. -/
-theorem exists_spectralMeasure [IsProbabilityMeasure μ] (h : IsShiftAction σ μ) (hx : MemLp x 2 μ) :
+theorem exists_spectralMeasure (h : IsShiftAction σ μ) (hx : MemLp x 2 μ) :
     ∃ ν : Measure UnitAddCircle, IsFiniteMeasure ν ∧ IsSpectralMeasure σ x μ ν := by
   set γ := covariance σ x μ with hγ
   have hγ0 : γ 0 = ∫ ω, x ω ^ 2 ∂μ := by
@@ -520,7 +520,7 @@ theorem shiftSum_convCoeff (h : IsShiftAction σ μ) (q c : ℤ →₀ ℝ) (ω 
 
 /-- The output of a finite filter `q` applied to a variable of symbol `G` has the symbol
 `q · G`. -/
-theorem HasSymbol.shiftSum [IsFiniteMeasure ν] (h : IsShiftAction σ μ) (hx : MemLp x 2 μ)
+theorem HasSymbol.shiftSum (h : IsShiftAction σ μ) (hx : MemLp x 2 μ)
     {y : Ω → ℝ} {G : UnitAddCircle → ℂ} (hy : HasSymbol σ x μ ν y G) (q : ℤ →₀ ℝ) :
     HasSymbol σ x μ ν (InformationTheory.shiftSum σ y q) fun θ ↦ trigPoly q θ * G θ := by
   obtain ⟨hym, hGm, c, c1, c2⟩ := hy

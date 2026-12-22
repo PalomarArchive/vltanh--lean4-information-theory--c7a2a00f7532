@@ -244,7 +244,7 @@ near the capacity, and the random association of messages with blocks of cells o
 memoryless channel gives the codes. -/
 theorem eventually_exists_channelCode_of_lt (hκ : ∀ n, IsMemorylessKernel κ₁ (κ n))
     (hb : Measurable b) (hβ : ∃ x, b x ≤ β)
-    (hc : channelCapacity κ₁ (costConstraint b β) = ENNReal.ofReal c) (hc₀ : 0 ≤ c) (hW : 0 < W)
+    (hc : channelCapacity κ₁ (costConstraint b β) = ENNReal.ofReal c) (hW : 0 < W)
     {R : ℝ} (hR : R < 2 * W * c) {ε : ℝ} (hε : 0 < ε) :
     ∀ᶠ T in atTop, ∃ (M : ℕ) (code : ChannelCode (Fin ⌊2 * W * T⌋₊ → ℝ) (Fin ⌊2 * W * T⌋₊ → ℝ) M),
       exp (R * T) ≤ M ∧ (∀ m, MeasurableSet (code.decodingSet m)) ∧
@@ -295,20 +295,8 @@ theorem exists_pos_le_avgErrorProb_of_lt (hκ : ∀ n, IsMemorylessKernel κ₁ 
       ∑ m, ∑ i, b (code.codeword m i) ≤ M * (⌊2 * W * T⌋₊ * β) →
       ENNReal.ofReal δ ≤ code.avgErrorProb (κ ⌊2 * W * T⌋₊) := by
   have hmk : ∀ n, IsMarkovKernel (κ n) := fun n ↦ ⟨fun x ↦ by rw [hκ n x]; infer_instance⟩
-  by_cases hβ : ∃ x, b x ≤ β
-  · exact exists_pos_le_avgErrorProb_of_cost hb
-      (hasCapacityPerTime_of_isMemorylessKernel hκ hb hβ hc hc₀ hW) hR
-  · push Not at hβ
-    refine ⟨1, one_pos, ?_⟩
-    filter_upwards [(tendsto_floor_two_mul_mul_atTop hW).eventually_gt_atTop 0] with T hT M code hM
-      _ hcost
-    have hM0 : 0 < M := by exact_mod_cast (exp_pos _).trans_le hM
-    refine absurd hcost (not_le.2 ?_)
-    have : Nonempty (Fin M) := ⟨⟨0, hM0⟩⟩
-    have : Nonempty (Fin ⌊2 * W * T⌋₊) := ⟨⟨0, hT⟩⟩
-    calc (M : ℝ) * (⌊2 * W * T⌋₊ * β) = ∑ _m : Fin M, ∑ _i : Fin ⌊2 * W * T⌋₊, β := by simp
-      _ < _ := Finset.sum_lt_sum_of_nonempty Finset.univ_nonempty fun m _ ↦
-        Finset.sum_lt_sum_of_nonempty Finset.univ_nonempty fun i _ ↦ hβ _
+  exact exists_pos_le_avgErrorProb_of_cost hb
+    (hasCapacityPerTime_of_isMemorylessKernel hκ hb hc hc₀ hW) hR
 
 end Memoryless
 
@@ -318,19 +306,18 @@ variable {Ω : Type*} [MeasurableSpace Ω] {prob : Measure Ω} [IsProbabilityMea
 
 /-- **Coding for stationary Gaussian noise with a spectral density.** For a channel adding a
 stationary Gaussian noise whose samples have a spectral density `S` (nonnegative, positive almost
-everywhere, integrable, with `log S` integrable), of capacity `C` per unit of time under the average
-power `P`: for every rate `R < C` and `ε > 0`, for all large `T`, there is a code of the `⌊2WT⌋`
-samples of the time `T` with at least `exp (RT)` codewords, each of mean squared sample at most
-`P`, measurable decoding sets and maximal error probability at most `ε`. Proof: Gaussian inputs
-with the water-filling spectrum for a power `P' < P` are information stable, the information
-density being, in the coordinates of the eigenvectors of the covariance of the noise, a sum of `n`
-independent terms of bounded variance; its mean is within `n (P - P') / 2P'` of the capacity of the
-block for the power `P`. The codewords are drawn from these inputs by random association
+everywhere, integrable), of capacity `C` per unit of time under the average power `P`: for every
+rate `R < C` and `ε > 0`, for all large `T`, there is a code of the `⌊2WT⌋` samples of the time `T`
+with at least `exp (RT)` codewords, each of mean squared sample at most `P`, measurable decoding
+sets and maximal error probability at most `ε`. Proof: Gaussian inputs with the water-filling
+spectrum for a power `P' < P` are information stable, the information density being, in the
+coordinates of the eigenvectors of the covariance of the noise, a sum of `n` independent terms of
+bounded variance; its mean is within `n (P - P') / 2P'` of the capacity of the block for the power
+`P`. The codewords are drawn from these inputs by random association
 (`InformationTheory.eventually_exists_codewords_of_testSet`). -/
 theorem eventually_exists_channelCode_spectralGaussian {Z : ℤ → Ω → ℝ} {S : ℝ → ℝ}
     (hS₀ : ∀ ν, 0 ≤ S ν) (hSpos : ∀ᵐ ν ∂(volume.restrict (Set.Ioc (-1 / 2 : ℝ) (1 / 2))), 0 < S ν)
     (hS : IntervalIntegrable S volume (-1 / 2) (1 / 2))
-    (hlog : IntervalIntegrable (fun ν ↦ log (S ν)) volume (-1 / 2) (1 / 2))
     (hq : HasBlockDensities Z prob fun n ↦ gaussianDensity (spectralToeplitz S n)⁻¹)
     {P W C : ℝ} (hP : 0 < P) (hW : 0 < W)
     (hC : HasCapacityPerTime (fun n ↦ additiveNoiseKernel (prob.map (sampleBlock Z n)))

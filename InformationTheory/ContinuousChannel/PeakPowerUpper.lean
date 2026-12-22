@@ -26,6 +26,9 @@ large but fixed.
 
 * `InformationTheory.le_capacityPerTimeLiminf`, `InformationTheory.capacityPerTimeLimsup_le`
 * `InformationTheory.capacityPerTimeLimsup_peakConstraint_le`
+* `InformationTheory.eventually_diffEntropy_received_le`,
+  `InformationTheory.eventually_diffEntropy_received_le_uniform_cube_add`: the entropy of the
+  received signal under the limitation of the samples.
 * `InformationTheory.capacityPerTimeLimsup_peakConstraint_le_of_large`
 -/
 
@@ -306,12 +309,15 @@ private theorem diffEntropy_received_le (hN : 0 < N) {A B : ℝ} (hA : 0 ≤ A) 
   simp only [integral_const, probReal_univ, one_smul]
   linarith
 
-/-- The capacity of `n` samples under the peak power `S`, for large `S`. -/
-private theorem eventually_channelCapacity_peakConstraint_le (hW : 0 < W) (hN : 0 < N) {ε : ℝ}
-    (hε : 0 < ε) :
-    ∀ᶠ S in atTop, ∀ n, channelCapacity (additiveNoiseKernel (whiteNoise n N))
-      (peakConstraint W S n) ≤
-        ENNReal.ofReal (n * (1 / 2 * log ((2 / (π * exp 1) * S + N) / N * (1 + ε)))) := by
+/-- **The entropy of the received signal for a limitation of the samples.** For `ε > 0`, for all
+large `S`: when the squares of the samples of the signal are at most `S`, the entropy of `n` samples
+received through white Gaussian noise of power `N` is at most
+`(n/2) log ((4S + 2πeN) (1 + ε))`. -/
+theorem eventually_diffEntropy_received_le (hN : 0 < N) {ε : ℝ} (hε : 0 < ε) :
+    ∀ᶠ S in atTop, ∀ (n : ℕ) (μ : Measure (Fin n → ℝ)), IsProbabilityMeasure μ →
+      (∀ᵐ x ∂μ, ∀ k, x k ^ 2 ≤ S) →
+      diffEntropy (fun y : Fin n → ℝ ↦ ∫ x, whiteNoiseDensity N (y - x) ∂μ) ≤
+        n / 2 * log ((4 * S + 2 * π * exp 1 * N) * (1 + ε)) := by
   have hl : 0 < log (1 + ε) := log_pos (by linarith)
   obtain ⟨B, hB⟩ := ((tendsto_integral_excess N).eventually
     (gt_mem_nhds (by positivity : 0 < N * (log (1 + ε) / 2)))).exists
@@ -323,19 +329,11 @@ private theorem eventually_channelCapacity_peakConstraint_le (hW : 0 < W) (hN : 
     exact ((h1.const_add 1).log (by norm_num)).const_mul 2
   rw [add_zero, log_one, mul_zero] at hlim
   filter_upwards [hlim.eventually (gt_mem_nhds (by positivity : 0 < log (1 + ε) / 2)),
-    eventually_gt_atTop 0] with S hS hS0 n
-  have hq := isProbDensity_whiteNoiseDensity (n := n) hN
+    eventually_gt_atTop 0] with S hS hS0 n μ _ hμ
   have hs : 0 < √S := sqrt_pos.2 hS0
-  rw [whiteNoise_eq_withDensity_whiteNoiseDensity (n := n) hN,
-    channelCapacity_additiveNoiseKernel_eq_iSup_of_subset hq
-      (diffEntropy_whiteNoiseDensity hN).1 (secondMoment_whiteNoiseDensity hN).1
-      (peakConstraint_subset_powerConstraint hW)]
-  refine iSup₂_le fun μ hμ ↦ ENNReal.ofReal_le_ofReal ?_
-  have := hμ.1
   have h1 := diffEntropy_received_le (B := B) hN hs.le (Nat.cast_nonneg B)
-    ((sq_le_of_mem_peakConstraint hW hμ).mono fun x hx k ↦ abs_le_sqrt (hx k))
-  change diffEntropy (mixtureDensity (whiteNoiseDensity N) id μ) - _ ≤ _
-  rw [(diffEntropy_whiteNoiseDensity hN).2]
+    (hμ.mono fun x hx k ↦ abs_le_sqrt (hx k))
+  change diffEntropy (mixtureDensity (whiteNoiseDensity N) id μ) ≤ _
   have hDn : 0 ≤ D := by positivity
   have e1 : 2 * (√S + B) + 2 * √(2 * π * N) = 2 * √S * (1 + D / √S) := by
     rw [hD]; field_simp; ring
@@ -343,23 +341,114 @@ private theorem eventually_channelCapacity_peakConstraint_le (hW : 0 < W) (hN : 
     rw [show 4 * S = (2 * √S) ^ 2 by rw [mul_pow, sq_sqrt hS0.le]; norm_num, log_pow]
     push_cast; ring
   rw [e1, log_mul (by positivity) (by positivity), e2, ← hδ] at h1
-  have e3 : (2 / (π * exp 1) * S + N) / N * (1 + ε) =
-      (4 * S + 2 * π * exp 1 * N) * (1 + ε) / (2 * π * N * exp 1) := by
-    have := exp_pos 1
-    field_simp; ring
-  have e4 : log ((2 / (π * exp 1) * S + N) / N * (1 + ε)) =
-      log (4 * S + 2 * π * exp 1 * N) + log (1 + ε) - log (2 * π * N) - 1 := by
-    rw [e3, log_div (by positivity) (by positivity), log_mul (by positivity) (by positivity),
-      log_mul (by positivity) (exp_pos 1).ne', log_exp]
-    ring
   have h2 : log (4 * S) ≤ log (4 * S + 2 * π * exp 1 * N) :=
     log_le_log (by positivity) (le_add_of_nonneg_right (by positivity))
   have h3 : (2 * N)⁻¹ * δ ≤ log (1 + ε) / 4 := by
     rw [inv_mul_le_iff₀ (by positivity)]; linarith
-  rw [e4]
+  rw [log_mul (by positivity) (by positivity)]
   have h4 : 1 / 2 * log (4 * S) + log (1 + D / √S) + (2 * N)⁻¹ * δ ≤
       1 / 2 * (log (4 * S + 2 * π * exp 1 * N) + log (1 + ε)) := by linarith
   have h5 := mul_le_mul_of_nonneg_left h4 (Nat.cast_nonneg n : (0 : ℝ) ≤ n)
+  linarith
+
+/-- **The uniform samples nearly maximize the entropy of the received signal.** For `ε > 0`, for all
+large `S`: among the signals whose samples have squares at most `S`, the independent samples uniform
+on `[-√S, √S]`, which have the largest entropy, give a received signal whose entropy per sample is
+within `ε` of the largest one. Proof: the entropy of the received signal is at least the entropy
+`(n/2) log 4S` of the signal, and at most `(n/2) log ((4S + 2πeN) (1 + ε))`. -/
+theorem eventually_diffEntropy_received_le_uniform_cube_add (hN : 0 < N) {ε : ℝ} (hε : 0 < ε) :
+    ∀ᶠ S in atTop, ∀ (n : ℕ) (μ : Measure (Fin n → ℝ)), IsProbabilityMeasure μ →
+      (∀ᵐ x ∂μ, ∀ k, x k ^ 2 ≤ S) →
+      diffEntropy (fun y : Fin n → ℝ ↦ ∫ x, whiteNoiseDensity N (y - x) ∂μ) ≤
+        diffEntropy (fun y : Fin n → ℝ ↦ ∫ x, whiteNoiseDensity N (y - x)
+          ∂(volume.withDensity fun x ↦ ENNReal.ofReal
+            ((Set.univ.pi fun _ : Fin n ↦ Set.Icc (-√S) √S).indicator
+              (fun _ ↦ (1 / (2 * √S)) ^ n) x))) + n * ε := by
+  have hε' : 0 < exp ε - 1 := by linarith [add_one_lt_exp hε.ne']
+  have hlim : Tendsto (fun S : ℝ ↦ log (1 + 2 * π * exp 1 * N / (4 * S))) atTop
+      (𝓝 (log (1 + 0))) :=
+    ((tendsto_const_nhds.div_atTop
+      (tendsto_id.const_mul_atTop four_pos)).const_add 1).log (by norm_num)
+  rw [add_zero, log_one] at hlim
+  filter_upwards [eventually_diffEntropy_received_le hN hε', hlim.eventually_lt_const hε,
+    eventually_gt_atTop 0] with S hS hS1 hS0 n μ hμp hμ
+  have hs : 0 < √S := sqrt_pos.2 hS0
+  set Q := Set.univ.pi fun _ : Fin n ↦ Set.Icc (-√S) √S with hQ
+  set p : (Fin n → ℝ) → ℝ := Q.indicator fun _ ↦ (1 / (2 * √S)) ^ n with hp
+  -- the uniform density on the cube
+  have hQm : MeasurableSet Q := .univ_pi fun _ ↦ measurableSet_Icc
+  have hQv : volume Q = ENNReal.ofReal ((2 * √S) ^ n) := by
+    rw [hQ, volume_pi_pi]
+    simp only [volume_Icc, Finset.prod_const, Finset.card_univ, Fintype.card_fin]
+    rw [← ENNReal.ofReal_pow (by linarith)]
+    congr 2; ring
+  have hQt : volume Q ≠ ⊤ := by rw [hQv]; exact ENNReal.ofReal_ne_top
+  have hpm : Measurable p := measurable_const.indicator hQm
+  have hpd : IsProbDensity p := by
+    refine ⟨Set.indicator_nonneg fun _ _ ↦ by positivity,
+      (integrableOn_const hQt).integrable_indicator hQm, ?_⟩
+    rw [hp, integral_indicator_const _ hQm, measureReal_def, hQv,
+      ENNReal.toReal_ofReal (by positivity), smul_eq_mul, ← mul_pow,
+      mul_one_div_cancel (by positivity), one_pow]
+  have hpint : Integrable fun x ↦ negMulLog (p x) := by
+    have : (fun x ↦ negMulLog (p x)) = Q.indicator fun _ ↦ negMulLog ((1 / (2 * √S)) ^ n) := by
+      funext x
+      by_cases hx : x ∈ Q <;> simp [hp, hx]
+    rw [this]
+    exact (integrableOn_const hQt).integrable_indicator hQm
+  have hp₂ : Integrable fun x : Fin n → ℝ ↦ (∑ i, x i ^ 2) * p x := by
+    refine (hpd.2.1.const_mul (n * S)).mono'
+      ((Measurable.aestronglyMeasurable (by fun_prop)).mul hpd.2.1.1) (ae_of_all _ fun x ↦ ?_)
+    by_cases hx : x ∈ Q
+    · rw [norm_mul, norm_of_nonneg (hpd.1 x), norm_of_nonneg (by positivity)]
+      refine mul_le_mul_of_nonneg_right ?_ (hpd.1 x)
+      have h : ∀ i, x i ^ 2 ≤ S := fun i ↦ by
+        rw [← sq_sqrt hS0.le]
+        exact sq_le_sq' (hx i trivial).1 (hx i trivial).2
+      simpa using Finset.sum_le_sum fun i (_ : i ∈ Finset.univ) ↦ h i
+    · simp [hp, hx]
+  -- the received signal has at least the entropy of the signal
+  have hsw : (fun y ↦ ∫ x, whiteNoiseDensity N (y - x) ∂(volume.withDensity fun x ↦
+      ENNReal.ofReal (p x))) = fun y ↦ ∫ z, p (y - z) ∂(whiteNoise n N) := by
+    funext y
+    rw [integral_withDensity_ofReal hpm.aemeasurable hpd.1,
+      whiteNoise_eq_withDensity_whiteNoiseDensity hN, integral_withDensity_ofReal
+        (measurable_whiteNoiseDensity N).aemeasurable (isProbDensity_whiteNoiseDensity hN).1,
+      ← integral_sub_left_eq_self (fun x ↦ p x * whiteNoiseDensity N (y - x)) volume y]
+    refine integral_congr_ae (ae_of_all _ fun z ↦ ?_)
+    simp only [sub_sub_cancel]
+    ring
+  have hlow := diffEntropy_le_diffEntropy_integral_sub (whiteNoise n N) hpd hpint
+    (integrable_negMulLog_integral_sub (whiteNoise n N)
+      (integrable_and_integral_sum_sq_whiteNoise hN.le).1 hpm hpd hpint hp₂)
+  rw [diffEntropy_uniform_cube hS0, ← hsw] at hlow
+  refine (hS n μ hμp hμ).trans ((le_of_eq ?_).trans (add_le_add hlow
+    (mul_le_mul_of_nonneg_left (show 1 / 2 * (log (1 + 2 * π * exp 1 * N / (4 * S)) + ε) ≤ ε by
+      linarith) (Nat.cast_nonneg n))))
+  rw [add_sub_cancel, log_mul (by positivity) (exp_pos _).ne', log_exp,
+    show 4 * S + 2 * π * exp 1 * N = 4 * S * (1 + 2 * π * exp 1 * N / (4 * S)) by field_simp,
+    log_mul (by positivity) (by positivity)]
+  ring
+
+/-- The capacity of `n` samples under the peak power `S`, for large `S`. -/
+private theorem eventually_channelCapacity_peakConstraint_le (hW : 0 < W) (hN : 0 < N) {ε : ℝ}
+    (hε : 0 < ε) :
+    ∀ᶠ S in atTop, ∀ n, channelCapacity (additiveNoiseKernel (whiteNoise n N))
+      (peakConstraint W S n) ≤
+        ENNReal.ofReal (n * (1 / 2 * log ((2 / (π * exp 1) * S + N) / N * (1 + ε)))) := by
+  filter_upwards [eventually_diffEntropy_received_le hN hε, eventually_gt_atTop 0] with S hS hS0 n
+  rw [whiteNoise_eq_withDensity_whiteNoiseDensity (n := n) hN,
+    channelCapacity_additiveNoiseKernel_eq_iSup_of_subset (isProbDensity_whiteNoiseDensity hN)
+      (diffEntropy_whiteNoiseDensity hN).1 (secondMoment_whiteNoiseDensity hN).1
+      (peakConstraint_subset_powerConstraint hW)]
+  refine iSup₂_le fun μ hμ ↦ ENNReal.ofReal_le_ofReal ?_
+  have h1 := hS n μ hμ.1 (sq_le_of_mem_peakConstraint hW hμ)
+  rw [(diffEntropy_whiteNoiseDensity hN).2]
+  have e1 : (2 / (π * exp 1) * S + N) / N * (1 + ε) =
+      (4 * S + 2 * π * exp 1 * N) * (1 + ε) / (2 * π * N * exp 1) := by
+    have := exp_pos 1
+    field_simp; ring
+  rw [e1, log_div (by positivity) (by positivity), log_mul (by positivity) (exp_pos 1).ne', log_exp]
   linarith
 
 /-- In white Gaussian noise of power `N`, the capacity per unit of time under the peak power `S` is

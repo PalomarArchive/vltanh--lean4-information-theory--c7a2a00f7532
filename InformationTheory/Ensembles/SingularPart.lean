@@ -102,13 +102,13 @@ end StdGauss
 
 section Words
 
-variable [IsProbabilityMeasure μ] {K : Type*} [Fintype K] [DecidableEq K] [MeasurableSpace K]
+variable [IsProbabilityMeasure μ] {K : Type*} [Fintype K] [MeasurableSpace K]
   [MeasurableSingletonClass K] {ξ : Ω → K} {T : Ω → Ω} {N : ℕ}
 
-omit [Fintype K] [DecidableEq K] [MeasurableSpace K] [MeasurableSingletonClass K] in
+omit [Fintype K] [MeasurableSpace K] [MeasurableSingletonClass K] in
 /-- For a random variable `Y` with finitely many values, of probabilities `P`: the probabilities sum
 to `1`, `P(Y) > 0` almost surely, and `E log P(Y) = ∑ P log P`. -/
-private theorem finite_law_facts {A : Type*} [Fintype A] [DecidableEq A] [MeasurableSpace A]
+private theorem finite_law_facts {A : Type*} [Fintype A] [MeasurableSpace A]
     [MeasurableSingletonClass A] {Y : Ω → A} (hY : Measurable Y) :
     (∑ α, μ.real (Y ⁻¹' {α}) = 1) ∧ (∀ᵐ ω ∂μ, 0 < μ.real (Y ⁻¹' {Y ω})) ∧
       Integrable (fun ω ↦ log (μ.real (Y ⁻¹' {Y ω}))) μ ∧
@@ -158,14 +158,14 @@ private noncomputable def wordMixture (G : (Fin N → ℝ) → (Fin N → K) →
     (P : (Fin (k * N) → K) → ℝ) (v : Fin (k * N) → ℝ) : ℝ :=
   ∑ α, P α * exp (wordExponent G k v α)
 
-omit [Fintype K] [DecidableEq K] [MeasurableSpace K] [MeasurableSingletonClass K] in
+omit [Fintype K] [MeasurableSpace K] [MeasurableSingletonClass K] in
 private theorem abs_wordExponent_le {G : (Fin N → ℝ) → (Fin N → K) → ℝ} {C : ℝ}
     (hC : ∀ v a, |G v a| ≤ C) (k : ℕ) (v : Fin (k * N) → ℝ) (α : Fin (k * N) → K) :
     |wordExponent G k v α| ≤ k * C := by
   refine (Finset.abs_sum_le_sum_abs _ _).trans ((Finset.sum_le_sum fun a _ ↦ hC _ _).trans_eq ?_)
   simp
 
-omit [DecidableEq K] [MeasurableSpace K] [MeasurableSingletonClass K] in
+omit [MeasurableSpace K] [MeasurableSingletonClass K] in
 private theorem measurable_wordMixture {G : (Fin N → ℝ) → (Fin N → K) → ℝ}
     (hG : ∀ a, Measurable fun v ↦ G v a) (k : ℕ) (P : (Fin (k * N) → K) → ℝ) :
     Measurable (wordMixture G k P) :=
@@ -173,7 +173,7 @@ private theorem measurable_wordMixture {G : (Fin N → ℝ) → (Fin N → K) �
     (Finset.measurable_fun_sum _ fun a _ ↦ (hG _).comp
       (Measurable.of_eval fun b ↦ measurable_pi_apply (finProdFinEquiv (a, b)))))
 
-omit [DecidableEq K] [MeasurableSpace K] [MeasurableSingletonClass K] in
+omit [MeasurableSpace K] [MeasurableSingletonClass K] in
 private theorem wordMixture_mem {G : (Fin N → ℝ) → (Fin N → K) → ℝ} {C : ℝ}
     (hC : ∀ v a, |G v a| ≤ C) {k : ℕ} {P : (Fin (k * N) → K) → ℝ} (hP0 : ∀ α, 0 ≤ P α)
     (hP1 : ∑ α, P α = 1) (v : Fin (k * N) → ℝ) :
@@ -200,7 +200,7 @@ private theorem lintegral_comp_equiv {ι κ : Type*} [Fintype ι] [Fintype κ] (
   rw [Equiv.symm_apply_apply] at this
   exact this.symm
 
-omit [Fintype K] [DecidableEq K] [MeasurableSpace K] [MeasurableSingletonClass K] in
+omit [Fintype K] [MeasurableSpace K] [MeasurableSingletonClass K] in
 private theorem lintegral_blocks_le_one {k : ℕ} {f : Fin k → (Fin N → ℝ) → ℝ}
     (hf : ∀ a, Measurable (f a)) (hf1 : ∀ a, ∫⁻ v, ENNReal.ofReal (gaussBlock (f a) v) ≤ 1) :
     (Measurable fun v : Fin (k * N) → ℝ ↦ ENNReal.ofReal
@@ -221,7 +221,7 @@ private theorem lintegral_blocks_le_one {k : ℕ} {f : Fin k → (Fin N → ℝ)
   have h4 := h2.trans_le h1
   exact ⟨h3, h4⟩
 
-omit [DecidableEq K] [MeasurableSpace K] [MeasurableSingletonClass K] in
+omit [MeasurableSpace K] [MeasurableSingletonClass K] in
 private theorem lintegral_wordMixture_le {G : (Fin N → ℝ) → (Fin N → K) → ℝ}
     (hG : ∀ a, Measurable fun v ↦ G v a) {C : ℝ} (hC : ∀ v a, |G v a| ≤ C)
     (hG1 : ∀ a, ∫⁻ v, ENNReal.ofReal (gaussBlock (fun v ↦ G v a) v) ≤ 1) {k : ℕ}

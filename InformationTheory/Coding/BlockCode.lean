@@ -42,6 +42,7 @@ Csiszár 1969).
 * `ConstrainedChannel.BlockCode ch p`
 * `BlockCode.meanDuration c`, `BlockCode.rate c`
 * `BlockCode.ofPrefixFree`: the code of codewords none of which is a prefix of another.
+* `BlockCode.ofSupport`: the same code for a law whose blocks can all occur under the first.
 * `BlockCode.signalEntropy c src π k`: the entropy of the signal of `k` successive blocks.
 
 ## Main results
@@ -163,6 +164,17 @@ def ofPrefixFree (p : (Fin N → α) → ℝ) (enc : (Fin N → α) → List A) 
         subst h1
         rw [ih (fun b hb ↦ hL b (by simp [hb])) (fun b hb ↦ hL' b (by simp [hb]))
           (List.append_cancel_left h)]
+
+omit [Fintype α] in
+/-- A code of the blocks of positive probability under `p` is a code for every law `r` that gives a
+positive probability to these blocks only. -/
+def ofSupport {r : (Fin N → α) → ℝ} (c : ch.BlockCode p) (h : ∀ b, 0 < r b → 0 < p b) :
+    ch.BlockCode r where
+  enc := c.enc
+  start := c.start
+  isAllowedFrom_flatMap L hL := c.isAllowedFrom_flatMap L fun b hb ↦ h b (hL b hb)
+  injOn_flatMap _ hL _ hL' :=
+    c.injOn_flatMap (fun b hb ↦ h b (hL b hb)) fun b hb ↦ h b (hL' b hb)
 
 /-- The mean duration of the codewords is positive when no codeword of a block of positive
 probability is empty. -/

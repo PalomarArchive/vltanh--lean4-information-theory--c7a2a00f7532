@@ -116,10 +116,9 @@ theorem eventually_div_meanDuration_le [Fintype A] [Fintype α] (ch : Constraine
 `π` and entropy `H > 0`, a channel of capacity `C`, and a non-singular finite-state transmitter
 whose output may always be sent from the state `q₀`, the average rate `N / d_N` is eventually at
 most `C / H + ε`, for every `ε > 0`. -/
-theorem eventually_div_meanOutputDuration_le [Fintype Q] [Fintype A] [DecidableEq Q] [Fintype α]
-    [Fintype S] [DecidableEq S] [Fintype Qt] (ch : ConstrainedChannel Q A) {C : ℝ}
-    (hC : ch.HasCapacity C) (src : UnifilarSource S α) {π : S → ℝ}
-    (hπ : MarkovChain.IsStationary src.stateMatrix π) (hH : 0 < src.entropy π)
+theorem eventually_div_meanOutputDuration_le [Fintype A] [Fintype α] [Fintype S] [DecidableEq S]
+    (ch : ConstrainedChannel Q A) {C : ℝ} (hC : ch.HasCapacity C) (src : UnifilarSource S α)
+    {π : S → ℝ} (hπ : MarkovChain.IsStationary src.stateMatrix π) (hH : 0 < src.entropy π)
     (T : Transducer α A Qt) (hT : T.IsNonsingular) (σ₀ : Qt) (q₀ : Q)
     (hallowed : ∀ w : List α, ch.IsAllowedFrom q₀ (T.outputFrom σ₀ w)) {ε : ℝ} (hε : 0 < ε) :
     ∀ᶠ N : ℕ in atTop, (N : ℝ) / ch.meanOutputDuration src π T σ₀ N ≤ C / src.entropy π + ε := by

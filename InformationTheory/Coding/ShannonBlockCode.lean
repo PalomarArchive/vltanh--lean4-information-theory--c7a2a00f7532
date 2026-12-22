@@ -24,6 +24,8 @@ channel).
   the duration of its codewords.
 * `ConstrainedChannel.BlockCode.exists_rate_ge_of_shannonCode`: the rates reached, for all families
   of laws of the blocks whose entropy per letter has a positive limit.
+* `ConstrainedChannel.BlockCode.exists_forall_meanDuration_le`: one Shannon code that serves many
+  laws of the blocks.
 -/
 
 @[expose] public section
@@ -176,6 +178,70 @@ theorem exists_shannonBlockCode {p : (Fin N → α) → ℝ} (hp : (∀ b, 0 ≤
 
 variable [Fintype Q] [Fintype A] [DecidableEq Q]
 
+/-- Signals for the groups of `k` binary digits: for a large `k`, the groups are translated one to
+one into signals of one duration, at most `(log 2 / C + lam) k`, that lead from a state back to
+it. -/
+private theorem exists_groupCode {C : ℝ} (hC : ch.HasCapacity C) (hCpos : 0 < C) {lam : ℝ}
+    (hlam : 0 < lam) : ∃ (q : Q) (k : ℕ) (T : ℝ) (φ : (Fin k → Bool) → List A), 1 ≤ k ∧ 0 < T ∧
+      T ≤ (Real.log 2 / C + lam) * k ∧ Function.Injective φ ∧
+        (∀ g, ch.runFrom q (φ g) = some q) ∧ ∀ g, ch.duration (φ g) = T := by
+  obtain ⟨q, hq⟩ := exists_state_eventually_signals hC hCpos
+  obtain ⟨κ, hκ, hsig⟩ := hq (Real.log 2) (Real.log_pos one_lt_two).le lam hlam
+  obtain ⟨k, ⟨T, F, hTle, hFcard, hF⟩, hk⟩ := (hsig.and (eventually_ge_atTop 1)).exists
+  have hk' : (0 : ℝ) < k := by positivity
+  have hcard : Fintype.card (Fin k → Bool) ≤ #F := by
+    have h1 : (Fintype.card (Fin k → Bool) : ℝ) ≤ Real.exp ((Real.log 2 + κ) * k) := by
+      rw [Fintype.card_fun, Fintype.card_fin, Fintype.card_bool, Nat.cast_pow, add_mul,
+        Real.exp_add, mul_comm (Real.log 2), Real.exp_natCast_mul, Nat.cast_ofNat,
+        Real.exp_log two_pos]
+      exact le_mul_of_one_le_right (by positivity) (Real.one_le_exp (by positivity))
+    exact_mod_cast h1.trans hFcard.le
+  obtain ⟨φ⟩ : Nonempty ((Fin k → Bool) ↪ F) :=
+    Function.Embedding.nonempty_of_card_le (by simpa using hcard)
+  have hT : 0 < T := by
+    refine duration_pos_of_one_lt_card (fun w hw ↦ (hF w hw).2) ?_
+    have h2 : (1 : ℝ) < #F :=
+      (Real.one_le_exp (mul_nonneg (add_nonneg (Real.log_pos one_lt_two).le hκ.le) hk'.le)).trans_lt
+        hFcard
+    exact_mod_cast h2
+  exact ⟨q, k, T, fun g ↦ φ g, hk, hT, hTle, Subtype.val_injective.comp φ.injective,
+    fun g ↦ (hF _ (φ g).2).1, fun g ↦ (hF _ (φ g).2).2⟩
+
+omit [Fintype Q] [Fintype A] [DecidableEq Q] in
+/-- The mean duration, under a law `r`, of the codewords of the translated Shannon code of `p`: the
+bound of each codeword, averaged. -/
+private theorem sum_mul_duration_le {p r : (Fin N → α) → ℝ}
+    (hp : (∀ b, 0 ≤ p b) ∧ ∑ b, p b = 1) (hr : (∀ b, 0 ≤ r b) ∧ ∑ b, r b = 1)
+    (hrp : ∀ b, 0 < r b → 0 < p b) {k : ℕ} (hk : 1 ≤ k) {T E : ℝ} (hTle : T ≤ E * k)
+    {n : ℕ} (e : Fin n ≃ {b // 0 < p b}) {enc : (Fin N → α) → List A}
+    (hc : ∀ s, ch.duration (enc (e s)) ≤ ((1 + Real.logb 2 (1 / p (e s))) / k + 1) * T) :
+    ∑ b, r b * ch.duration (enc b) ≤
+      (1 + k) * E + -∑ b, r b * Real.log (p b) * (E / Real.log 2) := by
+  have hl2 : 0 < Real.log 2 := Real.log_pos one_lt_two
+  have hk' : (0 : ℝ) < k := by positivity
+  have h1 : ∀ b, r b * ch.duration (enc b) ≤
+      r b * ((1 + k) * E) + -(r b * Real.log (p b) * (E / Real.log 2)) := by
+    intro b
+    rcases (hr.1 b).eq_or_lt with h0 | h0
+    · simp [← h0]
+    have hpb := hrp b h0
+    obtain ⟨s, hs⟩ : ∃ s, (e s : Fin N → α) = b :=
+      ⟨e.symm ⟨b, hpb⟩, by rw [Equiv.apply_symm_apply]⟩
+    have h2 : ch.duration (enc b) ≤
+        ((1 + -Real.log (p b) / Real.log 2) / k + 1) * (E * k) := by
+      have h3 := hc s
+      rw [hs, Real.logb, one_div, Real.log_inv] at h3
+      refine h3.trans (mul_le_mul_of_nonneg_left hTle ?_)
+      have h4 : 0 ≤ -Real.log (p b) :=
+        neg_nonneg.2 (Real.log_nonpos hpb.le
+          (hp.2 ▸ single_le_sum (fun b _ ↦ hp.1 b) (mem_univ b)))
+      positivity
+    refine (mul_le_mul_of_nonneg_left h2 h0.le).trans_eq ?_
+    field_simp
+    ring
+  refine (sum_le_sum fun b _ ↦ h1 b).trans_eq ?_
+  rw [sum_add_distrib, ← sum_mul, hr.2, one_mul, sum_neg_distrib]
+
 /-- **The coding theorem for a noiseless channel, by the Shannon code.** Let `p N` be the law of the
 blocks of `N` letters, with an entropy per letter that tends to `H > 0`, and let the channel have
 the capacity `C > 0`. The Shannon codes of long blocks, translated into signals of the channel,
@@ -210,23 +276,7 @@ theorem exists_rate_ge_of_shannonCode {p : (N : ℕ) → (Fin N → α) → ℝ}
     exact ((hcont.eventually_const_lt h0).filter_mono nhdsWithin_le_nhds |>.and
       (self_mem_nhdsWithin : Set.Ioi (0 : ℝ) ∈ 𝓝[>] 0)).exists
   -- the signals for the groups of `k` binary digits
-  obtain ⟨q, hq⟩ := exists_state_eventually_signals hC hCpos
-  obtain ⟨κ, hκ, hsig⟩ := hq (Real.log 2) hl2.le lam hlam
-  obtain ⟨k, ⟨T, F, hTle, hFcard, hF⟩, hk⟩ := (hsig.and (eventually_ge_atTop 1)).exists
-  have hk' : (0 : ℝ) < k := by positivity
-  have hcard : Fintype.card (Fin k → Bool) ≤ #F := by
-    have h1 : (Fintype.card (Fin k → Bool) : ℝ) ≤ Real.exp ((Real.log 2 + κ) * k) := by
-      rw [Fintype.card_fun, Fintype.card_fin, Fintype.card_bool, Nat.cast_pow, add_mul,
-        Real.exp_add, mul_comm (Real.log 2), Real.exp_natCast_mul, Nat.cast_ofNat,
-        Real.exp_log two_pos]
-      exact le_mul_of_one_le_right (by positivity) (Real.one_le_exp (by positivity))
-    exact_mod_cast h1.trans hFcard.le
-  obtain ⟨φ⟩ : Nonempty ((Fin k → Bool) ↪ F) :=
-    Function.Embedding.nonempty_of_card_le (by simpa using hcard)
-  have hT : 0 < T := by
-    refine duration_pos_of_one_lt_card (fun w hw ↦ (hF w hw).2) ?_
-    have h2 : (1 : ℝ) < #F := (Real.one_le_exp (by positivity)).trans_lt hFcard
-    exact_mod_cast h2
+  obtain ⟨q, k, T, φ, hk, hT, hTle, hφ, hφq, hφT⟩ := exists_groupCode hC hCpos hlam
   set E := Real.log 2 / C + lam
   have hE : 0 < E := by positivity
   -- the bound of the mean duration per letter, and its limit
@@ -242,43 +292,76 @@ theorem exists_rate_ge_of_shannonCode {p : (N : ℕ) → (Fin N → α) → ℝ}
   have hN' : (0 : ℝ) < N := by positivity
   have hp := hprob N
   obtain ⟨e, he⟩ := exists_antitone_equiv fun b : {b // 0 < p N b} ↦ p N b
-  obtain ⟨c, hcne, hc⟩ := exists_shannonBlockCode (ch := ch) hp e he hk hT
-    (φ := fun g ↦ φ g) (Subtype.val_injective.comp φ.injective) (fun g ↦ (hF _ (φ g).2).1)
-    fun g ↦ (hF _ (φ g).2).2
-  refine ⟨N, _, e, he, k, fun g ↦ φ g, Subtype.val_injective.comp φ.injective, c,
-    fun s ↦ (hc s).1, hN.le.trans ?_⟩
+  obtain ⟨c, hcne, hc⟩ := exists_shannonBlockCode (ch := ch) hp e he hk hT hφ hφq hφT
+  refine ⟨N, _, e, he, k, φ, hφ, c, fun s ↦ (hc s).1, hN.le.trans ?_⟩
   have hd := c.meanDuration_pos hp hcne
   have hG0 : 0 ≤ lawBlockEntropy p N := div_nonneg (entropy_nonneg hp) hN'.le
   have hdur : c.meanDuration ≤
       (((1 + k : ℝ) / N) + lawBlockEntropy p N / Real.log 2) * E * N := by
-    have h1 : ∀ b, p N b * ch.duration (c.enc b) ≤
-        p N b * ((1 + k) * E) + Real.negMulLog (p N b) * (E / Real.log 2) := by
-      intro b
-      rcases (hp.1 b).eq_or_lt with h0 | h0
-      · simp [← h0]
-      obtain ⟨s, hs⟩ : ∃ s, (e s : Fin N → α) = b :=
-        ⟨e.symm ⟨b, h0⟩, by rw [Equiv.apply_symm_apply]⟩
-      have h2 : ch.duration (c.enc b) ≤
-          ((1 + -Real.log (p N b) / Real.log 2) / k + 1) * (E * k) := by
-        have h3 := (hc s).2
-        rw [hs, Real.logb, one_div, Real.log_inv] at h3
-        refine h3.trans (mul_le_mul_of_nonneg_left hTle ?_)
-        have h4 : 0 ≤ -Real.log (p N b) :=
-          neg_nonneg.2 (Real.log_nonpos h0.le
-            (hp.2 ▸ single_le_sum (fun b _ ↦ hp.1 b) (mem_univ b)))
-        positivity
-      refine (mul_le_mul_of_nonneg_left h2 h0.le).trans_eq ?_
-      rw [Real.negMulLog]
-      field_simp
-      ring
-    refine (sum_le_sum fun b _ ↦ h1 b).trans_eq ?_
-    rw [sum_add_distrib, ← sum_mul, ← sum_mul, hp.2]
-    have h2 : ∑ b, Real.negMulLog (p N b) = N * lawBlockEntropy p N := by
-      rw [lawBlockEntropy, entropy, mul_div_cancel₀ _ hN'.ne']
-    rw [h2]
+    refine (sum_mul_duration_le hp hp (fun _ h ↦ h) hk hTle e fun s ↦ (hc s).2).trans_eq ?_
+    have h2 : -∑ b, p N b * Real.log (p N b) = N * lawBlockEntropy p N := by
+      rw [lawBlockEntropy, entropy, mul_div_cancel₀ _ hN'.ne', ← sum_neg_distrib]
+      exact sum_congr rfl fun b _ ↦ by rw [Real.negMulLog]; ring
+    rw [← sum_mul, ← neg_mul, h2]
     field_simp
   rw [rate, div_le_div_iff₀ (by positivity) hd]
   linarith
+
+/-- **One code for all the laws with the same mean logarithm.** Let `p N` be the law of the blocks
+of `N` letters, with an entropy per letter that tends to `H`, and let the channel have a capacity
+`C > H`. Then for some `N ≥ 1` the Shannon code of `p N`, translated into signals of the channel,
+sends the blocks of `N` letters in a mean time of at most `N`, one unit of time per letter, under
+every law `r` of these blocks that charges only blocks of positive probability under `p N` and has
+`-∑ r(b) log p(b) ≤ -∑ p(b) log p(b)`: the duration of the codeword of `b` is bounded in terms of
+`log p(b)⁻¹`. -/
+theorem exists_forall_meanDuration_le {p : (N : ℕ) → (Fin N → α) → ℝ}
+    (hprob : ∀ N, (∀ b, 0 ≤ p N b) ∧ ∑ b, p N b = 1) {H : ℝ}
+    (hlimH : Tendsto (lawBlockEntropy p) atTop (𝓝 H)) {C : ℝ} (hC : ch.HasCapacity C)
+    (hHC : H < C) :
+    ∃ (N : ℕ) (enc : (Fin N → α) → List A) (q : Q), 1 ≤ N ∧
+      ∀ r : (Fin N → α) → ℝ, (∀ b, 0 ≤ r b) ∧ ∑ b, r b = 1 → (∀ b, 0 < r b → 0 < p N b) →
+        -∑ b, r b * Real.log (p N b) ≤ entropy (p N) →
+          ∃ c : ch.BlockCode r, c.enc = enc ∧ c.start = q ∧ c.meanDuration ≤ N := by
+  classical
+  have hl2 : 0 < Real.log 2 := Real.log_pos one_lt_two
+  have hH : 0 ≤ H := ge_of_tendsto' hlimH fun N ↦ div_nonneg (entropy_nonneg (hprob N))
+    (Nat.cast_nonneg N)
+  have hCpos : 0 < C := hH.trans_lt hHC
+  -- the choice of the margin `lam`
+  obtain ⟨lam, hrate, hlam⟩ : ∃ lam : ℝ,
+      H / Real.log 2 * (Real.log 2 / C + lam) < 1 ∧ 0 < lam := by
+    have hcont : ContinuousAt (fun lam : ℝ ↦ H / Real.log 2 * (Real.log 2 / C + lam)) 0 := by
+      fun_prop
+    have h0 : H / Real.log 2 * (Real.log 2 / C + 0) < 1 := by
+      rw [show H / Real.log 2 * (Real.log 2 / C + 0) = H / C by field_simp; ring, div_lt_one hCpos]
+      exact hHC
+    exact ((hcont.eventually_lt_const h0).filter_mono nhdsWithin_le_nhds |>.and
+      (self_mem_nhdsWithin : Set.Ioi (0 : ℝ) ∈ 𝓝[>] 0)).exists
+  obtain ⟨q, k, T, φ, hk, hT, hTle, hφ, hφq, hφT⟩ := exists_groupCode hC hCpos hlam
+  set E := Real.log 2 / C + lam
+  have hE : 0 < E := by positivity
+  have hlim : Tendsto (fun N : ℕ ↦ (((1 + k : ℝ) / N) + lawBlockEntropy p N / Real.log 2) * E)
+      atTop (𝓝 (H / Real.log 2 * E)) := by
+    have h1 := (tendsto_const_div_atTop_nhds_zero_nat (1 + k : ℝ)).add
+      (hlimH.div_const (Real.log 2))
+    rw [zero_add] at h1
+    exact h1.mul_const E
+  obtain ⟨N, hN, hN1⟩ := ((hlim.eventually_lt_const hrate).and (eventually_ge_atTop 1)).exists
+  have hN' : (0 : ℝ) < N := by positivity
+  have hp := hprob N
+  obtain ⟨e, he⟩ := exists_antitone_equiv fun b : {b // 0 < p N b} ↦ p N b
+  obtain ⟨c, -, hc⟩ := exists_shannonBlockCode (ch := ch) hp e he hk hT hφ hφq hφT
+  refine ⟨N, c.enc, c.start, hN1, fun r hr hrp hlog ↦ ⟨c.ofSupport hrp, rfl, rfl, ?_⟩⟩
+  refine (sum_mul_duration_le hp hr hrp hk hTle e fun s ↦ (hc s).2).trans ?_
+  rw [← sum_mul, ← neg_mul]
+  have h1 : (((1 + k : ℝ) / N) + lawBlockEntropy p N / Real.log 2) * E * N =
+      (1 + k) * E + entropy (p N) * (E / Real.log 2) := by
+    rw [lawBlockEntropy]
+    field_simp
+  calc _ ≤ (1 + k) * E + entropy (p N) * (E / Real.log 2) := by gcongr
+    _ = _ := h1.symm
+    _ ≤ 1 * N := mul_le_mul_of_nonneg_right hN.le hN'.le
+    _ = N := one_mul _
 
 end BlockCode
 

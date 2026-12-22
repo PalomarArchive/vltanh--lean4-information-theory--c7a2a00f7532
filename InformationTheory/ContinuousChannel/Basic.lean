@@ -298,18 +298,17 @@ private theorem mutualInfoMeasure_compProd_le_mul_channelCapacity {κ₁ : Kerne
   rw [integral_averageInput hb hi, div_le_iff₀ (by exact_mod_cast hn), mul_comm β]
   exact hβ
 
-/-- The capacity of a memoryless channel used `n` times under the additive cost
-`∑ᵢ b(xᵢ) ≤ n β` is `n` times the capacity of one use under the cost `b(x) ≤ β`. Proof: independent
-inputs of the same law give `n` times the rate of one use. Conversely the rate of a block is at most
-`n` times that of one use with the average input
-(`InformationTheory.mutualInfoMeasure_compProd_le_averageInput`), which satisfies the constraint
-when the cost of each sample has a finite mean. Only the total cost of a block is assumed to have one: an
-input law of a block is first given a small weight for a block of letters of cost below `β`, and
-then conditioned on the costs of the samples being bounded; if no letter has a cost below `β`, every
-sample has the cost `β` almost surely. -/
+/-- The capacity of a memoryless channel used `n` times under the additive cost `∑ᵢ b(xᵢ) ≤ n β` is
+`n` times the capacity of one use under the cost `b(x) ≤ β`. Proof: independent inputs of the same
+law give `n` times the rate of one use. Conversely the rate of a block is at most `n` times that of
+one use with the average input (`InformationTheory.mutualInfoMeasure_compProd_le_averageInput`),
+which satisfies the constraint when the cost of each sample has a finite mean. Only the total cost
+of a block is assumed to have one: an input law of a block is first given a small weight for a block
+of letters of cost below `β`, and then conditioned on the costs of the samples being bounded; if no
+letter has a cost below `β`, every sample has the cost `β` almost surely. -/
 theorem channelCapacity_costConstraint_pi {κ₁ : Kernel X Y} [IsMarkovKernel κ₁] {n : ℕ}
     {κ : Kernel (Fin n → X) (Fin n → Y)} [IsMarkovKernel κ] (hκ : IsMemorylessKernel κ₁ κ)
-    {b : X → ℝ} (hb : Measurable b) {β : ℝ} (hβ : ∃ x, b x ≤ β) :
+    {b : X → ℝ} (hb : Measurable b) {β : ℝ} :
     channelCapacity κ (costConstraint (fun x ↦ ∑ i, b (x i)) (n * β)) =
       n * channelCapacity κ₁ (costConstraint b β) := by
   rcases Nat.eq_zero_or_pos n with rfl | hn
@@ -399,15 +398,15 @@ capacity `2W c` per unit of time under the additive cost, with `2W` samples per 
 theorem hasCapacityPerTime_of_isMemorylessKernel {κ₁ : Kernel ℝ ℝ} [IsMarkovKernel κ₁]
     {κ : (n : ℕ) → Kernel (Fin n → ℝ) (Fin n → ℝ)} [∀ n, IsMarkovKernel (κ n)]
     (hκ : ∀ n, IsMemorylessKernel κ₁ (κ n)) {b : ℝ → ℝ} (hb : Measurable b) {β c : ℝ}
-    (hβ : ∃ x, b x ≤ β) (hc : channelCapacity κ₁ (costConstraint b β) = ENNReal.ofReal c)
-    (hc₀ : 0 ≤ c) {W : ℝ} (hW : 0 < W) :
+    (hc : channelCapacity κ₁ (costConstraint b β) = ENNReal.ofReal c) (hc₀ : 0 ≤ c) {W : ℝ}
+    (hW : 0 < W) :
     HasCapacityPerTime κ (fun n ↦ costConstraint (fun x ↦ ∑ i, b (x i)) (n * β)) W
       (2 * W * c) := by
   refine HasCapacityPerSample.hasCapacityPerTime ⟨hc₀, ?_⟩ hW
   refine tendsto_const_nhds.congr' ?_
   filter_upwards [eventually_ge_atTop 1] with n hn
   have hn0 : (n : ℝ≥0∞) ≠ 0 := by exact_mod_cast (Nat.one_le_iff_ne_zero.1 hn)
-  rw [channelCapacity_costConstraint_pi (hκ n) hb hβ, hc, mul_comm,
+  rw [channelCapacity_costConstraint_pi (hκ n) hb, hc, mul_comm,
     ENNReal.mul_div_cancel_right hn0 (ENNReal.natCast_ne_top _)]
 
 end Memoryless

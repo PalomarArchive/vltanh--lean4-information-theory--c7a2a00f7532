@@ -223,6 +223,7 @@ private theorem sum_lineLaw_eq (T : Transducer X Y Q) (src : UnifilarSource S X)
   rw [sum_filter, sum_filter]
   exact h
 
+omit [DecidableEq Y] in
 theorem outputSource_stateMatrix (T : Transducer X Y Q) (src : UnifilarSource S X) :
     (T.outputSource src).stateMatrix = jointMatrix src T := by
   funext z z'

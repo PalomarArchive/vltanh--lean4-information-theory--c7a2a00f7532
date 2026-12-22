@@ -211,7 +211,7 @@ private theorem entropyPowerOf_block_add_le {X Z : ℤ → Ω → ℝ}
   have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
   rw [hent]
   refine ⟨entropyPower_add_entropyPower_le hn hpd hqd (hpint n) (hqint n) hp₂ hq₂, ?_⟩
-  refine (entropyPower_convDensity_le hn hpd hqd (hpint n) (hqint n) hp₂ hq₂).trans (le_of_eq ?_)
+  refine (entropyPower_convDensity_le hn hpd hqd (hqint n) hp₂ hq₂).trans (le_of_eq ?_)
   rw [averagePower, averagePower, hpe, hqe, mul_div_cancel_left₀ _ hn', mul_div_cancel_left₀ _ hn']
 
 /-- The entropy power inequality for independent stationary sequences, with the upper bound by

@@ -883,7 +883,7 @@ theorem entropy_le_blockEntropy {π : S → ℝ} (hπ : MarkovChain.IsStationary
   le_of_tendsto (src.tendsto_blockEntropy hπ)
     ((eventually_ge_atTop N).mono fun _ hM ↦ src.antitone_blockEntropy hπ hN hM)
 
-set_option linter.unusedSectionVars false in
+omit [DecidableEq S] in
 /-- `F_N = N G_N - (N - 1) G_{N-1}` for `N ≥ 1`. -/
 theorem condLetterEntropy_eq {π : S → ℝ} (hπ : (∀ s, 0 ≤ π s) ∧ ∑ s, π s = 1) {N : ℕ}
     (hN : 1 ≤ N) :
@@ -891,10 +891,9 @@ theorem condLetterEntropy_eq {π : S → ℝ} (hπ : (∀ s, 0 ≤ π s) ∧ ∑
       N * src.blockEntropy π N - (N - 1 : ℕ) * src.blockEntropy π (N - 1) :=
   (src.isConsistentLaw_wordProb hπ).lawCondEntropy_eq hN
 
-set_option linter.unusedSectionVars false in
-/-- `G_N = (1/N) ∑_{n=1}^{N} F_n` for `N ≥ 1`. -/
-theorem blockEntropy_eq_sum {π : S → ℝ} (hπ : (∀ s, 0 ≤ π s) ∧ ∑ s, π s = 1) {N : ℕ}
-    (hN : 1 ≤ N) :
+omit [DecidableEq S] in
+/-- `G_N = (1/N) ∑_{n=1}^{N} F_n`. -/
+theorem blockEntropy_eq_sum {π : S → ℝ} (hπ : (∀ s, 0 ≤ π s) ∧ ∑ s, π s = 1) (N : ℕ) :
     src.blockEntropy π N = (∑ n ∈ Icc 1 N, src.condLetterEntropy π n) / N :=
   (src.isConsistentLaw_wordProb hπ).lawBlockEntropy_eq_sum N
 

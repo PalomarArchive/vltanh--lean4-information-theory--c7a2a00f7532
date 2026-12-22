@@ -329,48 +329,35 @@ theorem HasBlockDensities.integral_sq_pos (hX : ∀ k, Measurable (X k))
   simpa [sampleBlock] using h3
 
 /-- The entropy of `n` samples of a stationary sequence of power `E X₀² = N` is at most
-`n log √(2πeN)`. -/
+`n log √(2πeN)`: the second moments of the samples have the sum `n N`, and white Gaussian noise has
+the largest entropy for its second moments. -/
 theorem diffEntropy_le_of_isStationarySequence (hX : ∀ k, Measurable (X k))
     (hstat : IsStationarySequence X P) (hp : HasBlockDensities X P p) (n : ℕ)
     (hint : Integrable fun x ↦ negMulLog (p n x)) (h₂ : Integrable (fun ω ↦ X 0 ω ^ 2) P) :
     diffEntropy (p n) ≤ n * log √(2 * π * exp 1 * ∫ ω, X 0 ω ^ 2 ∂P) := by
   have hN := hp.integral_sq_pos hX h₂
   set N := ∫ ω, X 0 ω ^ 2 ∂P with hNdef
-  have hg0 : ∀ x : Fin n → ℝ, 0 ≤ ∏ i, gaussianPDFReal 0 N.toNNReal (x i) := fun x ↦
-    Finset.prod_nonneg fun i _ ↦ gaussianPDFReal_nonneg _ _ _
-  have hgi : Integrable fun x : Fin n → ℝ ↦ ∏ i, gaussianPDFReal 0 N.toNNReal (x i) :=
-    Integrable.fintype_prod fun _ ↦ integrable_gaussianPDFReal _ _
-  have hg1 : ∫ x : Fin n → ℝ, ∏ i, gaussianPDFReal 0 N.toNNReal (x i) = 1 := by
-    rw [integral_fintype_prod_volume_eq_prod (f := fun _ ↦ gaussianPDFReal 0 N.toNNReal)]
-    simp [integral_gaussianPDFReal_eq_one 0 (Real.toNNReal_pos.2 hN).ne']
-  have hi : ∀ i : Fin n, Integrable (fun ω ↦ X ((i : ℕ) : ℤ) ω ^ 2) P ∧
-      ∫ ω, X ((i : ℕ) : ℤ) ω ^ 2 ∂P = N := fun i ↦ by
+  have hd := hp.isDensityOf n
+  have hY := measurable_sampleBlock hX n
+  have hi : ∀ i : Fin n, Integrable (fun ω ↦ sampleBlock X n ω i ^ 2) P ∧
+      ∫ ω, sampleBlock X n ω i ^ 2 ∂P = N := fun i ↦ by
     have h := (hstat.identDistrib_apply hX i).comp (measurable_id.pow_const 2)
     exact ⟨h.integrable_iff.2 h₂, h.integral_eq⟩
-  have ht : ∀ i ∈ (Finset.univ : Finset (Fin n)), Integrable (fun ω ↦
-      1 / 2 * log (2 * π * N) + X ((i : ℕ) : ℤ) ω ^ 2 / (2 * N)) P := fun i _ ↦
-    (integrable_const _).add ((hi i).1.div_const _)
-  have hsum : ∀ ω, -log (∏ i, gaussianPDFReal 0 N.toNNReal (sampleBlock X n ω i)) =
-      ∑ i : Fin n, (1 / 2 * log (2 * π * N) + X ((i : ℕ) : ℤ) ω ^ 2 / (2 * N)) :=
-    fun ω ↦ neg_log_prod_gaussianPDFReal _ hN _
-  refine ((hp.isDensityOf n).diffEntropy_le (measurable_sampleBlock hX n) hgi.aemeasurable hg0
-    ?_ (ae_of_all _ fun ω ↦ Finset.prod_pos fun i _ ↦
-      gaussianPDFReal_pos _ _ _ (Real.toNNReal_pos.2 hN).ne') hint ?_).trans_eq ?_
-  · rw [← ofReal_integral_eq_lintegral_ofReal hgi (ae_of_all _ hg0), hg1]
-    simp
-  · simp_rw [hsum]
-    exact integrable_finsetSum _ ht
-  · simp_rw [hsum]
-    rw [integral_finsetSum _ ht]
-    have : ∀ i : Fin n, ∫ ω, (1 / 2 * log (2 * π * N) + X ((i : ℕ) : ℤ) ω ^ 2 / (2 * N)) ∂P =
-        log √(2 * π * exp 1 * N) := fun i ↦ by
-      rw [integral_add (integrable_const _) ((hi i).1.div_const _), integral_div, (hi i).2,
-        log_sqrt (by positivity), show 2 * π * exp 1 * N = 2 * π * N * exp 1 by ring,
-        log_mul (by positivity) (exp_pos 1).ne', log_exp]
-      simp only [integral_const, probReal_univ, one_smul]
-      field_simp
-    rw [Finset.sum_congr rfl fun i _ ↦ this i]
-    simp
+  have hf : Measurable fun x : Fin n → ℝ ↦ ∑ i, x i ^ 2 :=
+    Finset.measurable_sum _ fun i _ ↦ (measurable_pi_apply i).pow_const 2
+  have h1 : Integrable fun x : Fin n → ℝ ↦ (∑ i, x i ^ 2) * p n x := by
+    simp_rw [mul_comm _ (p n _)]
+    exact (hd.integrable_comp_iff hY hf.aemeasurable).1
+      (integrable_finsetSum _ fun i _ ↦ (hi i).1)
+  have h3 : ∫ x : Fin n → ℝ, (∑ i, x i ^ 2) * p n x = n * N := by
+    simp_rw [mul_comm _ (p n _)]
+    rw [← hd.integral_comp hY hf.aemeasurable, integral_finsetSum _ fun i _ ↦ (hi i).1]
+    simp [(hi _).2]
+  refine (diffEntropy_le_of_secondMoment (hd.isProbDensity hY) hint h1 0 hN).trans_eq ?_
+  simp only [Pi.zero_apply, sub_zero, h3]
+  rw [log_sqrt (by positivity), show 2 * π * exp 1 * N = 2 * π * N * exp 1 by ring,
+    log_mul (by positivity) (exp_pos 1).ne', log_exp]
+  field_simp
 
 /-- A stationary sequence of power `E X₀² = N` has entropy at most `log √(2πeN)` per sample, the
 entropy of independent Gaussian samples of variance `N`. -/

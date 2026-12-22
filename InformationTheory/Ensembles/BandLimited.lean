@@ -52,9 +52,8 @@ def IsBandLimitedEnsemble (W : ℝ) (μ : Measure (ℝ → ℝ)) : Prop :=
     f (n / (2 * W)) * sinc (π * (2 * W * t - n))) atTop (𝓝 (f t))
 
 /-- The samples at the points `k / 2W` of a stationary ensemble form a stationary sequence. -/
-theorem IsStationaryEnsemble.isStationarySequence_samplesAt {W : ℝ} (hW : 0 < W)
-    {μ : Measure (ℝ → ℝ)} (hμ : IsStationaryEnsemble μ) :
-    IsStationarySequence (samplesAt W) μ := by
+theorem IsStationaryEnsemble.isStationarySequence_samplesAt {μ : Measure (ℝ → ℝ)}
+    (hμ : IsStationaryEnsemble μ) (W : ℝ) : IsStationarySequence (samplesAt W) μ := by
   have hR : Measurable fun (f : ℝ → ℝ) (k : ℤ) ↦ samplesAt W k f :=
     Measurable.of_eval fun k ↦ measurable_pi_apply _
   have hS : Measurable sampleShift := Measurable.of_eval fun k ↦ measurable_pi_apply _

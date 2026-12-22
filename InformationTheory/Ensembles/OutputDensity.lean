@@ -248,7 +248,7 @@ variable [IsProbabilityMeasure P] {X Z : ℤ → Ω → ℝ} {p q q' : (n : ℕ)
 
 omit [IsProbabilityMeasure P] in
 /-- Block densities are unique up to null sets. -/
-theorem HasBlockDensities.ae_eq [IsFiniteMeasure P] (hq : HasBlockDensities Z P q)
+theorem HasBlockDensities.ae_eq (hq : HasBlockDensities Z P q)
     (hq' : HasBlockDensities Z P q') (n : ℕ) : q n =ᵐ[volume] q' n := by
   have h1 := (withDensity_eq_iff_of_sigmaFinite (hq n).2.1.ennreal_ofReal
     (hq' n).2.1.ennreal_ofReal).1 ((hq n).2.2.symm.trans (hq' n).2.2)

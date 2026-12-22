@@ -351,7 +351,7 @@ theorem numSignalsFrom_le_numSignals [Finite A] (q : Q) (T : ℝ) :
   Set.ncard_le_ncard (fun _ hw ↦ ⟨⟨q, hw.1⟩, hw.2⟩)
     ((ch.finite_setOf_duration_le T).subset fun _ hw ↦ hw.2)
 
-theorem numSignals_le_sum [Fintype Q] [Finite A] (T : ℝ) :
+theorem numSignals_le_sum [Fintype Q] (T : ℝ) :
     ch.numSignals T ≤ ∑ q, ch.numSignalsFrom q T := by
   have hs : {w : List A | ch.IsAllowed w ∧ ch.duration w ≤ T} =
       ⋃ q, {w | ch.IsAllowedFrom q w ∧ ch.duration w ≤ T} := by

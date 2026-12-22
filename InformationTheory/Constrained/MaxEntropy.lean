@@ -197,6 +197,7 @@ noncomputable def lineSource {p : Q → A → ℝ} (hp : ch.IsLineProb p) : Unif
   sum_prob := hp.2.2
   next q a := (ch.next q a).getD q
 
+omit [Fintype Q] in
 theorem lineSource_stateMatrix {p : Q → A → ℝ} (hp : ch.IsLineProb p) :
     (ch.lineSource hp).stateMatrix = ch.lineStateMatrix p := by
   funext i j
@@ -207,6 +208,7 @@ theorem lineSource_stateMatrix {p : Q → A → ℝ} (hp : ch.IsLineProb p) :
   · simp [hp.2.1 i a h]
   · simp
 
+omit [Fintype Q] [DecidableEq Q] in
 private theorem isAllowedFrom_of_probFrom_ne_zero {p : Q → A → ℝ} (hp : ch.IsLineProb p) {q : Q}
     {w : List A} (h : (ch.lineSource hp).probFrom q w ≠ 0) : ch.IsAllowedFrom q w := by
   induction w generalizing q with
@@ -243,10 +245,9 @@ theorem isLineProb_maxEntropicProb {C : ℝ} {B : Q → ℝ} (hB : ∀ i, 0 < B 
   exact ⟨ch.maxEntropicProb_nonneg (Real.exp_pos C).le fun i ↦ (hB i).le,
     fun q a h ↦ ch.maxEntropicProb_of_eq_none h, fun q ↦ ch.sum_maxEntropicProb (hB q) (hBeq q)⟩
 
-/-- With the capacity `C`, `W = e^C`, and `B` positive with `Bᵢ = ∑ Bⱼ W^{-dur a}`, the source
+/-- With `W = e^C` and `B` positive with `Bᵢ = ∑ Bⱼ W^{-dur a}`, as for the capacity `C`, the source
 `(Bⱼ / Bᵢ) W^{-dur a}` has entropy `C` per unit time, for every stationary law of its states. -/
-theorem entropyPerTime_maxEntropicProb {C : ℝ} (hC : ch.HasCapacity C) {B : Q → ℝ}
-    (hB : ∀ i, 0 < B i)
+theorem entropyPerTime_maxEntropicProb {C : ℝ} {B : Q → ℝ} (hB : ∀ i, 0 < B i)
     (hBeq : ∀ i, B i = ∑ a, ∑ j with ch.next i a = some j, B j * Real.exp C ^ (-ch.dur a))
     {P : Q → ℝ}
     (hP : MarkovChain.IsStationary (ch.lineStateMatrix (ch.maxEntropicProb (Real.exp C) B)) P) :
@@ -402,10 +403,10 @@ theorem exists_pos_maxEntropicCovector [Nonempty Q] (hsc : ch.IsStronglyConnecte
   rw [← h]
   exact sum_congr rfl fun i _ ↦ mul_comm _ _
 
-/-- The stationary law of the source `(Bⱼ / Bᵢ) W^{-dur a}`: `Pᵢ = Bᵢ γᵢ`, for positive right and
-left vectors `B` and `γ` of `durationMatrix W`, normalized by `∑ Bᵢ γᵢ = 1`. -/
+/-- The stationary law of the assignment `(Bⱼ / Bᵢ) W^{-dur a}`: `Pᵢ = Bᵢ γᵢ`, for `B` positive and
+a positive left vector `γ` of `durationMatrix W`, normalized by `∑ Bᵢ γᵢ = 1`. The rows of the
+assignment are probabilities when `B` is a right vector (`isLineProb_maxEntropicProb`). -/
 theorem isStationary_maxEntropicProb {C : ℝ} {B : Q → ℝ} (hB : ∀ i, 0 < B i)
-    (hBeq : ∀ i, B i = ∑ a, ∑ j with ch.next i a = some j, B j * Real.exp C ^ (-ch.dur a))
     {γ : Q → ℝ} (hγ : ∀ j, 0 < γ j)
     (hγeq : ∀ j, γ j = ∑ i, ∑ a with ch.next i a = some j, γ i * Real.exp C ^ (-ch.dur a))
     (hnorm : ∑ i, B i * γ i = 1) :
@@ -422,10 +423,11 @@ theorem isStationary_maxEntropicProb {C : ℝ} {B : Q → ℝ} (hB : ∀ i, 0 < 
   field_simp
 
 /-- **Uniqueness of the source of maximal entropy** (Parry 1964, for symbols of equal duration).
-For a strongly connected graph, a source on the channel whose entropy per unit time equals the
-capacity is the source `(Bⱼ / Bᵢ) W^{-dur a}`. -/
-theorem eq_maxEntropicProb_of_entropyPerTime_eq (hsc : ch.IsStronglyConnected) {C : ℝ}
-    (hC : ch.HasCapacity C) {B : Q → ℝ} (hB : ∀ i, 0 < B i)
+For a strongly connected graph, a source on the channel whose entropy per unit time is `C`, where
+`Bᵢ = ∑ Bⱼ W^{-dur a}` has a positive solution for `W = e^C`, as for the capacity `C`, is the source
+`(Bⱼ / Bᵢ) W^{-dur a}`. -/
+theorem eq_maxEntropicProb_of_entropyPerTime_eq (hsc : ch.IsStronglyConnected) {C : ℝ} {B : Q → ℝ}
+    (hB : ∀ i, 0 < B i)
     (hBeq : ∀ i, B i = ∑ a, ∑ j with ch.next i a = some j, B j * Real.exp C ^ (-ch.dur a))
     {p : Q → A → ℝ} (hp : ch.IsLineProb p) {P : Q → ℝ}
     (hP : MarkovChain.IsStationary (ch.lineStateMatrix p) P) (h : ch.entropyPerTime p P = C) :
